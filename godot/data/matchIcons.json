@@ -1,0 +1,202 @@
+[
+  {
+    "id": "computer-bridge",
+    "label": "Bilgisayar Köprü",
+    "iconFile": "computer-bridge.svg"
+  },
+  {
+    "id": "url",
+    "label": "URL",
+    "iconFile": "url.svg"
+  },
+  {
+    "id": "phishing",
+    "label": "Oltalama",
+    "iconFile": "phishing.svg"
+  },
+  {
+    "id": "secure",
+    "label": "Güvenli",
+    "iconFile": "secure.svg"
+  },
+  {
+    "id": "worm",
+    "label": "Solucan",
+    "iconFile": "worm.svg"
+  },
+  {
+    "id": "antivirus",
+    "label": "Antivirüs",
+    "iconFile": "antivirus.svg"
+  },
+  {
+    "id": "firewall",
+    "label": "Güvenlik Duvarı",
+    "iconFile": "firewall.svg"
+  },
+  {
+    "id": "software",
+    "label": "Yazılım",
+    "iconFile": "software.svg"
+  },
+  {
+    "id": "player",
+    "label": "Oyuncu",
+    "iconFile": "player.svg"
+  },
+  {
+    "id": "equipment",
+    "label": "Ekipman",
+    "iconFile": "equipment.svg"
+  },
+  {
+    "id": "screen",
+    "label": "Ekran",
+    "iconFile": "screen.svg"
+  },
+  {
+    "id": "level",
+    "label": "Bölüm",
+    "iconFile": "level.svg"
+  },
+  {
+    "id": "score",
+    "label": "Skor",
+    "iconFile": "score.svg"
+  },
+  {
+    "id": "multiplayer",
+    "label": "Çok Oyunculu",
+    "iconFile": "multiplayer.svg"
+  },
+  {
+    "id": "insult",
+    "label": "Hakaret",
+    "iconFile": "insult.svg"
+  },
+  {
+    "id": "threat",
+    "label": "Tehdit",
+    "iconFile": "threat.svg"
+  },
+  {
+    "id": "glasses",
+    "label": "Gözlük",
+    "iconFile": "glasses.svg"
+  },
+  {
+    "id": "headphones",
+    "label": "Kulaklık",
+    "iconFile": "headphones.svg"
+  },
+  {
+    "id": "keyboard",
+    "label": "Klavye",
+    "iconFile": "keyboard.svg"
+  },
+  {
+    "id": "mouse",
+    "label": "Fare",
+    "iconFile": "mouse.svg"
+  },
+  {
+    "id": "virus",
+    "label": "Virüs",
+    "iconFile": "virus.svg"
+  },
+  {
+    "id": "wifi",
+    "label": "Wi-Fi",
+    "iconFile": "wifi.svg"
+  },
+  {
+    "id": "network",
+    "label": "Ağ",
+    "iconFile": "network.svg"
+  },
+  {
+    "id": "browser",
+    "label": "Tarayıcı",
+    "iconFile": "browser.svg"
+  },
+  {
+    "id": "like",
+    "label": "Beğeni",
+    "iconFile": "like.svg"
+  },
+  {
+    "id": "profile",
+    "label": "Profil",
+    "iconFile": "profile.svg"
+  },
+  {
+    "id": "clock",
+    "label": "Saat",
+    "iconFile": "clock.svg"
+  },
+  {
+    "id": "internet",
+    "label": "İnternet",
+    "iconFile": "internet.svg"
+  },
+  {
+    "id": "activity",
+    "label": "Aktivite",
+    "iconFile": "activity.svg"
+  },
+  {
+    "id": "reminder",
+    "label": "Hatırlatıcı",
+    "iconFile": "reminder.svg"
+  },
+  {
+    "id": "phone",
+    "label": "Telefon",
+    "iconFile": "phone.svg"
+  },
+  {
+    "id": "signature",
+    "label": "İmza",
+    "iconFile": "signature.svg"
+  },
+  {
+    "id": "photo",
+    "label": "Fotoğraf",
+    "iconFile": "photo.svg"
+  },
+  {
+    "id": "character",
+    "label": "Karakter",
+    "iconFile": "character.svg"
+  },
+  {
+    "id": "number",
+    "label": "Rakam",
+    "iconFile": "number.svg"
+  },
+  {
+    "id": "symbol",
+    "label": "Sembol",
+    "iconFile": "symbol.svg"
+  },
+  {
+    "id": "password",
+    "label": "Şifre",
+    "iconFile": "password.svg"
+  },
+  {
+    "id": "child",
+    "label": "Çocuk",
+    "iconFile": "child.svg"
+  },
+  {
+    "id": "tree",
+    "label": "Ağaç",
+    "iconFile": "tree.svg"
+  },
+  {
+    "id": "parent",
+    "label": "Ebeveyn",
+    "iconFile": "parent.svg"
+  }
+]

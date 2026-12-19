@@ -1,0 +1,3 @@
+class_name DeveloperNav
+extends PanelContainer
+signal settings_requested

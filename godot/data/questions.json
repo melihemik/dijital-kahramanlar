@@ -1,0 +1,1412 @@
+{
+  "balloon": {
+    "A": {
+      "questions": [
+        {
+          "questionNumber": 1,
+          "question": "Hangisi güçlü ve güvenli bir şifredir?",
+          "imageUrl": "",
+          "hint": "Harf, rakam ve sembol içeren karmaşık şifreleri düşünün.",
+          "answerOptions": [
+            {
+              "text": "k7!mP9x#",
+              "isCorrect": true
+            },
+            {
+              "text": "123456",
+              "isCorrect": false
+            },
+            {
+              "text": "advesoyad",
+              "isCorrect": false
+            },
+            {
+              "text": "000000",
+              "isCorrect": false
+            },
+            {
+              "text": "dogumyili",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 2,
+          "question": "Hesap şifreni kiminle paylaşabilirsin?",
+          "imageUrl": "",
+          "hint": "Şifrelerin gizliliğini düşünün.",
+          "answerOptions": [
+            {
+              "text": "Yalnızca ailemle",
+              "isCorrect": true
+            },
+            {
+              "text": "Tüm arkadaşlarımla",
+              "isCorrect": false
+            },
+            {
+              "text": "Oyundaki yabancılarla",
+              "isCorrect": false
+            },
+            {
+              "text": "Sosyal medya takipçileriyle",
+              "isCorrect": false
+            },
+            {
+              "text": "İnternette tanıştığım biriyle",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 3,
+          "question": "Tanımadığın birinden gelen şüpheli linke ne yapmalısın?",
+          "imageUrl": "",
+          "hint": "Bilinmeyen bağlantılara tıklamak tehlikelidir.",
+          "answerOptions": [
+            {
+              "text": "Tıklamayıp büyüğüme gösteririm",
+              "isCorrect": true
+            },
+            {
+              "text": "Hemen tıklarım",
+              "isCorrect": false
+            },
+            {
+              "text": "Şifremi girerim",
+              "isCorrect": false
+            },
+            {
+              "text": "Arkadaşlarıma yollarım",
+              "isCorrect": false
+            },
+            {
+              "text": "Merak edip açarım",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 4,
+          "question": "Hangisi internette asla paylaşılmaması gereken kişisel bilgidir?",
+          "imageUrl": "",
+          "hint": "Kişisel güvenliğinizi tehlikeye atacak bilgileri düşünün.",
+          "answerOptions": [
+            {
+              "text": "Ev adresi ve TC kimlik no",
+              "isCorrect": true
+            },
+            {
+              "text": "En sevdiğin renk",
+              "isCorrect": false
+            },
+            {
+              "text": "Tuttuğun futbol takımı",
+              "isCorrect": false
+            },
+            {
+              "text": "En sevdiğin yemek",
+              "isCorrect": false
+            },
+            {
+              "text": "Dinlediğin müzik türü",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 5,
+          "question": "Ortak bilgisayarda işin bitince ilk ne yapmalısın?",
+          "imageUrl": "",
+          "hint": "Başkalarının hesabına erişmesini önlemek gerekir.",
+          "answerOptions": [
+            {
+              "text": "Hesaptan güvenli çıkış yaparım",
+              "isCorrect": true
+            },
+            {
+              "text": "Şifremi tarayıcıya kaydederim",
+              "isCorrect": false
+            },
+            {
+              "text": "Hesabı açık bırakırım",
+              "isCorrect": false
+            },
+            {
+              "text": "Ekranı kapatıp giderim",
+              "isCorrect": false
+            },
+            {
+              "text": "Geçmişi silmeden ayrılırım",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 6,
+          "question": "İnternette siber zorbalığa uğrarsan ne yapmalısın?",
+          "imageUrl": "",
+          "hint": "Zorbalık karşısında doğru yetişkin desteği önemlidir.",
+          "answerOptions": [
+            {
+              "text": "Ekran görüntüsü alıp aileme söylerim",
+              "isCorrect": true
+            },
+            {
+              "text": "Ona daha kötü sözler söylerim",
+              "isCorrect": false
+            },
+            {
+              "text": "Kimseye anlatmayıp üzülürüm",
+              "isCorrect": false
+            },
+            {
+              "text": "Kavga etmek için buluşurum",
+              "isCorrect": false
+            },
+            {
+              "text": "Hesabımı başkasına devrederim",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 7,
+          "question": "Güvenli bir web sitesinin adres çubuğunda ne bulunmalıdır?",
+          "imageUrl": "",
+          "hint": "Güvenli bağlantı protokollerini hatırlayın.",
+          "answerOptions": [
+            {
+              "text": "https:// ve kilit simgesi",
+              "isCorrect": true
+            },
+            {
+              "text": "Kırmızı çarpı işareti",
+              "isCorrect": false
+            },
+            {
+              "text": "http:// ve ünlem işareti",
+              "isCorrect": false
+            },
+            {
+              "text": "Açılan reklam pencereleri",
+              "isCorrect": false
+            },
+            {
+              "text": "Dosya indirme zorunluluğu",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 8,
+          "question": "Bilgisayarına virüs bulaşmaması için hangisi gereklidir?",
+          "imageUrl": "",
+          "hint": "Zararlı yazılımlara karşı koruma kalkanını düşünün.",
+          "answerOptions": [
+            {
+              "text": "Antivirüs kullanıp güncellemek",
+              "isCorrect": true
+            },
+            {
+              "text": "Bilinmeyen her programı indirmek",
+              "isCorrect": false
+            },
+            {
+              "text": "Güvenlik duvarını kapatmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Gelen her e-postadaki eki açmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Korsan oyun sitelerine girmek",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 9,
+          "question": "Dijital ayak izi ne demektir?",
+          "imageUrl": "",
+          "hint": "İnternette yapılan işlemlerin kalıcılığını düşünün.",
+          "answerOptions": [
+            {
+              "text": "İnternette bıraktığımız her iz",
+              "isCorrect": true
+            },
+            {
+              "text": "Bilgisayar faresinin hareketi",
+              "isCorrect": false
+            },
+            {
+              "text": "Klavyeye basma sayısı",
+              "isCorrect": false
+            },
+            {
+              "text": "Ekrana dokunma lekesi",
+              "isCorrect": false
+            },
+            {
+              "text": "İnternet kablosunun boyu",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 10,
+          "question": "Ekrana uzun süre aralıksız bakmak neye yol açar?",
+          "imageUrl": "",
+          "hint": "Fiziksel ve göz sağlığımızı düşünün.",
+          "answerOptions": [
+            {
+              "text": "Göz yorgunluğu ve baş ağrısına",
+              "isCorrect": true
+            },
+            {
+              "text": "Daha hızlı okumaya",
+              "isCorrect": false
+            },
+            {
+              "text": "Daha iyi görmeye",
+              "isCorrect": false
+            },
+            {
+              "text": "Daha enerjik hissetmeye",
+              "isCorrect": false
+            },
+            {
+              "text": "Hafızanın güçlenmesine",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 11,
+          "question": "İnternetten bir şey satın almadan önce kime danışmalıyız?",
+          "imageUrl": "",
+          "hint": "Aile onayı olmadan maddi işlem yapılmamalıdır.",
+          "answerOptions": [
+            {
+              "text": "Ailemize veya büyüklerimize",
+              "isCorrect": true
+            },
+            {
+              "text": "Oyundaki yabancı oyunculara",
+              "isCorrect": false
+            },
+            {
+              "text": "Sosyal medya takipçilerine",
+              "isCorrect": false
+            },
+            {
+              "text": "Hiç kimseye danışmamalıyız",
+              "isCorrect": false
+            },
+            {
+              "text": "Reklamdaki kişiye",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 12,
+          "question": "Sosyal medyada profilimizin güvenliği için ne yapmalıyız?",
+          "imageUrl": "",
+          "hint": "Gizlilik ayarları önemlidir.",
+          "answerOptions": [
+            {
+              "text": "Hesabımızı gizli profile almalıyız",
+              "isCorrect": true
+            },
+            {
+              "text": "Şifremizi herkese açık yazmalıyız",
+              "isCorrect": false
+            },
+            {
+              "text": "Konumumuzu anlık paylaşmalıyız",
+              "isCorrect": false
+            },
+            {
+              "text": "Tanımadığımız herkesi eklemeliyiz",
+              "isCorrect": false
+            },
+            {
+              "text": "Telefon numaramızı biyografiye yazmalıyız",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 13,
+          "question": "İnternette tanıştığın biri seni gerçekte buluşmaya çağırırsa ne yapmalısın?",
+          "imageUrl": "",
+          "hint": "Yabancılarla gerçekte buluşmak çok tehlikelidir.",
+          "answerOptions": [
+            {
+              "text": "Asla gitmeyip aileme bildiririm",
+              "isCorrect": true
+            },
+            {
+              "text": "Kimseye haber vermeden giderim",
+              "isCorrect": false
+            },
+            {
+              "text": "Tek başıma buluşma yerine giderim",
+              "isCorrect": false
+            },
+            {
+              "text": "Ona ev adresimi veririm",
+              "isCorrect": false
+            },
+            {
+              "text": "Arkadaşlarımla gizlice giderim",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 14,
+          "question": "Hangisi bir oltalama (phishing) tuzağı belirtisidir?",
+          "imageUrl": "",
+          "hint": "Ödül vadeden sahte mesajlara dikkat edin.",
+          "answerOptions": [
+            {
+              "text": "Bedava ödül kazandınız mesajı",
+              "isCorrect": true
+            },
+            {
+              "text": "Güvenli ödeme onay kodu",
+              "isCorrect": false
+            },
+            {
+              "text": "Okul duyuru panosu mesajı",
+              "isCorrect": false
+            },
+            {
+              "text": "Resmi e-devlet bildirimi",
+              "isCorrect": false
+            },
+            {
+              "text": "Öğretmenden gelen ödev linki",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 15,
+          "question": "İki adımlı doğrulama (2FA) ne işe yarar?",
+          "imageUrl": "",
+          "hint": "Şifreye ek güvenlik kodu katmanı ekler.",
+          "answerOptions": [
+            {
+              "text": "Hesaba ekstra güvenlik katmanı ekler",
+              "isCorrect": true
+            },
+            {
+              "text": "İnternet hızını düşürür",
+              "isCorrect": false
+            },
+            {
+              "text": "Şifremizi herkese gösterir",
+              "isCorrect": false
+            },
+            {
+              "text": "Oyunları otomatik siler",
+              "isCorrect": false
+            },
+            {
+              "text": "Bilgisayarı kapatır",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 16,
+          "question": "İnternette bir yazı veya resim kullanırken neye dikkat etmeliyiz?",
+          "imageUrl": "",
+          "hint": "Eser sahibinin haklarını korumalıyız.",
+          "answerOptions": [
+            {
+              "text": "Telif hakkı ve kaynak göstermeye",
+              "isCorrect": true
+            },
+            {
+              "text": "Kendi eserimiz gibi göstermeye",
+              "isCorrect": false
+            },
+            {
+              "text": "İzinsiz her yerde çoğaltmaya",
+              "isCorrect": false
+            },
+            {
+              "text": "Yazarın adını gizlemeye",
+              "isCorrect": false
+            },
+            {
+              "text": "Her şeyin sahipsiz olduğuna",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 17,
+          "question": "İnternette gezinirken sahte virüs uyarısı çıkaran reklam gelirse ne yapmalısın?",
+          "imageUrl": "",
+          "hint": "Korkutarak tıklatmayı amaçlayan sahte reklamlara kanmayın.",
+          "answerOptions": [
+            {
+              "text": "Pencereyi kapatıp antivirüsle taratırım",
+              "isCorrect": true
+            },
+            {
+              "text": "Reklamdaki Hemen Temizleye tıklarım",
+              "isCorrect": false
+            },
+            {
+              "text": "İstenen programı hemen kurarım",
+              "isCorrect": false
+            },
+            {
+              "text": "Kredi kartı bilgilerimi girerim",
+              "isCorrect": false
+            },
+            {
+              "text": "Telefon numaramı yazarım",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 18,
+          "question": "Güvenli internet kullanımı için parola ne sıklıkla yenilenmelidir?",
+          "imageUrl": "",
+          "hint": "Düzenli şifre değişimi güvenliği artırır.",
+          "answerOptions": [
+            {
+              "text": "Düzenli aralıklarla veya şüphe durumunda",
+              "isCorrect": true
+            },
+            {
+              "text": "Ömür boyu aynı şifre kullanılmalıdır",
+              "isCorrect": false
+            },
+            {
+              "text": "Her gün 10 kez değiştirilmelidir",
+              "isCorrect": false
+            },
+            {
+              "text": "Hiç şifre koyulmamalıdır",
+              "isCorrect": false
+            },
+            {
+              "text": "Sadece doğum günlerinde",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 19,
+          "question": "Halka açık ücretsiz Wi-Fi ağlarında ne yapmaktan kaçınmalıyız?",
+          "imageUrl": "",
+          "hint": "Şifresiz açık ağlarda veri çalınabilir.",
+          "answerOptions": [
+            {
+              "text": "Banka ve önemli hesaplara girmekten",
+              "isCorrect": true
+            },
+            {
+              "text": "Haber okumaktan",
+              "isCorrect": false
+            },
+            {
+              "text": "Hava durumuna bakmaktan",
+              "isCorrect": false
+            },
+            {
+              "text": "Sözlükten kelime aramaktan",
+              "isCorrect": false
+            },
+            {
+              "text": "Yol tarifi almaktan",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 20,
+          "question": "İnternette başkalarıyla iletişim kurarken hangi kurala uymalıyız?",
+          "imageUrl": "",
+          "hint": "Nezaket kuralları dijital ortamda da geçerlidir.",
+          "answerOptions": [
+            {
+              "text": "Saygılı ve nazik olmalıyız",
+              "isCorrect": true
+            },
+            {
+              "text": "İstediğimiz kişiye hakaret edebiliriz",
+              "isCorrect": false
+            },
+            {
+              "text": "Büyük harflerle bağırarak yazmalıyız",
+              "isCorrect": false
+            },
+            {
+              "text": "İnsanları rahatsız edip alay etmeliyiz",
+              "isCorrect": false
+            },
+            {
+              "text": "Kaba kelimeler kullanmalıyız",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 21,
+          "question": "Hangisi güvenli bir şifre kuralı DEĞİLDİR?",
+          "imageUrl": "",
+          "hint": "Tahmin edilmesi çok kolay olan dizilimleri düşünün.",
+          "answerOptions": [
+            {
+              "text": "Ardışık sayılar (12345) kullanmak",
+              "isCorrect": true
+            },
+            {
+              "text": "En az 8-12 karakter uzunluğunda olması",
+              "isCorrect": false
+            },
+            {
+              "text": "Büyük ve küçük harf içermesi",
+              "isCorrect": false
+            },
+            {
+              "text": "Özel semboller barındırması",
+              "isCorrect": false
+            },
+            {
+              "text": "Kişisel bilgiler içermemesi",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 22,
+          "question": "Cihazımıza gelen yazılım güncellemeleri neden önemlidir?",
+          "imageUrl": "",
+          "hint": "Güvenlik yamaları sistemleri korur.",
+          "answerOptions": [
+            {
+              "text": "Güvenlik açıklarını kapatıp korur",
+              "isCorrect": true
+            },
+            {
+              "text": "Bilgisayarı tamamen yavaşlatır",
+              "isCorrect": false
+            },
+            {
+              "text": "Kişisel dosyaları siler",
+              "isCorrect": false
+            },
+            {
+              "text": "İnternet kotasını bitirir",
+              "isCorrect": false
+            },
+            {
+              "text": "Sadece simgelerin rengini değiştirir",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 23,
+          "question": "İnternette karşılaştığın bir bilginin doğruluğunu nasıl anlarsın?",
+          "imageUrl": "",
+          "hint": "Farklı kaynaklardan teyit etmek gerekir.",
+          "answerOptions": [
+            {
+              "text": "Farklı güvenilir kaynaklardan teyit ederek",
+              "isCorrect": true
+            },
+            {
+              "text": "Gördüğüm ilk paylaşıma hemen inanarak",
+              "isCorrect": false
+            },
+            {
+              "text": "En çok beğeni alan her şeyi doğru sayarak",
+              "isCorrect": false
+            },
+            {
+              "text": "Sosyal medyadaki dedikodulara güvenerek",
+              "isCorrect": false
+            },
+            {
+              "text": "Arkadaşım attıysa kesin doğrudur diyerek",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 24,
+          "question": "Çevrimiçi bir oyunda yabancı biri şifreni isterse ne yapmalısın?",
+          "imageUrl": "",
+          "hint": "Hesap güvenliğinizi koruyun.",
+          "answerOptions": [
+            {
+              "text": "Vermeyip oyuncuyu bildiririm",
+              "isCorrect": true
+            },
+            {
+              "text": "Hemen şifremi yazarım",
+              "isCorrect": false
+            },
+            {
+              "text": "Oyun eşyası karşılığı veririm",
+              "isCorrect": false
+            },
+            {
+              "text": "E-postamı ve şifremi veririm",
+              "isCorrect": false
+            },
+            {
+              "text": "Arkadaşımın şifresini veririm",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 25,
+          "question": "Dijital ortamda kişisel verilerini korumak için hangisi doğrudur?",
+          "imageUrl": "",
+          "hint": "Uygulama izinlerine dikkat edilmelidir.",
+          "answerOptions": [
+            {
+              "text": "Gereksiz izin isteyen uygulamaları yüklememek",
+              "isCorrect": true
+            },
+            {
+              "text": "Her uygulamaya kamera ve konum izni vermek",
+              "isCorrect": false
+            },
+            {
+              "text": "Şifreyi bilgisayarın üstüne yapıştırmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Her sitede aynı basit şifreyi kullanmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Güvenlik uyarılarını her zaman yok saymak",
+              "isCorrect": false
+            }
+          ]
+        }
+      ]
+    },
+    "B": {
+      "questions": [
+        {
+          "questionNumber": 26,
+          "question": "Sosyal medyada tanımadığın birinin arkadaşlık isteğine ne yapmalısın?",
+          "imageUrl": "",
+          "hint": "Yabancılarla bağlantı kurmanın risklerini düşünün.",
+          "answerOptions": [
+            {
+              "text": "İsteği reddedip aileme haber veririm",
+              "isCorrect": true
+            },
+            {
+              "text": "Hemen kabul edip mesaj atarım",
+              "isCorrect": false
+            },
+            {
+              "text": "Evimin konumunu gönderirim",
+              "isCorrect": false
+            },
+            {
+              "text": "Okul saatlerimi anlatırım",
+              "isCorrect": false
+            },
+            {
+              "text": "Ailemin telefonunu yazarım",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 27,
+          "question": "Hangisi güçlü bir şifre oluştururken tavsiye edilir?",
+          "imageUrl": "",
+          "hint": "Karmaşık ve tahmin edilemez kombinasyonlar.",
+          "answerOptions": [
+            {
+              "text": "Büyük/küçük harf, sayı ve sembol",
+              "isCorrect": true
+            },
+            {
+              "text": "Doğum tarihi ve yılı",
+              "isCorrect": false
+            },
+            {
+              "text": "Evcil hayvanının adı",
+              "isCorrect": false
+            },
+            {
+              "text": "12345678 dizilimi",
+              "isCorrect": false
+            },
+            {
+              "text": "Sadece kendi adın",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 28,
+          "question": "E-postana gelen bilinmeyen dosyayı ne yapmalısın?",
+          "imageUrl": "",
+          "hint": "E-posta virüsleri dosya eklerinde gizlenir.",
+          "answerOptions": [
+            {
+              "text": "Açmadan silip aileme danışırım",
+              "isCorrect": true
+            },
+            {
+              "text": "Hemen indirip çift tıklarım",
+              "isCorrect": false
+            },
+            {
+              "text": "Bütün arkadaşlarıma iletirim",
+              "isCorrect": false
+            },
+            {
+              "text": "İçindeki linklere tıklarım",
+              "isCorrect": false
+            },
+            {
+              "text": "Şifremi yazarak açarım",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 29,
+          "question": "Bir web sitesinde güvenli bağlantı olduğunu gösteren işaret hangisidir?",
+          "imageUrl": "",
+          "hint": "Adres çubuğundaki güvenlik sembolü.",
+          "answerOptions": [
+            {
+              "text": "Yeşil asma kilit ve HTTPS",
+              "isCorrect": true
+            },
+            {
+              "text": "Kırmızı çarpı işareti",
+              "isCorrect": false
+            },
+            {
+              "text": "Yanıp sönen reklamlar",
+              "isCorrect": false
+            },
+            {
+              "text": "Açılan hediye çarkları",
+              "isCorrect": false
+            },
+            {
+              "text": "Bilinmeyen dosya yükleyici",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 30,
+          "question": "İnternette paylaştığın fotoğraflarla ilgili hangisi doğrudur?",
+          "imageUrl": "",
+          "hint": "Paylaşılan içeriklerin dijital kalıcılığı.",
+          "answerOptions": [
+            {
+              "text": "Kopyalanabilir ve sonsuza dek kalabilir",
+              "isCorrect": true
+            },
+            {
+              "text": "Sildikten sonra kimsede kalmaz",
+              "isCorrect": false
+            },
+            {
+              "text": "Sadece 1 saat içinde kaybolur",
+              "isCorrect": false
+            },
+            {
+              "text": "İnternetten tamamen silmek çok kolaydır",
+              "isCorrect": false
+            },
+            {
+              "text": "Yalnızca telefonunda saklanır",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 31,
+          "question": "İnternette oynanan çok oyunculu oyunlarda hangisi güvenli davranıştır?",
+          "imageUrl": "",
+          "hint": "Oyun içi sohbet kuralları.",
+          "answerOptions": [
+            {
+              "text": "Kişisel bilgileri gizli tutup saygılı olmak",
+              "isCorrect": true
+            },
+            {
+              "text": "Kullanıcı adını T.C. kimlik yapmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Kaybedince oyunculara kaba davranmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Oyun içi eşya için şifre paylaşmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Bilinmeyen hile programları indirmek",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 32,
+          "question": "Korsan oyun veya program indirmek neden tehlikelidir?",
+          "imageUrl": "",
+          "hint": "Güvenilmeyen kaynaklar cihazlara virüs bulaştırır.",
+          "answerOptions": [
+            {
+              "text": "Cihaza virüs ve casus yazılım bulaştırabilir",
+              "isCorrect": true
+            },
+            {
+              "text": "Bilgisayarı çok hızlandırır",
+              "isCorrect": false
+            },
+            {
+              "text": "İnternet kotasını hiç harcamaz",
+              "isCorrect": false
+            },
+            {
+              "text": "Oyunun yapımcısına destek olur",
+              "isCorrect": false
+            },
+            {
+              "text": "Yasal ve tamamen güvenlidir",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 33,
+          "question": "İnternette gördüğün her habere neden hemen inanmamalısın?",
+          "imageUrl": "",
+          "hint": "Sahte haberler ve bilgi kirliliği.",
+          "answerOptions": [
+            {
+              "text": "Sahte ve yanıltıcı bilgiler bulunabilir",
+              "isCorrect": true
+            },
+            {
+              "text": "İnternetteki her bilgi kesinlikle doğrudur",
+              "isCorrect": false
+            },
+            {
+              "text": "Haberlerin hepsi otomatik onaylanır",
+              "isCorrect": false
+            },
+            {
+              "text": "Haber okumak yasaktır",
+              "isCorrect": false
+            },
+            {
+              "text": "Yalnızca videolu olanlar doğrudur",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 34,
+          "question": "Telefon veya tablete uygulama yüklerken nelere dikkat etmelisin?",
+          "imageUrl": "",
+          "hint": "Resmi uygulama mağazaları ve izinler.",
+          "answerOptions": [
+            {
+              "text": "Resmi mağazadan ve istenen izinlere bakarak",
+              "isCorrect": true
+            },
+            {
+              "text": "Bilinmeyen sitelerden rastgele",
+              "isCorrect": false
+            },
+            {
+              "text": "En çok reklam çıkaran uygulamaları seçerek",
+              "isCorrect": false
+            },
+            {
+              "text": "Tüm izinleri sorgulamadan onaylayarak",
+              "isCorrect": false
+            },
+            {
+              "text": "Yorumları hiç okumadan indirerek",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 35,
+          "question": "Siber tuzaklardan korunmak için en temel kural nedir?",
+          "imageUrl": "",
+          "hint": "Bilinçli ve şüpheci internet kullanıcısı olmak.",
+          "answerOptions": [
+            {
+              "text": "Şüpheli linklere tıklamayıp şifre vermemek",
+              "isCorrect": true
+            },
+            {
+              "text": "Gelen her davete evet demek",
+              "isCorrect": false
+            },
+            {
+              "text": "Her sitede aynı şifreyi yazmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Kredi kartını her sitede kayıtlı tutmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Güvenlik programlarını kaldırmak",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 36,
+          "question": "Arkadaşının hesabının çalındığını fark edersen ne yapmalısın?",
+          "imageUrl": "",
+          "hint": "Hızlı uyarı hesabı kurtarabilir.",
+          "answerOptions": [
+            {
+              "text": "Arkadaşını başka yoldan arayıp durumu bildiririm",
+              "isCorrect": true
+            },
+            {
+              "text": "Hesaptan gelen para talebine inanırım",
+              "isCorrect": false
+            },
+            {
+              "text": "Gelen linklere hemen tıklarım",
+              "isCorrect": false
+            },
+            {
+              "text": "Durumu görmezden gelip unuturum",
+              "isCorrect": false
+            },
+            {
+              "text": "Ona kendi şifremi veririm",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 37,
+          "question": "Sosyal medyada başkalarının izinsiz fotoğrafını paylaşmak neden yanlıştır?",
+          "imageUrl": "",
+          "hint": "Kişisel haklar ve mahremiyet.",
+          "answerOptions": [
+            {
+              "text": "Kişisel mahremiyet ve yasal hak ihlalidir",
+              "isCorrect": true
+            },
+            {
+              "text": "Daha az beğeni toplar",
+              "isCorrect": false
+            },
+            {
+              "text": "Fotoğrafın kalitesi düşer",
+              "isCorrect": false
+            },
+            {
+              "text": "İnternet kotasını doldurur",
+              "isCorrect": false
+            },
+            {
+              "text": "Hiçbir sakıncası yoktur",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 38,
+          "question": "Hangisi dijital bağımlılığın bir belirtisidir?",
+          "imageUrl": "",
+          "hint": "Aşırı ekran kullanımının günlük hayata etkisi.",
+          "answerOptions": [
+            {
+              "text": "Ekran olmadan huzursuz hissetmek ve ödevleri aksatmak",
+              "isCorrect": true
+            },
+            {
+              "text": "Günde 15 dakika ödev için bakmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Dışarıda arkadaşlarıyla oyun oynamak",
+              "isCorrect": false
+            },
+            {
+              "text": "Düzenli kitap okumak",
+              "isCorrect": false
+            },
+            {
+              "text": "Zamanında uyumak",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 39,
+          "question": "Dosya indirirken hangi uzantılara karşı ekstra dikkatli olunmalıdır?",
+          "imageUrl": "",
+          "hint": "Çalıştırılabilir program dosyaları virüs barındırabilir.",
+          "answerOptions": [
+            {
+              "text": ".exe ve .bat gibi çalıştırılabilir dosyalar",
+              "isCorrect": true
+            },
+            {
+              "text": ".txt metin dosyaları",
+              "isCorrect": false
+            },
+            {
+              "text": ".jpg fotoğraf dosyaları",
+              "isCorrect": false
+            },
+            {
+              "text": ".mp3 müzik dosyaları",
+              "isCorrect": false
+            },
+            {
+              "text": ".png resim dosyaları",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 40,
+          "question": "Güvenlik duvarı (Firewall) ne işe yarar?",
+          "imageUrl": "",
+          "hint": "Ağ trafiğini denetleyen koruma kalkanı.",
+          "answerOptions": [
+            {
+              "text": "İnternetten gelen zararlı sızmaları engeller",
+              "isCorrect": true
+            },
+            {
+              "text": "Ekranın parlaklığını ayarlar",
+              "isCorrect": false
+            },
+            {
+              "text": "Bilgisayarı duvara sabitler",
+              "isCorrect": false
+            },
+            {
+              "text": "Hoparlörün sesini yükseltir",
+              "isCorrect": false
+            },
+            {
+              "text": "Oyunlarda bedava puan verir",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 41,
+          "question": "İnternette paylaştığın bir bilginin silinememesi durumuna ne denir?",
+          "imageUrl": "",
+          "hint": "Dijital ayak izinin kalıcılığı.",
+          "answerOptions": [
+            {
+              "text": "Dijital kalıcılık",
+              "isCorrect": true
+            },
+            {
+              "text": "Ekran donması",
+              "isCorrect": false
+            },
+            {
+              "text": "İnternet kesintisi",
+              "isCorrect": false
+            },
+            {
+              "text": "Klavye hatası",
+              "isCorrect": false
+            },
+            {
+              "text": "Pil tasarrufu",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 42,
+          "question": "Sosyal medyada konum paylaşımı yaparken en güvenli davranış hangisidir?",
+          "imageUrl": "",
+          "hint": "Anlık konum paylaşımı güvenliği riske atar.",
+          "answerOptions": [
+            {
+              "text": "Anlık konum paylaşmayıp gizli tutmak",
+              "isCorrect": true
+            },
+            {
+              "text": "Her gittiğin yeri canlı yayınlamak",
+              "isCorrect": false
+            },
+            {
+              "text": "Ev adresini tam tarif etmek",
+              "isCorrect": false
+            },
+            {
+              "text": "Okul servisinin plakasını yazmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Evde tek başınayken bildirmek",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 43,
+          "question": "Hangisi siber zorbalık örneğidir?",
+          "imageUrl": "",
+          "hint": "Başkalarını çevrimiçi ortamda incitmek veya tehdit etmek.",
+          "answerOptions": [
+            {
+              "text": "Birini gruptan dışlayıp arkasından hakaret etmek",
+              "isCorrect": true
+            },
+            {
+              "text": "Arkadaşının doğum gününü kutlamak",
+              "isCorrect": false
+            },
+            {
+              "text": "Grup ödevi için bilgi paylaşmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Öğretmene ödevi e-posta ile göndermek",
+              "isCorrect": false
+            },
+            {
+              "text": "Oyunda arkadaşını tebrik etmek",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 44,
+          "question": "İnternet bankacılığı işlemlerinde güvenliği artıran yöntem nedir?",
+          "imageUrl": "",
+          "hint": "Telefona gelen tek kullanımlık SMS şifreleri.",
+          "answerOptions": [
+            {
+              "text": "Tek kullanımlık SMS onay kodu",
+              "isCorrect": true
+            },
+            {
+              "text": "Şifreyi kağıda yazıp masaya bırakmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Ortak kafelerde bankaya girmek",
+              "isCorrect": false
+            },
+            {
+              "text": "Kart numarasını sosyal medyada sormak",
+              "isCorrect": false
+            },
+            {
+              "text": "Şifreyi 1111 yapmak",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 45,
+          "question": "Bir e-postanın sahte olduğunu gösteren ipucu hangisi olabilir?",
+          "imageUrl": "",
+          "hint": "Yazım hataları ve tuhaf gönderici adresleri.",
+          "answerOptions": [
+            {
+              "text": "Bozuk Türkçe ve şüpheli gönderici adresi",
+              "isCorrect": true
+            },
+            {
+              "text": "Öğretmenin resmi e-posta adresi",
+              "isCorrect": false
+            },
+            {
+              "text": "Okul müdürlüğünün duyuru metni",
+              "isCorrect": false
+            },
+            {
+              "text": "Sipariş takip numarasının doğruluğu",
+              "isCorrect": false
+            },
+            {
+              "text": "Tarihin bugüne ait olması",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 46,
+          "question": "Kişisel bilgisayarında kamera güvenliği için ne yapabilirsin?",
+          "imageUrl": "",
+          "hint": "Fiziksel kamera kapatıcı kapaklar.",
+          "answerOptions": [
+            {
+              "text": "Kullanmadığında kamera kapağını kapalı tutmak",
+              "isCorrect": true
+            },
+            {
+              "text": "Kamerayı 24 saat açık bırakmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Tanımadığın sitelere kamera izni vermek",
+              "isCorrect": false
+            },
+            {
+              "text": "Kamerayı temizlememek",
+              "isCorrect": false
+            },
+            {
+              "text": "Ekranı arkaya çevirmek",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 47,
+          "question": "Çevrimiçi sohbet odalarında en güvenli takma ad (nick) hangisidir?",
+          "imageUrl": "",
+          "hint": "Gerçek isim, soyisim ve doğum yılı içermeyen rumuzlar.",
+          "answerOptions": [
+            {
+              "text": "MaviKaplan veya UzayGezgini",
+              "isCorrect": true
+            },
+            {
+              "text": "Ahmet_Yilmaz_2014_Kadikoy",
+              "isCorrect": false
+            },
+            {
+              "text": "TcNo_Mehmet",
+              "isCorrect": false
+            },
+            {
+              "text": "Ayse_Telefon_0532",
+              "isCorrect": false
+            },
+            {
+              "text": "AtaturkIlkokulu_Ali",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 48,
+          "question": "İnternette araştırma yaparken hangisi doğru bilgiye ulaşmayı sağlar?",
+          "imageUrl": "",
+          "hint": "Resmi ve güvenilir kaynaklar.",
+          "answerOptions": [
+            {
+              "text": "Resmi kurum ve okul sitelerinden bakmak",
+              "isCorrect": true
+            },
+            {
+              "text": "Rastgele bir forumdaki yoruma inanmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Sosyal medyadaki doğrulanmamış paylaşımlar",
+              "isCorrect": false
+            },
+            {
+              "text": "İnternet reklamlarındaki iddialar",
+              "isCorrect": false
+            },
+            {
+              "text": "Gözü kapalı ilk sonuca tıklamak",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 49,
+          "question": "Bilgisayarına virüs bulaştığından şüphelenirsen ilk ne yapmalısın?",
+          "imageUrl": "",
+          "hint": "Cihazı internetten ayırıp antivirüs ile taratmak.",
+          "answerOptions": [
+            {
+              "text": "Antivirüs ile tam tarama yapıp aileme söylerim",
+              "isCorrect": true
+            },
+            {
+              "text": "Hiçbir şey yapmadan oyun oynamaya devam ederim",
+              "isCorrect": false
+            },
+            {
+              "text": "Daha çok dosya indirmeye başlarım",
+              "isCorrect": false
+            },
+            {
+              "text": "Şifrelerimi kontrol etmeden bırakırım",
+              "isCorrect": false
+            },
+            {
+              "text": "Cihazı çöpe atarım",
+              "isCorrect": false
+            }
+          ]
+        },
+        {
+          "questionNumber": 50,
+          "question": "Hangisi dijital ortamda iyi bir 'Dijital Yurttaş' davranışıdır?",
+          "imageUrl": "",
+          "hint": "Başkalarının haklarına saygılı ve dürüst olmak.",
+          "answerOptions": [
+            {
+              "text": "Başkalarının haklarına saygı duyup doğru bilgi yaymak",
+              "isCorrect": true
+            },
+            {
+              "text": "Yalan haberleri herkese yaymak",
+              "isCorrect": false
+            },
+            {
+              "text": "Başkalarının hesaplarını çalmaya çalışmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Oyunlarda hile yaparak kazanmak",
+              "isCorrect": false
+            },
+            {
+              "text": "Telifli içerikleri izinsiz satmak",
+              "isCorrect": false
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

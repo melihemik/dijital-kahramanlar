@@ -1,0 +1,2 @@
+class_name PuzzleSetupScreen
+extends Control
