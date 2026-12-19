@@ -94,7 +94,7 @@ func get_time_left() -> int:
 	return maxi(0, int(ceil(ends_at - now)))
 
 
-static func format_time(total_seconds: int) -> String:
+func format_time(total_seconds: int) -> String:
 	@warning_ignore("integer_division")
 	var minutes := total_seconds / 60
 	var seconds := total_seconds % 60

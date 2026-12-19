@@ -105,6 +105,7 @@ class PuzzleBoard extends Control:
 		var rows := game.row_count()
 		var cell := Vector2(size.x / cols, size.y / rows)
 		for slot in cols * rows:
+			@warning_ignore("integer_division")
 			var rect := Rect2(Vector2(slot % cols, slot / cols) * cell, cell)
 			var piece: int = game.placed_piece(slot)
 			if piece < 0:
@@ -183,6 +184,7 @@ func placed_piece(slot: int) -> int:
 ## Parçanın görsel bölgesini, 3px çerçevenin içine çizer.
 func draw_piece(canvas: CanvasItem, piece_id: int, rect: Rect2) -> void:
 	var col := piece_id % _cols
+	@warning_ignore("integer_division")
 	var row := piece_id / _cols
 	var cell := Vector2(_source.size.x / _cols, _source.size.y / _rows)
 	var region := Rect2(_source.position + Vector2(col, row) * cell, cell)
@@ -272,11 +274,11 @@ func _layout() -> void:
 	var tray_width := clampf(available, 300.0, 420.0)
 	_tray_panel.custom_minimum_size.x = tray_width
 	var inner := tray_width - 10.0 - 28.0
-	var columns := _tray_grid.columns
-	var cell := floorf(maxf(74.0, (inner - TRAY_GAP * (columns - 1)) / columns))
+	var tray_cols := _tray_grid.columns
+	var cell := floorf(maxf(74.0, (inner - TRAY_GAP * (tray_cols - 1)) / tray_cols))
 	for piece in _tray_pieces.values():
 		piece.custom_minimum_size = Vector2(74, cell)
-	var rows := ceili(float(_tray_pieces.size()) / columns)
+	var rows := ceili(float(_tray_pieces.size()) / tray_cols)
 	var content := rows * cell + maxi(0, rows - 1) * TRAY_GAP
 	# Önizlemede tepsi boştur (web: parçalar henüz yok, yalnızca dolgu kadar ince bir şerit).
 	# Izgara yine tam boyutta yerleşir; böylece saçılma hedefleri hazır olur.
@@ -324,6 +326,7 @@ func _start_scatter() -> void:
 		var target_rect := target.get_global_rect()
 		var piece_size := target_rect.size
 		var col := int(piece_id) % _cols
+		@warning_ignore("integer_division")
 		var row := int(piece_id) / _cols
 		var start := board_rect.position + Vector2(col, row) * cell + (cell - piece_size) * 0.5
 		var flying := PieceView.new()
@@ -427,6 +430,7 @@ func _debug_place(count: int = 1) -> void:
 			if int(_placed[slot]) < 0 and _phase == "play":
 				var rect := _board.get_global_rect()
 				var cell := Vector2(rect.size.x / _cols, rect.size.y / _rows)
+				@warning_ignore("integer_division")
 				_try_place(slot, rect.position + Vector2(slot % _cols + 0.5, slot / _cols + 0.5) * cell)
 				break
 
@@ -437,5 +441,6 @@ func _debug_print_tray() -> void:
 		var piece: TrayPiece = _tray_pieces[piece_id]
 		var rect := _board.get_global_rect()
 		var cell := Vector2(rect.size.x / _cols, rect.size.y / _rows)
+		@warning_ignore("integer_division")
 		var slot := rect.position + Vector2(int(piece_id) % _cols + 0.5, int(piece_id) / _cols + 0.5) * cell
 		print("piece %d tray=%s slot=%s" % [piece_id, piece.get_global_rect().get_center().round(), slot.round()])

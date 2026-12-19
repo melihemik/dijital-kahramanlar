@@ -83,8 +83,8 @@ static func tube(points: PackedVector3Array, radius: float, sides: int = 8, caps
 		last_tangent = tangent
 		var projected := normal - tangent * normal.dot(tangent)
 		if i == 0 or projected.length_squared() < 1e-8:
-			var reference := Vector3.UP if absf(tangent.dot(Vector3.UP)) <= 0.95 else Vector3.RIGHT
-			projected = reference.cross(tangent)
+			var ref_axis := Vector3.UP if absf(tangent.dot(Vector3.UP)) <= 0.95 else Vector3.RIGHT
+			projected = ref_axis.cross(tangent)
 		normal = projected.normalized()
 		var binormal := tangent.cross(normal).normalized()
 		for j in sides + 1:

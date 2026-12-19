@@ -471,8 +471,8 @@ func _build_walls() -> void:
 	multimesh.mesh = box
 	multimesh.instance_count = cells.size()
 	for i in cells.size():
-		var position := _world_pos(Vector2(cells[i])) + Vector3(0, WALL_HEIGHT * 0.5, 0)
-		multimesh.set_instance_transform(i, Transform3D(Basis(), position))
+		var pos := _world_pos(Vector2(cells[i])) + Vector3(0, WALL_HEIGHT * 0.5, 0)
+		multimesh.set_instance_transform(i, Transform3D(Basis(), pos))
 	var walls := MultiMeshInstance3D.new()
 	walls.multimesh = multimesh
 	walls.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -600,15 +600,15 @@ func _halo_material(color: Color) -> StandardMaterial3D:
 	texture.fill_to = Vector2(1.0, 0.5)
 	texture.width = 64
 	texture.height = 64
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	material.albedo_texture = texture
-	material.albedo_color = Color(color.r * 1.4, color.g * 1.4, color.b * 1.4, 0.85)
-	return material
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.albedo_texture = texture
+	mat.albedo_color = Color(color.r * 1.4, color.g * 1.4, color.b * 1.4, 0.85)
+	return mat
 
 
 # ---------------------------------------------------------------------------
@@ -1103,8 +1103,8 @@ func _apply_virus_state(model: Dictionary, state: String) -> void:
 	elif state == "flash":
 		color = Color.WHITE
 		glow = 0.6
-	for material in model.body:
-		MazeModels.tint(material, color, glow)
+	for mat in model.body:
+		MazeModels.tint(mat, color, glow)
 	for e in model.eyes.size():
 		var colors: Array = model.eye_colors[e]
 		MazeModels.tint(model.eyes[e], colors[0] if normal else colors[1], 0.55)

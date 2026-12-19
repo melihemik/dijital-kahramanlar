@@ -386,13 +386,13 @@ func _build_cup() -> Node3D:
 	return cup
 
 
-func _add_torus(parent: Node3D, radius: float, tube: float, material: Material, y: float) -> void:
+func _add_torus(parent: Node3D, radius: float, tube: float, mat: Material, y: float) -> void:
 	var mesh := TorusMesh.new()
 	mesh.inner_radius = radius - tube
 	mesh.outer_radius = radius + tube
 	mesh.rings = 40
 	mesh.ring_segments = 16
-	var node := MeshKit.mesh_instance(mesh, material)
+	var node := MeshKit.mesh_instance(mesh, mat)
 	node.position.y = y
 	parent.add_child(node)
 
@@ -550,10 +550,10 @@ func _update_hover(cup: int) -> void:
 	_hovered = cup
 	_viewport_container.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if cup >= 0 else Control.CURSOR_ARROW
 	for i in _cup_materials.size():
-		var material := _cup_materials[i]
-		material.emission_enabled = i == cup
-		material.emission = Color("#ff4d6d")
-		material.emission_energy_multiplier = 0.35
+		var mat := _cup_materials[i]
+		mat.emission_enabled = i == cup
+		mat.emission = Color("#ff4d6d")
+		mat.emission_energy_multiplier = 0.35
 
 
 ## Ekrandaki noktaya karşılık gelen bardağı ışın-silindir kesişimiyle bulur.

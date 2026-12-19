@@ -163,12 +163,12 @@ func _make_trophy_view() -> SubViewportContainer:
 
 
 static func _gold() -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = GOLD
-	material.metallic = 1.0
-	material.roughness = 0.28
-	material.metallic_specular = 0.6
-	return material
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = GOLD
+	mat.metallic = 1.0
+	mat.roughness = 0.28
+	mat.metallic_specular = 0.6
+	return mat
 
 
 static func _build_trophy(root: Node3D) -> void:

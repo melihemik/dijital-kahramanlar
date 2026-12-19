@@ -243,7 +243,7 @@ func _render_question_text() -> void:
 		if i < parts.size() - 1:
 			var size_px: Vector2i = blank.size
 			_question_text.add_image(blank.texture, size_px.x, size_px.y, Color.WHITE,
-				INLINE_ALIGNMENT_TOP_TO | INLINE_ALIGNMENT_TO_BASELINE)
+				(INLINE_ALIGNMENT_TOP_TO | INLINE_ALIGNMENT_TO_BASELINE) as InlineAlignment)
 
 
 # ---------------------------------------------------------------------------
