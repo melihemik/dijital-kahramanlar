@@ -36,7 +36,6 @@ window/stretch/aspect="expand"
 
 [gui]
 
-theme/custom_font="res://assets/fonts/Jersey15-Regular.ttf"
 common/drop_mouse_on_gui_input_disabled=true
 
 [rendering]
