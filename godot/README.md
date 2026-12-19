@@ -18,6 +18,14 @@ Komut satırından:
 godot --path godot
 ```
 
+Ekran kartı Vulkan / Direct3D 12 desteklemiyorsa (eski akıllı tahtalar) Godot otomatik olarak
+OpenGL (Compatibility) moduna geçer; oyunlar bu modda da çalışır, ışık ve parıltılar biraz farklı görünür.
+Elle denemek için:
+
+```bash
+godot --path godot --rendering-method gl_compatibility
+```
+
 ## Dışa aktarma (exe / Linux)
 
 `export_presets.cfg` içinde iki hazır ayar var: **Windows Desktop** ve **Linux**.
