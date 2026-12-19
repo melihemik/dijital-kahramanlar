@@ -55,3 +55,12 @@ Custom questions added via Settings are stored in `session.settings.customQuesti
 - CSS uses pixel-art design system: `.pixel-button` with `clip-path` octagon shape, `--ink`, `--fg`, `--bg`, `--button`, `--button-dark` CSS vars. Reuse existing button modifier classes (`.true-answer-button`, `.small-button`, `.tiny-button`) before adding new ones.
 - Pointer events (not mouse/touch) used throughout for cross-device drag support with `setPointerCapture`.
 - `JarGame` uses global `window.addEventListener("pointermove/pointerup")` instead of element-level capture — required because the hook element moves during drag, which breaks element-level capture. Mutable refs (`draggingRef`, `caughtPaperIdRef`, `activeQuestionRef`) are used inside these handlers to avoid stale closures.
+
+## Godot Port (`godot/`)
+
+A full Godot 4.8 port of every game lives in `godot/` (see `godot/README.md`). It is independent of the web build: `npm run build` does not touch it. Key points:
+
+- Open `godot/project.godot` in Godot 4.8 (Forward+). Autoloads: `Game` (session state machine, mirrors `persistSession`/turn flow from `App.jsx`) and `Sound`.
+- Question banks in `godot/data/` are copies of `src/data/*.json`; keep both in sync when editing questions. `godot/data/defaultSession.json` has its own `schemaVersion`.
+- The web "pacman" game is ported as the original maze game `maze` ("Virüs Avı") with its own player character.
+- After adding a new `class_name` script, run `godot --headless --path godot --import` once so the class cache updates.

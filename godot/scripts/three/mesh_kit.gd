@@ -73,12 +73,19 @@ static func tube(points: PackedVector3Array, radius: float, sides: int = 8, caps
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var count := points.size()
-	var reference := Vector3.UP
+	# Paralel taşınan çerçeve: dik teğetlerde bile halkalar aniden dönmez (boru büzülmez).
+	var normal := Vector3.ZERO
+	var last_tangent := Vector3.FORWARD
 	for i in count:
 		var tangent := (points[mini(count - 1, i + 1)] - points[maxi(0, i - 1)]).normalized()
-		if absf(tangent.dot(reference)) > 0.95:
-			reference = Vector3.RIGHT
-		var normal := reference.cross(tangent).normalized()
+		if tangent == Vector3.ZERO:
+			tangent = last_tangent
+		last_tangent = tangent
+		var projected := normal - tangent * normal.dot(tangent)
+		if i == 0 or projected.length_squared() < 1e-8:
+			var reference := Vector3.UP if absf(tangent.dot(Vector3.UP)) <= 0.95 else Vector3.RIGHT
+			projected = reference.cross(tangent)
+		normal = projected.normalized()
 		var binormal := tangent.cross(normal).normalized()
 		for j in sides + 1:
 			var angle := TAU * float(j) / sides
