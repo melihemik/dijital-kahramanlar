@@ -9,6 +9,10 @@ const CUP_HEIGHT := 1.55
 const SWAP_SECONDS := 0.48
 const SCENE_Y := -0.4
 const PAIRS := [[0, 1], [1, 2], [0, 2]]
+const CAMERA_POS := Vector3(0, 4.3, 7.0)
+## Kameranın baktığı noktaya uzaklığı ve orada sığması gereken yarı genişlik (masa + pay).
+const CAMERA_DISTANCE := 8.215
+const TABLE_HALF_WIDTH := 5.0
 
 var _rounds := 3
 var _shuffle_count := 6
@@ -85,8 +89,12 @@ func build_game() -> void:
 	var frame_style := InkBox.make(Color.TRANSPARENT, 5.0, 10.0, Vector2.ZERO)
 	frame_style.shadow_color = Color(0.169, 0.086, 0.075, 0.22)
 	_canvas_box.add_theme_stylebox_override("panel", frame_style)
-	_canvas_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	# Uygulama düzeni: sahne kutusu kalan alanın tamamını kaplar.
+	_canvas_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_canvas_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_canvas_box.custom_minimum_size = Vector2(0, 240)
 	_canvas_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas_box.resized.connect(_fit_camera)
 	_column.add_child(_canvas_box)
 	_canvas_bg = ColorRect.new()
 	_canvas_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -120,7 +128,7 @@ func build_game() -> void:
 	_status_label.custom_minimum_size = Vector2(0, 32)
 	meta.add_child(_status_label)
 
-	var reset := add_corner_reset(stage, 0.0, 16.0)
+	var reset := add_corner_reset(stage, 0.0, 0.0)
 	reset.z_index = 8
 	stage.resized.connect(_layout)
 	_layout.call_deferred()
@@ -137,10 +145,18 @@ func build_game() -> void:
 
 func _layout() -> void:
 	var view := get_viewport_rect().size
-	var width := minf(view.x * 0.84, 1020.0)
-	var height := minf(view.y * 0.56, 460.0)
-	_canvas_box.custom_minimum_size = Vector2(width + 10.0, height + 10.0)
+	_fit_camera()
 	_status_label.add_theme_font_size_override("font_size", int(round(clampf(view.x * 0.015, 18.4, 23.2))))
+
+
+## Web'deki 43° görüş açısı korunur; sahne kutusu daraldığında açı büyür ki
+## masa ve üç bardak kadrajdan taşmasın.
+func _fit_camera() -> void:
+	if _camera == null or _canvas_box.size.y <= 0.0:
+		return
+	var aspect := maxf(0.3, _canvas_box.size.x / _canvas_box.size.y)
+	var needed := rad_to_deg(2.0 * atan(TABLE_HALF_WIDTH / (CAMERA_DISTANCE * aspect)))
+	_camera.fov = clampf(needed, 43.0, 80.0)
 
 
 func _played_rounds() -> int:
@@ -303,7 +319,7 @@ func _build_scene() -> void:
 	_camera = Camera3D.new()
 	_camera.fov = 43.0
 	world.add_child(_camera)
-	_camera.look_at_from_position(Vector3(0, 4.3, 7.0), Vector3.ZERO, Vector3.UP)
+	_camera.look_at_from_position(CAMERA_POS, Vector3.ZERO, Vector3.UP)
 
 	_scene_root = Node3D.new()
 	_scene_root.position.y = SCENE_Y

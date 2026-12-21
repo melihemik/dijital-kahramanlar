@@ -50,6 +50,8 @@ const CYAN := Color("#38bdf8")
 const SCARED_LIGHT := Color("#2563eb")
 const HIT_RED := Color("#ff4d4d")
 const BOT_SCALE := 1.22
+## Labirentin dışına her yönde uzanan zemin (hücre sayısı); geniş ekranda kenarlar boş kalmaz.
+const GROUND_EXTRA := 30
 
 var _points_dot := 1
 var _points_pellet := 10
@@ -233,7 +235,7 @@ func _config_int(key: String, fallback: int) -> int:
 
 func _build_topbar() -> void:
 	_topbar = UI.hbox(16)
-	_topbar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_topbar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var reset := make_reset_button()
 	reset.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_topbar.add_child(reset)
@@ -331,20 +333,10 @@ func _build_board() -> void:
 func _layout_board() -> void:
 	if _board_area == null:
 		return
-	var viewport_size := get_viewport_rect().size
-	var max_width := minf(viewport_size.x * 0.84, 760.0)
-	if viewport_size.x <= 960.0:
-		max_width = minf(viewport_size.x * 0.94, 540.0)
-	_topbar.custom_minimum_size.x = max_width
-	var aspect := _projected_aspect()
-	var width := max_width
-	var height := width / aspect
-	var available := _board_area.size.y - 10.0
-	if height > available and available > 120.0:
-		height = available
-		width = height * aspect
-	_board_holder.size = Vector2(width, height)
-	_board_holder.position = Vector2(roundf((_board_area.size.x - width) * 0.5), 0.0)
+	# Uygulama düzeni: çerçeve kalan alanın tamamını kaplar; labirent ortada durur,
+	# zemin ızgarası kenarlara kadar uzanır.
+	_board_holder.position = Vector2.ZERO
+	_board_holder.size = Vector2(_board_area.size.x, maxf(120.0, _board_area.size.y - 10.0))
 	_fit_camera()
 
 
@@ -364,7 +356,16 @@ func _fit_camera() -> void:
 	var center := up * (WALL_HEIGHT * cos(tilt) * 0.5)
 	_camera.position = center + back * 40.0
 	_camera.look_at(center, Vector3.UP)
-	_camera.size = COLS + VIEW_MARGIN * 2.0
+	# Labirent görünür alana sığdırılır: alan labirentten genişse yükseklik, darsa
+	# genişlik esas alınır.
+	var width := COLS + VIEW_MARGIN * 2.0
+	var view := _board_holder.size - Vector2(10, 10) if _board_holder != null else Vector2.ZERO
+	if view.y > 0.0 and view.x / view.y > _projected_aspect():
+		_camera.keep_aspect = Camera3D.KEEP_HEIGHT
+		_camera.size = width / _projected_aspect()
+	else:
+		_camera.keep_aspect = Camera3D.KEEP_WIDTH
+		_camera.size = width
 
 
 func _update_lives() -> void:
@@ -421,14 +422,19 @@ func _build_world() -> void:
 	# Zemin: koyu lacivert, çok hafif mavi hücre çizgileri
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(COLS, ROWS)
+	var ground_cells := Vector2(COLS + GROUND_EXTRA * 2, ROWS + GROUND_EXTRA * 2)
+	plane.size = ground_cells
 	ground.mesh = plane
 	var grid := ShaderMaterial.new()
 	grid.shader = preload("res://shaders/board_grid.gdshader")
-	grid.set_shader_parameter("cells", Vector2(COLS, ROWS))
+	grid.set_shader_parameter("cells", ground_cells)
 	grid.set_shader_parameter("base_color", Color("#0b1324"))
 	grid.set_shader_parameter("line_color", Color(0.145, 0.388, 0.922, 0.16))
 	grid.set_shader_parameter("checker_strength", 0.0)
+	grid.set_shader_parameter("inner_cells", Vector2(COLS, ROWS))
+	grid.set_shader_parameter("outer_color", BOARD_BG)
+	grid.set_shader_parameter("outer_line_strength", 0.75)
+	grid.set_shader_parameter("outer_fade", 0.09)
 	ground.material_override = grid
 	_world.add_child(ground)
 

@@ -4,6 +4,8 @@ extends GameScreen
 ## sürükleyip doğru yuvaya bırak (+puan). Tüm parçalar yerleşince tur biter.
 
 const TRAY_GAP := 12
+const TRAY_PAD := 14.0
+const TRAY_HEADER_GAP := 10
 const PIECE_BORDER := 3.0
 const PIECE_BORDER_COLOR := Color(0.169, 0.086, 0.075, 0.55)
 
@@ -26,6 +28,8 @@ var _board: PuzzleBoard
 var _preview: Control
 var _countdown_label: Label
 var _tray_panel: PanelContainer
+var _tray_header: HBoxContainer
+var _tray_count_label: Label
 var _tray_scroll: ScrollContainer
 var _tray_grid: GridContainer
 var _tray_pieces := {}
@@ -62,7 +66,7 @@ class TrayPiece extends PieceView:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_default_cursor_shape = Control.CURSOR_DRAG
 		custom_minimum_size = Vector2(74, 74)
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		size_flags_horizontal = Control.SIZE_FILL
 		mouse_entered.connect(func() -> void:
 			hovered = true
 			_refresh()
@@ -134,7 +138,9 @@ func build_game() -> void:
 	_tray_order = range(_cols * _rows)
 	_tray_order.shuffle()
 
-	_workspace = UI.hbox(14, BoxContainer.ALIGNMENT_CENTER)
+	# Uygulama düzeni: solda kalan yüksekliği kaplayan kare tahta, sağda genişliğin
+	# geri kalanını alan parça tepsisi.
+	_workspace = UI.hbox(14)
 	_workspace.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_workspace.offset_top = 8
 	_workspace.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -146,7 +152,6 @@ func build_game() -> void:
 	_scatter_layer.z_index = 6
 	UI.full_rect(_scatter_layer)
 	stage.add_child(_scatter_layer)
-	add_corner_reset(stage, 2.0, 0.0).z_index = 8
 	stage.resized.connect(_layout)
 	_layout.call_deferred()
 	_start_preview()
@@ -240,22 +245,38 @@ func _build_board() -> void:
 
 func _build_tray() -> void:
 	_tray_panel = PanelContainer.new()
-	var style := InkBox.make(Color(1.0, 0.953, 0.875, 0.55), 5.0, 7.0, Vector2(14, 18))
+	var style := InkBox.make(Color(1.0, 0.953, 0.875, 0.55), 5.0, 7.0, Vector2(TRAY_PAD, TRAY_PAD))
 	style.shadow_color = Color(0.169, 0.086, 0.075, 0.18)
 	_tray_panel.add_theme_stylebox_override("panel", style)
+	_tray_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tray_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_tray_panel.z_index = 2
 	_workspace.add_child(_tray_panel)
+	var column := UI.vbox(TRAY_HEADER_GAP)
+	_tray_panel.add_child(column)
+	# Tepsi başlığı: kalan parça sayısı ve sıfırlama butonu
+	_tray_header = UI.hbox(12)
+	column.add_child(_tray_header)
+	_tray_count_label = UI.label("", 27.2, Pal.INK, HORIZONTAL_ALIGNMENT_LEFT)
+	_tray_count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tray_header.add_child(_tray_count_label)
+	var reset := make_reset_button()
+	reset.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_tray_header.add_child(reset)
 	_tray_scroll = ScrollContainer.new()
 	_tray_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_tray_panel.add_child(_tray_scroll)
+	_tray_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(_tray_scroll)
+	var centered := UI.hbox(0, BoxContainer.ALIGNMENT_CENTER)
+	centered.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	centered.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tray_scroll.add_child(centered)
 	_tray_grid = GridContainer.new()
-	var count := _cols * _rows
-	_tray_grid.columns = 4 if count >= 16 else (3 if count >= 9 else 2)
+	_tray_grid.columns = 3
 	_tray_grid.add_theme_constant_override("h_separation", TRAY_GAP)
 	_tray_grid.add_theme_constant_override("v_separation", TRAY_GAP)
-	_tray_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tray_scroll.add_child(_tray_grid)
+	_tray_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	centered.add_child(_tray_grid)
 	for piece_id in _tray_order:
 		var piece := TrayPiece.new()
 		piece.game = self
@@ -263,28 +284,51 @@ func _build_tray() -> void:
 		piece.modulate.a = 0.0
 		_tray_grid.add_child(piece)
 		_tray_pieces[int(piece_id)] = piece
+	_update_tray_count()
+
+
+func _update_tray_count() -> void:
+	_tray_count_label.text = "Kalan parça: %d" % _tray_pieces.size()
 
 
 func _layout() -> void:
-	var viewport_size := get_viewport_rect().size
-	var board_size := floorf(minf(minf(viewport_size.x * 0.62, viewport_size.y - 290.0), 700.0))
-	board_size = maxf(240.0, minf(board_size, stage.size.y - 24.0))
+	# Kare tahta, sahnenin kalan yüksekliğini kaplar (genişliğin en çok %58'i).
+	var board_size := floorf(minf(stage.size.y - 18.0, stage.size.x * 0.58))
+	board_size = maxf(240.0, board_size)
 	_board_panel.custom_minimum_size = Vector2(board_size, board_size)
-	var available := minf(viewport_size.x * 0.98, 1360.0) - board_size - 14.0
-	var tray_width := clampf(available, 300.0, 420.0)
-	_tray_panel.custom_minimum_size.x = tray_width
-	var inner := tray_width - 10.0 - 28.0
-	var tray_cols := _tray_grid.columns
-	var cell := floorf(maxf(74.0, (inner - TRAY_GAP * (tray_cols - 1)) / tray_cols))
+	# Tepsi sağdaki genişliğin tamamını ve tahtayla aynı yüksekliği alır.
+	var tray_width := maxf(260.0, stage.size.x - board_size - 14.0)
+	_tray_panel.custom_minimum_size = Vector2(tray_width, board_size)
+	var frame := 2.0 * (5.0 + TRAY_PAD)
+	var inner := Vector2(tray_width - frame,
+		board_size - frame - _tray_header.get_combined_minimum_size().y - TRAY_HEADER_GAP)
+	var piece_size := _tray_piece_size(inner)
 	for piece in _tray_pieces.values():
-		piece.custom_minimum_size = Vector2(74, cell)
-	var rows := ceili(float(_tray_pieces.size()) / tray_cols)
-	var content := rows * cell + maxi(0, rows - 1) * TRAY_GAP
-	# Önizlemede tepsi boştur (web: parçalar henüz yok, yalnızca dolgu kadar ince bir şerit).
-	# Izgara yine tam boyutta yerleşir; böylece saçılma hedefleri hazır olur.
+		piece.custom_minimum_size = piece_size
+	_tray_scroll.custom_minimum_size.y = maxf(0.0, inner.y)
 	var waiting := _phase == "idle" or _phase == "preview"
-	_tray_scroll.custom_minimum_size.y = 0.0 if waiting else minf(content, board_size - 10.0 - 36.0)
 	_tray_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if waiting else ScrollContainer.SCROLL_MODE_AUTO
+
+
+## Tüm parçaların tepsiye kaydırma gerekmeden sığacağı en büyük parça boyunu ve sütun
+## sayısını seçer. Parçalar görseldeki oranlarını korur; boy, tahtadaki yuvayı geçmez.
+func _tray_piece_size(inner: Vector2) -> Vector2:
+	var count := _cols * _rows
+	var aspect := float(_rows) / float(_cols)
+	var slot_width := _board_panel.custom_minimum_size.x / _cols
+	var best_width := 0.0
+	var best_cols := 1
+	for tray_cols in range(1, count + 1):
+		var tray_rows := ceili(float(count) / tray_cols)
+		var by_width := (inner.x - TRAY_GAP * (tray_cols - 1)) / tray_cols
+		var by_height := (inner.y - TRAY_GAP * (tray_rows - 1)) / tray_rows * aspect
+		var width := minf(by_width, by_height)
+		if width >= best_width:
+			best_width = width
+			best_cols = tray_cols
+	best_width = floorf(clampf(minf(best_width, slot_width), 48.0, 400.0))
+	_tray_grid.columns = best_cols
+	return Vector2(best_width, floorf(best_width / aspect))
 
 
 # ---------------------------------------------------------------------------
@@ -296,7 +340,9 @@ func _start_preview() -> void:
 	_countdown = _preview_seconds
 	_countdown_label.text = str(_countdown)
 	_preview.visible = true
-	_tray_panel.modulate.a = 0.42
+	# Önizlemede tepsi soluk görünür (web: opacity .42); başlık ve sıfırlama butonu net kalır.
+	_tray_panel.self_modulate.a = 0.42
+	_tray_scroll.modulate.a = 0.42
 	_layout()
 	var ticker := Timer.new()
 	ticker.wait_time = 1.0
@@ -315,7 +361,8 @@ func _start_preview() -> void:
 func _start_scatter() -> void:
 	_phase = "scatter"
 	_preview.visible = false
-	_tray_panel.modulate.a = 1.0
+	_tray_panel.self_modulate.a = 1.0
+	_tray_scroll.modulate.a = 1.0
 	_layout()
 	var board_rect := _board.get_global_rect()
 	var cell := Vector2(board_rect.size.x / _cols, board_rect.size.y / _rows)
@@ -414,7 +461,7 @@ func _try_place(piece_id: int, pointer: Vector2) -> void:
 		_tray_pieces.erase(piece_id)
 		_tray_grid.remove_child(tray_piece)
 		tray_piece.queue_free()
-		_layout()  # tepsi, kalan parça sayısına göre kısalır (web: içerik yüksekliği)
+		_update_tray_count()
 	_board.queue_redraw()
 	UI.burst(_board, Vector2(col + 0.5, row + 0.5) * cell)
 	Game.add_score(_points)

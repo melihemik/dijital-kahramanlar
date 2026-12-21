@@ -21,7 +21,7 @@ class MatchCard extends Control:
 	var _from := 0.0
 	var _to := 0.0
 	var _t := 1.0
-	var _stripes_cache_size := -1.0
+	var _stripes_cache_size := Vector2(-1, -1)
 	var _stripes: Array = []
 
 	func _init() -> void:
@@ -94,8 +94,8 @@ class MatchCard extends Control:
 		draw_set_transform(origin, 0.0, Vector2(cos(rotation_rad), 1.0))
 
 	func _draw() -> void:
-		var half := minf(size.x, size.y) * 0.5
-		var face := Rect2(Vector2(-half, -half), Vector2(half, half) * 2.0)
+		# Uygulama düzeni: kart, ızgaradaki hücresinin tamamını kaplar (kare olmak zorunda değil).
+		var face := Rect2(-size * 0.5, size)
 		var a := deg_to_rad(_angle)
 		if cos(a) >= 0.0:
 			_draw_back(face, a)
@@ -125,9 +125,9 @@ class MatchCard extends Control:
 
 	## CSS: linear-gradient(135deg, açık 0-24%, boş 24-50%, açık 50-74%, boş) / 22px döşeme
 	func _stripe_polygons(inner: Rect2) -> Array:
-		if is_equal_approx(_stripes_cache_size, inner.size.x):
+		if _stripes_cache_size.is_equal_approx(inner.size):
 			return _stripes
-		_stripes_cache_size = inner.size.x
+		_stripes_cache_size = inner.size
 		_stripes = []
 		var rect_poly := _rect_points(inner)
 		var origin := inner.position
@@ -157,8 +157,7 @@ class MatchCard extends Control:
 		var content := Rect2(inner.position + Vector2(6, 8), inner.size - Vector2(12, 15))
 		var label_height := label_size * 2.4
 		var icon_row := Rect2(content.position, Vector2(content.size.x, content.size.y - label_height - 5.0))
-		var box_size := minf(content.size.x * 0.72, 72.0)
-		box_size = minf(box_size, icon_row.size.y)
+		var box_size := minf(content.size.x * 0.72, icon_row.size.y)
 		var box := Rect2(icon_row.get_center() - Vector2(box_size, box_size) * 0.5, Vector2(box_size, box_size))
 		_fill(Rect2(box.position + Vector2(4, 4), box.size), Color(0.169, 0.086, 0.075, 0.18), rotation_rad)
 		_fill(box, Color("#1f1714"), rotation_rad)
@@ -233,6 +232,7 @@ var _matched_icons: Array = []
 var _busy := false
 var _completed := false
 var _grid: GridContainer
+var _meta: VBoxContainer
 var _chip_label: Label
 var _status_label: Label
 
@@ -247,6 +247,7 @@ func build_game() -> void:
 	column.offset_bottom = -18
 	stage.add_child(column)
 	var meta := UI.vbox(6)
+	_meta = meta
 	column.add_child(meta)
 	var chip := PanelContainer.new()
 	var chip_style := InkBox.make(Pal.BLUE, 4.0, 5.0, Vector2(10, 2))
@@ -277,7 +278,7 @@ func build_game() -> void:
 		_grid.add_child(card)
 		_cards.append(card)
 
-	var reset := add_corner_reset(stage, 0.0, 16.0)
+	var reset := add_corner_reset(stage, 0.0, 0.0)
 	reset.z_index = 8
 	stage.resized.connect(_layout)
 	_layout.call_deferred()
@@ -296,15 +297,21 @@ func build_game() -> void:
 
 func _layout() -> void:
 	var view := get_viewport_rect().size
-	# Web: --match-card-size: clamp(92px, min(13vw, (100vh - 310px) / 4), 150px)
-	var card_size := clampf(minf(view.x * 0.13, (view.y - 310.0) / 4.0), 92.0, 150.0)
-	var gap := int(round(clampf(view.x * 0.007, 7.0, 10.0)))
+	# Uygulama düzeni: 5 sütunluk ızgara sahnenin tüm genişliğini, satırlar da kalan
+	# yüksekliği kaplar; kartlar hücrelerini doldurur.
+	var columns := _grid.columns
+	var rows := ceili(float(_cards.size()) / columns)
+	var gap := int(round(clampf(stage.size.x * 0.0075, 8.0, 16.0)))
 	_grid.add_theme_constant_override("h_separation", gap)
 	_grid.add_theme_constant_override("v_separation", gap)
-	var label_size := clampf(view.x * 0.008, 10.56, 14.08)
-	var mark_size := clampf(view.x * 0.05, 44.8, 76.8)
+	var available_height := stage.size.y - _meta.get_combined_minimum_size().y - 10.0 - 18.0
+	var card_width := floorf((stage.size.x - gap * (columns - 1)) / columns)
+	var card_height := floorf((available_height - gap * (rows - 1)) / maxi(1, rows))
+	card_height = clampf(card_height, 92.0, card_width)
+	var label_size := clampf(card_height * 0.12, 10.56, 26.0)
+	var mark_size := clampf(card_height * 0.45, 44.8, 112.0)
 	for card in _cards:
-		card.custom_minimum_size = Vector2(card_size, card_size)
+		card.custom_minimum_size = Vector2(card_width, card_height)
 		card.label_size = label_size
 		card.mark_size = mark_size
 		card.queue_redraw()

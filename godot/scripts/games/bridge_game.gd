@@ -19,6 +19,11 @@ const FINISH_POS := Vector3(5.2, 0.48, 0.0)
 const ISLAND_FOOT_Y := 0.07
 const PANEL_SHAKE := [0.0, -10.0, 10.0, -7.0, 7.0, 0.0]
 const MODEL_DIR := "res://assets/models/"
+const CAMERA_POS := Vector3(0, 4.4, 8.8)
+## Kameranın baktığı noktadaki uzaklığı ve orada görünmesi gereken yarı genişlik
+## (robotun duraklarından adaların içine kadar).
+const CAMERA_DISTANCE := 9.84
+const CAMERA_HALF_WIDTH := 7.6
 
 var _target_steps := 5
 var _solved := 0
@@ -32,6 +37,7 @@ var _completion_timer: Timer
 var _frame: PanelContainer
 var _viewport: SubViewport
 var _world: Node3D
+var _camera: Camera3D
 var _water: MeshInstance3D
 var _robot: Node3D
 var _anim: AnimationPlayer
@@ -95,12 +101,14 @@ func build_game() -> void:
 
 func _layout(reset: Control) -> void:
 	var view := get_viewport_rect().size
-	var width := minf(view.x * 0.96, 1240.0)
-	width = minf(width, stage.size.x)
-	_frame.position = Vector2((stage.size.x - width) * 0.5, 0.0)
+	# Uygulama düzeni: 3B sahne başlıkla aynı hizada, sahnenin tüm genişliğini kaplar.
+	var width := stage.size.x
+	_frame.position = Vector2.ZERO
 	_frame.size = Vector2(width, stage.size.y)
-	reset.position = Vector2(_frame.position.x + width - reset.get_combined_minimum_size().x, 0.0)
-	reset.size = reset.get_combined_minimum_size()
+	var reset_size := reset.get_combined_minimum_size()
+	reset.position = Vector2(width - reset_size.x - 14.0, 14.0)
+	reset.size = reset_size
+	_fit_camera()
 	# Web: clamp() ile ölçeklenen yazı boyutları
 	_text_size = clampf(view.x * 0.02, 23.2, 32.0)
 	_title.add_theme_font_size_override("font_size", int(round(clampf(view.x * 0.029, 30.4, 43.2))))
@@ -109,10 +117,20 @@ func _layout(reset: Control) -> void:
 		button.set_font_size(option_size)
 	_question_text.add_theme_font_size_override("normal_font_size", int(round(_text_size)))
 	_question_text.add_theme_constant_override("line_separation", int(round(_text_size * 0.3)))
-	_panel_width = minf(680.0, width - 48.0)
+	_panel_width = minf(clampf(width * 0.42, 680.0, 860.0), width - 48.0)
 	_panel.custom_minimum_size.x = _panel_width
 	_render_question_text()
 	_place_panel(0.0)
+
+
+## Geniş ekranda web'deki 46° görüş açısı korunur; sahne daraldıkça açı büyür ki
+## iki ada ve robot her en-boy oranında kadrajda kalsın.
+func _fit_camera() -> void:
+	if _camera == null or _frame.size.y <= 0.0:
+		return
+	var aspect := maxf(0.3, _frame.size.x / _frame.size.y)
+	var needed := rad_to_deg(2.0 * atan(CAMERA_HALF_WIDTH / (CAMERA_DISTANCE * aspect)))
+	_camera.fov = clampf(needed, 46.0, 82.0)
 
 
 func _place_panel(shake: float) -> void:
@@ -337,12 +355,12 @@ func _build_scene() -> void:
 	_world.add_child(sun)
 	sun.look_at_from_position(Vector3(6, 12, 6), Vector3.ZERO, Vector3.UP)
 
-	var camera := Camera3D.new()
-	camera.fov = 46.0
-	camera.near = 0.1
-	camera.far = 200.0
-	_world.add_child(camera)
-	camera.look_at_from_position(Vector3(0, 4.4, 8.8), Vector3.ZERO, Vector3.UP)
+	_camera = Camera3D.new()
+	_camera.fov = 46.0
+	_camera.near = 0.1
+	_camera.far = 200.0
+	_world.add_child(_camera)
+	_camera.look_at_from_position(CAMERA_POS, Vector3.ZERO, Vector3.UP)
 
 	# Deniz tabanı (saydam suyun altında derinlik hissi) ve su yüzeyi
 	var floor_plane := MeshInstance3D.new()

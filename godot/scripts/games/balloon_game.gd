@@ -105,14 +105,13 @@ func build_game() -> void:
 	_viewport.add_child(_world)
 	_setup_world()
 
-	# Sıfırlama butonu balonların üstünde (web: z-index 150)
+	# Sıfırlama butonu balonların ve soru bandının üstünde (web: z-index 150)
 	_reset_button = make_reset_button()
-	_reset_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_reset_button.offset_left = -28 - 12 - 48
-	_reset_button.offset_right = -28 - 12
-	_reset_button.offset_top = 28 + 112 + 12
-	_reset_button.offset_bottom = 28 + 112 + 12 + 48
+	# Soru bandı z 10 + 10 = 20'de çizilir; buton onun da üstünde kalmalı.
+	_reset_button.z_index = 30
 	add_child(_reset_button)
+	_panel.resized.connect(_place_reset)
+	_place_reset.call_deferred()
 
 	Game.session_changed.connect(_on_session_changed)
 	resized.connect(_update_camera)
@@ -123,9 +122,25 @@ func build_game() -> void:
 func _layout_panel() -> void:
 	if _panel == null:
 		return
-	var width := minf(720.0, stage.size.x)
+	# Uygulama düzeni: soru paneli, başlıkla aynı hizada sahnenin tüm genişliğine yayılan
+	# bir banttır; sıfırlama butonu bandın sağ ucunda durur, metin ortada kalır.
+	var width := maxf(320.0, stage.size.x)
 	_panel.custom_minimum_size.x = width
-	_question_label.custom_minimum_size.x = width - 66.0
+	_question_label.custom_minimum_size.x = minf(width - 66.0 - 2.0 * 80.0, 1100.0)
+	_place_reset.call_deferred()
+
+
+## Sıfırlama butonunu soru bandının sağ ucuna, dikeyde ortalı yerleştirir.
+func _place_reset() -> void:
+	if _reset_button == null or _panel == null:
+		return
+	var panel_rect := _panel.get_global_rect()
+	var local := panel_rect.position - global_position
+	var button_size := _reset_button.get_combined_minimum_size()
+	_reset_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_reset_button.position = Vector2(local.x + panel_rect.size.x - button_size.x - 22.0,
+		local.y + (panel_rect.size.y - button_size.y) * 0.5)
+	_reset_button.size = button_size
 
 
 func _setup_world() -> void:

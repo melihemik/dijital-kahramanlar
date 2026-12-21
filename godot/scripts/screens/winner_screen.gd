@@ -69,7 +69,8 @@ func _layout() -> void:
 	var view := get_viewport_rect().size
 	_title.add_theme_font_size_override("font_size", int(round(clampf(view.x * 0.08, 48.0, 108.8))))
 	_title.custom_minimum_size.x = minf(view.x - 56.0, 1400.0)
-	_scores.custom_minimum_size.x = minf(680.0, view.x - 56.0)
+	# Uygulama düzeni: skor kutuları, oyun ekranlarının başlığı gibi tüm genişliği kaplar.
+	_scores.custom_minimum_size.x = maxf(320.0, view.x - 56.0)
 	var trophy_height := clampf(view.y * 0.22, 120.0, 240.0)
 	(_trophy_box.get_parent() as Control).custom_minimum_size = Vector2(trophy_height * 1.15, trophy_height)
 	_confetti.position = Vector2(view.x * 0.5, -40.0)

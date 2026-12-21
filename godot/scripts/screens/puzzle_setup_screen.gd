@@ -60,8 +60,9 @@ func _ready() -> void:
 
 func _layout() -> void:
 	var viewport_size := get_viewport_rect().size
-	# width: min(900px, 100%) — ekran dolgusu 22px
-	_panel.custom_minimum_size.x = minf(900.0, viewport_size.x - 44.0)
+	# Uygulama düzeni: panel, oyun ekranlarındaki gibi 28px kenar boşlukları arasındaki
+	# tüm genişliği kaplar.
+	_panel.custom_minimum_size.x = maxf(320.0, viewport_size.x - 56.0)
 	_title.add_theme_font_size_override("font_size", int(clampf(viewport_size.x * 0.04, 32.0, 48.0)))
 
 

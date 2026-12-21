@@ -372,8 +372,9 @@ func _ready() -> void:
 	close.pressed.connect(func() -> void: closed.emit())
 	header.add_child(close)
 
+	# Uygulama düzeni: içerik, kenar boşlukları arasındaki tüm genişliği kaplar.
 	_panel = UI.vbox(14)
-	_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_child(_panel)
 	page.add_child(UI.spacer(Vector2(0, 26), false))
 
@@ -458,7 +459,9 @@ func _build_puzzle_section() -> void:
 
 
 func _panel_width() -> float:
-	return minf(1200.0, get_viewport_rect().size.x - 56.0)
+	# Kenar boşlukları ve dikey kaydırma çubuğu dışındaki tüm genişlik.
+	var scrollbar := _scroll.get_v_scroll_bar().get_combined_minimum_size().x if _scroll != null else 0.0
+	return maxf(320.0, get_viewport_rect().size.x - 56.0 - scrollbar)
 
 
 func _layout() -> void:

@@ -13,6 +13,11 @@ const DIRECTIONS := {
 	"up": Vector2i(0, -1), "right": Vector2i(1, 0), "down": Vector2i(0, 1), "left": Vector2i(-1, 0),
 }
 const TILT_DEG := 54.0
+## Tahtanın oturduğu, sahnenin tamamını kaplayan masa yüzeyi.
+const TABLE_COLOR := Color("#e3ae83")
+const TABLE_EXTRA := 30
+## Tahtanın çevresinde görünen masa payı (dünya birimi).
+const BOARD_PAD := 0.45
 
 var _snake: Array[Vector2i] = []
 var _from: Array[Vector2i] = []
@@ -29,6 +34,7 @@ var _last_step_time := 0.0
 var _drag_active := false
 var _drag_origin := Vector2.ZERO
 
+var _card: PanelContainer
 var _board_box: SubViewportContainer
 var _viewport: SubViewport
 var _world: Node3D
@@ -72,17 +78,25 @@ func build_game() -> void:
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stage.add_child(column)
 	var topbar := UI.hbox(0, BoxContainer.ALIGNMENT_END)
-	topbar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	topbar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	topbar.add_child(make_reset_button())
 	column.add_child(topbar)
-	var board_area := UI.spacer()
-	column.add_child(board_area)
+
+	# Uygulama düzeni: tahta, sahnenin kalan alanını kaplayan çerçeveli bir masanın
+	# ortasında durur; masa kenarlara kadar uzanır.
+	_card = PanelContainer.new()
+	var card_style := InkBox.make(TABLE_COLOR, 5.0, 8.0, Vector2.ZERO)
+	card_style.shadow_color = Pal.INK_SHADOW
+	_card.add_theme_stylebox_override("panel", card_style)
+	_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_card)
 
 	_board_box = BoardInput.new()
 	_board_box.game = self
 	_board_box.stretch = true
 	_board_box.mouse_filter = Control.MOUSE_FILTER_STOP
-	board_area.add_child(_board_box)
+	_card.add_child(_board_box)
 	_viewport = SubViewport.new()
 	_viewport.transparent_bg = true
 	_viewport.own_world_3d = true
@@ -91,8 +105,8 @@ func build_game() -> void:
 	_world = Node3D.new()
 	_viewport.add_child(_world)
 	_build_world()
-	board_area.resized.connect(func() -> void: _layout_board(board_area, topbar))
-	_layout_board.call_deferred(board_area, topbar)
+	_card.resized.connect(_fit_camera)
+	_fit_camera.call_deferred()
 
 	_build_overlay()
 	_reset_round()
@@ -120,22 +134,6 @@ func _build_question_buckets() -> void:
 			_questions_by_value[20].append(questions[index])
 
 
-func _layout_board(area: Control, topbar: Control) -> void:
-	# Web: yükseklik = 100vh - 220px, genişlik = min(94vw, yükseklik * 20/12).
-	# 3B eğik görünümde tahta ekranda daha basık göründüğü için kutunun en-boy oranı
-	# izdüşüme göre hesaplanır; böylece tahta aynı alanı doldurur.
-	var viewport_size := get_viewport_rect().size
-	var aspect := _projected_aspect()
-	var max_height := minf(maxf(200.0, viewport_size.y - 220.0), area.size.y)
-	var width := minf(viewport_size.x * 0.94, max_height * aspect)
-	var height := width / aspect
-	_board_box.size = Vector2(width, height)
-	_board_box.position = Vector2((area.size.x - width) * 0.5, maxf(0.0, (area.size.y - height) * 0.5))
-	# Web: .worm-stage genişliği min(94vw, 1280px); sıfırlama butonu bu alanın sağında
-	topbar.custom_minimum_size.x = minf(viewport_size.x * 0.94, 1280.0)
-	_fit_camera()
-
-
 func _projected_width() -> float:
 	return COLS + 0.9
 
@@ -143,10 +141,6 @@ func _projected_width() -> float:
 func _projected_height() -> float:
 	var tilt := deg_to_rad(TILT_DEG)
 	return (ROWS + 0.4) * sin(tilt) + 1.5 * cos(tilt) + 0.5
-
-
-func _projected_aspect() -> float:
-	return _projected_width() / _projected_height()
 
 
 func _build_world() -> void:
@@ -174,7 +168,27 @@ func _build_world() -> void:
 	# Tahta: mürekkep çerçeve + açık bej ızgaralı üst yüzey
 	var frame := MeshKit.mesh_instance(MeshKit.rounded_box(Vector3(COLS + 0.36, 0.5, ROWS + 0.36), 0.08, 2), MeshKit.mat(Pal.INK, 0.8))
 	frame.position = Vector3(COLS * 0.5, -0.27, ROWS * 0.5)
+	# Tahtanın gölgesi web'deki gibi sağ alta düşen sahte gölgedir (aşağıda).
+	frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_world.add_child(frame)
+	var table := MeshInstance3D.new()
+	var table_plane := PlaneMesh.new()
+	var table_cells := Vector2(COLS + TABLE_EXTRA * 2, ROWS + TABLE_EXTRA * 2)
+	table_plane.size = table_cells
+	table.mesh = table_plane
+	var table_material := ShaderMaterial.new()
+	table_material.shader = preload("res://shaders/board_grid.gdshader")
+	table_material.set_shader_parameter("cells", table_cells)
+	table_material.set_shader_parameter("base_color", TABLE_COLOR)
+	table_material.set_shader_parameter("line_color", Color(0.169, 0.086, 0.075, 0.08))
+	table_material.set_shader_parameter("checker_strength", 0.0)
+	table_material.set_shader_parameter("inner_cells", Vector2(COLS, ROWS))
+	table_material.set_shader_parameter("outer_color", TABLE_COLOR)
+	table_material.set_shader_parameter("outer_fade", 0.06)
+	table.material_override = table_material
+	table.position = Vector3(COLS * 0.5, -0.56, ROWS * 0.5)
+	table.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_world.add_child(table)
 	var top := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(COLS, ROWS)
@@ -211,7 +225,17 @@ func _fit_camera() -> void:
 	var dir := Vector3(0, sin(tilt), cos(tilt))
 	_camera.position = center + dir * 40.0
 	_camera.look_at(center, Vector3.UP)
-	_camera.size = _projected_width()
+	# Tahta görünür alana sığdırılır (çevresinde masa payıyla): alan tahtadan
+	# genişse yükseklik, darsa genişlik esas alınır.
+	var view := _card.size - Vector2(10, 10) if _card != null else Vector2.ZERO
+	var width := _projected_width() + BOARD_PAD * 2.0
+	var height := _projected_height() + BOARD_PAD * 2.0
+	if view.y > 0.0 and view.x / view.y > width / height:
+		_camera.keep_aspect = Camera3D.KEEP_HEIGHT
+		_camera.size = height
+	else:
+		_camera.keep_aspect = Camera3D.KEEP_WIDTH
+		_camera.size = width
 	_camera.near = 1.0
 	_camera.far = 100.0
 
