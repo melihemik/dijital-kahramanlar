@@ -21,6 +21,8 @@ config/icon="res://icon.png"
 
 [autoload]
 
+Quality="*res://scripts/autoload/quality.gd"
+Assets="*res://scripts/autoload/assets.gd"
 Sound="*res://scripts/autoload/sound.gd"
 Game="*res://scripts/autoload/game.gd"
 
