@@ -105,6 +105,8 @@ func apply() -> void:
 		return
 	# Telefon ekran kartlarında 2x kenar yumuşatma neredeyse bedavadır; en düşük kademede de kalır.
 	viewport.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
+	# Uzaktaki modellerin kaç piksellik sapmayla sadeleştirileceği.
+	viewport.mesh_lod_threshold = [6.0, 3.0, 1.0][level]
 	viewport.scaling_3d_scale = 0.5 if _lean else [0.7, 0.9, 1.0][level]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][level], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([

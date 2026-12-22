@@ -41,10 +41,11 @@ def hat_cap():
     band = torus(0.50, 0.026, 44, 10).scale(1, 0.88, 1).move(0, 0, -0.155).col("#1f56b8")
 
     def bill(p):
-        k = max(0.0, (-p[1] - 0.10) / 0.60)
-        p[2] = p[2] - 0.16 * k * k - 0.22 * p[0] * p[0]
+        # Siperlik öne doğru hafifçe kalkar; gözler her açıdan görünür.
+        k = max(0.0, (-p[1] - 0.40) / 0.40)
+        p[2] = p[2] + 0.15 * k - 0.05 * k * k - 0.20 * p[0] * p[0]
         return p
-    visor = pillow(0.80, 0.62, 0.055, 0.30, 0.024, n=8, rings=5).rot(-90, 0, 0).move(0, -0.50, -0.075)
+    visor = pillow(0.78, 0.54, 0.055, 0.27, 0.024, n=8, rings=5).rot(-90, 0, 0).move(0, -0.50, -0.055)
     visor.deform(each(bill))
     visor.col("#ff4a5f")
     button = sphere(0.05, 14, 8, 1, 1, 0.7).move(0, 0, 0.345).col("#ffd23f")
@@ -61,8 +62,8 @@ def hat_flowers():
         a = TAU * i / 12 - math.pi / 2
         big = i % 2 == 0
         r = 0.105 if big else 0.075
-        fl = [sphere(r * 0.52, 12, 8, 1, 1, 0.55).move(r * 0.72 * math.cos(b), r * 0.72 * math.sin(b), 0).col(colors[i % 6]) for b in np.linspace(0, TAU, 5, endpoint=False)]
-        fl.append(sphere(r * 0.36, 12, 8, 1, 1, 0.8).move(0, 0, r * 0.22).col("#ffd93b" if i % 6 != 2 else "#8a4a1c"))
+        fl = [sphere(r * 0.52, 10, 6, 1, 1, 0.55).move(r * 0.72 * math.cos(b), r * 0.72 * math.sin(b), 0).col(colors[i % 6]) for b in np.linspace(0, TAU, 5, endpoint=False)]
+        fl.append(sphere(r * 0.36, 10, 6, 1, 1, 0.8).move(0, 0, r * 0.22).col("#ffd93b" if i % 6 != 2 else "#8a4a1c"))
         g = join(fl).rot(58, 0, 0).rot(0, 0, math.degrees(a) + 90)
         parts.append(g.move(0.475 * math.cos(a), 0.405 * math.sin(a), -0.03 + (0.03 if big else 0.0)))
         b = a + TAU / 24
@@ -122,7 +123,7 @@ def hat_wizard():
     stars = []
     for ang, z, r, s in ((-92, 0.25, 0.262, 0.085), (-45, 0.16, 0.315, 0.06), (-140, 0.17, 0.31, 0.065), (-75, 0.42, 0.170, 0.055), (30, 0.2, 0.29, 0.07), (150, 0.3, 0.24, 0.07), (90, 0.18, 0.30, 0.08)):
         a = math.radians(ang)
-        stars.append(_puffy(star2(s, s * 0.5, 5, 90, s * 0.15), 0.035).rot(-26, 0, 0).rot(0, 0, ang + 90).move(r * math.cos(a), r * 0.90 * math.sin(a), z).col("#ffe46b").mat("emit"))
+        stars.append(_puffy(star2(s, s * 0.5, 5, 90, s * 0.15, 2), 0.035).rot(-26, 0, 0).rot(0, 0, ang + 90).move(r * math.cos(a), r * 0.90 * math.sin(a), z).col("#ffe46b").mat("emit"))
     tip = _puffy(star2(0.105, 0.052, 5, 90, 0.018), 0.05).move(0.30, 0.07, 0.69).col("#ffe46b").mat("emit")
     return _one("wizard", [cone, brim, band, tip] + stars)
 

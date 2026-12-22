@@ -1,16 +1,25 @@
-# Dijital Kahramanlar — Godot 4 Sürümü
+# Dijital Kahramanlar — Mobil Oyun
 
-İki takımın yarıştığı dijital güvenlik oyununun **Godot Engine 4.8** ile baştan kurulmuş, tam ekran 3B hâli.
-Kurallar, süreler, puanlar ve soru bankaları web/Electron sürümüyle (`../src/App.jsx`) aynıdır; dünyalar,
-karakterler, animasyonlar, arayüz ve ses efektleri bu sürüm için sıfırdan yapılmıştır.
+Küçük çocuklar için dijital farkındalık oyunları. **Noirlang** adına, **Godot Engine 4.8** ile telefon ve tablet
+için yapılmıştır. Tek oyuncu oynar; Dijital Gezegen'i parmağıyla çevirir, istediği oyunu istediği an açar.
+Sıra, takım, kazanan ya da kaybeden yoktur.
 
-Web sürümü olduğu gibi durur; bu klasör ondan bağımsız çalışır.
+- Okuma bilmeyen çocuk da oynar: bütün yönergeler, sorular ve öğütler seslidir.
+- İnternet, reklam, satın alma ve hesap yoktur; hiçbir kişisel bilgi toplanmaz.
+- Bütün 3B modeller, resimler, müzikler ve ses efektleri bu oyun için `art_src/` içindeki betiklerle üretilmiştir.
+
+Bu klasör web/Electron sürümünden (`../src`) bağımsızdır. Akıllı tahta için yapılan **iki takımlı eski Godot
+sürümü** git geçmişinde `75d1676` kaydındadır:
+
+```bash
+git worktree add ../iki-takimli 75d1676
+```
 
 ## Açma ve çalıştırma
 
 1. [Godot 4.8](https://godotengine.org/download) (standart sürüm, .NET gerekmez) indirin.
 2. Godot'u açın → **İçe Aktar (Import)** → bu klasördeki `project.godot` dosyasını seçin.
-3. **F5** (Projeyi Çalıştır) ile başlatın.
+3. **F5** ile başlatın. Bilgisayarda fare parmak yerine geçer.
 
 Komut satırından:
 
@@ -18,112 +27,145 @@ Komut satırından:
 godot --path godot
 ```
 
-Oyun ilk açılışta bilgisayarın hızını ölçer ve görüntü kalitesini kendisi seçer; **Ayarlar → Genel**
-bölümünden elle de değiştirilebilir. Ekran kartı Vulkan / Direct3D 12 desteklemiyorsa (eski akıllı tahtalar)
-Godot otomatik olarak OpenGL (Compatibility) moduna geçer. Elle denemek için:
-
-```bash
-godot --path godot --rendering-method gl_compatibility
-```
-
-## Dışa aktarma (exe / Linux)
-
-`export_presets.cfg` içinde iki hazır ayar var: **Windows Desktop** ve **Linux**.
-
-1. Editörde **Editor → Manage Export Templates → Download and Install** (bir kez).
-2. **Project → Export** → ayarı seçin → **Export Project**.
-
-Komut satırından:
-
-```bash
-godot --headless --path godot --export-release "Windows Desktop" build/windows/DijitalKahramanlar.exe
-```
-
-```bash
-godot --headless --path godot --export-release "Linux" build/linux/DijitalKahramanlar.x86_64
-```
-
-Çıktılar `godot/build/` altına yazılır (git'e eklenmez). Soru bankaları (`data/*.json`) pakete dahildir.
-
 ## Oyunlar
 
-Sıra `data/defaultSession.json` içindeki `games` dizisiyle belirlenir (web ile aynı):
+| Oyun | Çocuk ne yapar? | Ne öğrenir? | Betik |
+| --- | --- | --- | --- |
+| Nazik Balonlar | Kötü sözlü balonları patlatır, güzel sözlüleri uçurur | Nazik mesaj, siber zorbalık | `balloon_game.gd` |
+| Tablet Doktoru | Hasta cihaza doğru aleti seçip elleriyle iyileştirir | Temizlik, güncelleme, antivirüs, şarj | `doctor_game.gd` |
+| Virüs Avı | Oyuncak şehirde veri toplar, kalkanla virüs yakalar | Virüs ve koruma | `maze_game.gd` |
+| Sır Kasası | Sır olanı kasaya, olmayanı panoya fırlatır | Kişisel bilgi | `secret_game.gd` |
+| Dengeli Solucan | Solucanı oyuncak ve meyveye götürür, ekranı azaltır | Ekran süresi dengesi | `worm_game.gd` |
+| Kapıdaki Kim? | Gelene bakar, arkadaşına açar, yabancıya açmaz | Yabancı ve sahte hesap | `door_game.gd` |
+| Şifre Kulesi | Vinçteki harf, sayı ve işaretleri üst üste bırakır | Güçlü şifre | `tower_game.gd` |
+| Hafıza Kartları | Aynı iki kartı bulur | Dijital dünyanın kavramları | `match_game.gd` |
+| Tuzak Kapanı | Tuşlardan çıkan tuzak pencereleri kapatır | Oltalama, sahte hediye | `trap_game.gd` |
+| Hazine Yolu | Sesli soruyu dinler, doğru taşa basar | Günlük doğru davranışlar | `bridge_game.gd` |
+| Foto Dedektifi | İki resim arasındaki farkı bulur | Değiştirilmiş, sahte görüntü | `photo_game.gd` |
+| Mola Dansı | Kahramanın hareketlerini tekrarlar | Mola vermek | `dance_game.gd` |
+| Anahtar Nerede? | Anahtarı saklayan bardağı izler | Dikkat, şifreni gözden ayırmama | `cup_game.gd` |
+| Yapboz | Resim ve parça sayısı seçer, parçaları yerleştirir | Resimlerdeki doğru alışkanlıklar | `puzzle_game.gd` |
 
-| Oyun | Betik (`scripts/games/`) | Dünya |
-| --- | --- | --- |
-| Balon | `balloon_game.gd` | Gökyüzü adasında lunapark; dartla balon patlatma |
-| Solucan | `worm_game.gd` | Meyve bahçesi; tarlada gezen solucan |
-| Boşluk Doldurma | `bridge_game.gd` | Hazine lagünü; her doğru cevapta bir taş ileri |
-| Bardak | `cup_game.gd` | Sihirbaz sahnesi; perdeler, spotlar, karışan bardaklar |
-| Eşleştirme | `match_game.gd` | Oyun odası; 40 resimli kalın kartlar |
-| Virüs Avı | `maze_game.gd` | Oyuncak şehir; sokak labirenti ve dört virüs |
-| Puzzle | `puzzle_game.gd` | Çalışma masası; gerçek yapboz kesimli parçalar |
+### Kurallar ve ilerleme
 
-Akış: **başlık → harita → hazırlık → geri sayım → oyun → sonuç → sıradaki takım / harita → ödül töreni.**
-Takım değişimleri ve ekran geçişleri `scripts/screens/transition_layer.gd` ile yapılır; perde kapalıyken sahne değişir,
-hiçbir anda boş zemin görünmez.
+- Doğru her hareket üstteki **yıldız yolunu** doldurur. Yanlışta puan düşmez, oyun bitmez; anlatıcı doğrusunu söyler.
+- Oyun sonunda en az bir yıldız kazanılır. Üç yıldız o oyunun zorluğunu bir artırır, bir yıldız bir azaltır (1–5).
+- Yıldızlar **11 şapka** açar (`scripts/core/wardrobe.gd`). Her oyun ayrıca üç öğüt **çıkartması** verir (toplam 42).
+- Çocuk bir süre dokunmazsa el işareti ne yapacağını gösterir. Sağ üstteki hoparlör son yönergeyi tekrar okur.
+- **Ebeveyn köşesi** (gezegendeki dişli, çarpma sorusuyla açılır): ses düzeyleri, titreşim, görüntü kalitesi, mola
+  süresi ve ilerlemeyi sıfırlama. Seçilen süre dolunca oyun bölünmez; oyun bittiğinde mola ekranı açılır.
 
-Ekranlar (`scripts/screens/`): başlık, harita, puzzle zorluk seçimi, ödül töreni, duraklatma, ayarlar,
-geliştirici kısayolları.
+## Android
 
-### Virüs Avı (web'deki "Pacman")
+`export_presets.cfg` içindeki **Android** ayarı hazırdır: paket adı `tr.noirlang.dijitalkahramanlar`, arm64, yatay
+tam ekran, yalnızca titreşim izni.
 
-Puanlar (+1 veri parçası, +10 kalkan, +30 virüs yakalama, tüm parçalar +50) ve 3 can web ile aynıdır; oynanan
-karakter sırası gelen takımın kahramanıdır. Web sürümündeki iki hata bu sürümde yoktur: kalkan alınınca virüsler
-gerçekten kaçar ve yakalanan virüs yuvasına takılmadan döner.
+1. Editörde **Editor → Manage Export Templates → Download and Install** (bir kez).
+2. **Editor → Editor Settings → Export → Android**: Java SDK ve Android SDK yollarını gösterin; ikisi de yoksa editör
+   indirip kurmayı önerir.
+3. Denemek için telefonu USB ile bağlayıp editörün sağ üstündeki Android simgesine basın, ya da:
 
-### Puzzle
+```bash
+mkdir -p godot/build/android && godot --headless --path godot --export-debug "Android" build/android/DijitalKahramanlar.apk
+```
 
-Resimler kareye **ortadan kırpılır**; önizleme ve parçalar aynı kırpımı kullanır.
+**Google Play** için Noirlang'ın kendi imza anahtarı gerekir. **Project → Export → Android → Keystore** bölümünde
+anahtarı seçin (şifreler `.godot/export_credentials.cfg` içinde kalır, git'e girmez), **Gradle Build** açıp biçimi
+AAB yapın ve **Export Project** deyin. Her yayında `version/code` değerini artırın.
 
-## Kontroller
+## iOS
 
-- **Fare / dokunmatik** (akıllı tahta): bütün oyunlar.
-- **Ok tuşları veya WASD:** Solucan ve Virüs Avı. Fareyle ya da parmakla yön vermek de mümkündür.
-- **Esc** veya sağ üstteki düğme: duraklatma menüsü (devam et, turu yenile, ayarlar, ana menü, oyundan çık).
-- **F11** veya **Alt+Enter:** tam ekran aç/kapat.
-- **Ayarlar:** ses ve görüntü, özel sorular, puzzle resimleri, Geliştirici Modu. Geliştirici Modu açıkken
-  her ekrana doğrudan atlayan kısayollar görünür.
+**iOS** ayarı Xcode projesi üretir; derlemek için Mac, Xcode ve Apple geliştirici hesabı gerekir. Dışa aktarmadan önce
+ayardaki **App Store Team ID** alanını doldurun.
 
-## Kayıt
+## Windows ve Linux
 
-Oturum (puanlar, sıra, ayarlar, özel sorular) `user://session.json` dosyasına yazılır; özel puzzle resimleri
-`user://custom_puzzles/` altına kopyalanır. Windows'ta `user://`:
-`%APPDATA%\Godot\app_userdata\Dijital Kahramanlar\`.
-Oturum şeması sürümlüdür (`schemaVersion`); uyuşmazsa varsayılana döner.
+```bash
+mkdir -p godot/build/windows && godot --headless --path godot --export-release "Windows Desktop" build/windows/DijitalKahramanlar.exe
+```
+
+```bash
+mkdir -p godot/build/linux && godot --headless --path godot --export-release "Linux" build/linux/DijitalKahramanlar.x86_64
+```
+
+Klavye: oklar / WASD, rakamlar, boşluk ve Enter; **Esc** geri ya da duraklat, **F11** tam ekran. Çıktılar
+`godot/build/` altına yazılır (git'e eklenmez).
+
+## İçeriği değiştirme
+
+Bütün metinler `data/` içindedir:
+
+| Dosya | İçerik |
+| --- | --- |
+| `questions.json` | Hazine Yolu soruları: soru, açıklama, üç resimli seçenek (**ilk seçenek doğrudur**, oyun karıştırır) |
+| `words.json` | Güzel ve kötü sözler, sır olan / olmayan bilgiler, hafıza kartları |
+| `tips.json` | Çıkartma öğütleri (her oyuna üç tane) |
+| `lines.json` | Anlatıcının yönergeleri |
+
+Her metnin sesi `assets/voice/<anahtar>.ogg` dosyasıdır. Kendi seslendirmenizi kullanmak için aynı adla kayıt koymak
+yeterlidir. Otomatik seslendirmeyi yenilemek için `art_src/build_voice.py` kullanılır; ardından içerik denetimini
+çalıştırın, eksik ses, simge ya da çıkartma varsa söyler.
+
+## Denetimler
+
+Oyunun tamamını ekransız, kendi kendine oynayan deneme (bütün oyunlar, zorluk 1, 3 ve 5; doğru ve sakar oyuncu):
+
+```bash
+godot --headless --path godot --fixed-fps 30 -s res://tests/smoke.gd
+```
+
+İçerik denetimi:
+
+```bash
+godot --headless --path godot -s res://tests/content.gd
+```
 
 ## Klasör yapısı
 
 ```
 scenes/main.tscn     Kök sahne (scripts/screens/main.gd: ekran akışı ve geçişler)
-scripts/autoload/    Game (oturum, tur, puan), Sound (müzik, efekt), Assets (model, malzeme), Quality (görüntü kalitesi)
-scripts/core/        Renk paleti, oyun bilgileri, soru bankası
-scripts/world/       Kahraman animasyonu, kamera, ışık takımları, parçacıklar, yapboz kesici, dekor
-scripts/ui/          Oyuncak düğme ve paneller, zıplayan yazılar, rozetler, süre göstergesi
-scripts/games/       Level (ortak iskelet) ve yedi oyun
-scripts/screens/     Ekran akışı, geçiş perdesi, başlık, harita, zorluk seçimi, ödül töreni, duraklatma, ayarlar
-shaders/             Su, gökyüzü, zemin, kumaş, yaprak, yüz ekranı, sahne ışığı, arayüz paneli, geçiş perdesi, buzlu cam
-data/                Soru bankaları (web ile aynı JSON dosyaları)
-assets/              Modeller, resimler, sesler, yazı tipi
-art_src/             Modelleri, resimleri ve sesleri üreten kaynak betikler (oyuna dahil edilmez)
+scripts/autoload/    Progress (yıldız, zorluk, şapka, çıkartma), Quality (görüntü, ses ayarları), Sound (müzik,
+                     efekt, titreşim), Voice (anlatıcı), Assets (model, malzeme)
+scripts/core/        Oyun kataloğu, içerik, renk paleti, şapkalar, çentik payı
+scripts/games/       Level (ortak iskelet) ve on dört oyun
+scripts/screens/     Açılış, gezegen, dolap, çıkartmalar, mola, duraklatma, ebeveyn köşesi, geçiş perdesi
+scripts/ui/          Oyuncak düğme ve paneller, yıldız yolu, sonuç kartı, oyun seçici
+scripts/world/       Kahraman, arkadaşlar, cihazlar, kamera, ışık, parçacıklar, dekor
+shaders/             Su, gökyüzü, zemin, kumaş, yaprak, yüz ekranı, dans pisti, geçiş perdesi, buzlu cam
+data/                Sorular, sözler, öğütler, anlatıcı metinleri
+assets/              Modeller, resimler, müzik, efekt, anlatıcı sesleri, yazı tipi
+tests/               Baştan sona deneme ve içerik denetimi
+art_src/             Modelleri, resimleri, müziği ve sesleri üreten betikler (oyuna girmez)
 ```
 
-## Görsel ve sesleri yeniden üretme
+Yeni oyun eklemek: `Level`'dan türeyen bir betik yazın, `scripts/core/game_info.gd` içindeki `ORDER`, `INFO` ve
+`create()` bölümlerine ekleyin, `tips.json`'a üç öğüt, `lines.json`'a `<oyun>_intro` cümlesini yazın.
 
-3B modellerin tamamı koddan modellenir. Python 3.13 ortamında `bpy`, `numpy` ve `Pillow` gerekir.
+## Görsel, müzik ve sesleri yeniden üretme
 
-```bash
-cd godot/art_src && python build.py
-```
+Python 3.13 ortamında `bpy`, `numpy` ve `Pillow`; müzik ve ses için ayrıca `ffmpeg` gerekir. Komutlar `art_src`
+içinde çalıştırılır:
 
-Yalnızca birkaç model için adlarını yazmak yeterlidir:
+| Ne? | Komut |
+| --- | --- |
+| Bütün modeller | `python build.py` |
+| Birkaç model | `python build.py hero_a chest` |
+| Kart ve arayüz resimleri | `python build_images.py` |
+| Ses efektleri | `python build_audio.py` |
+| Müzikler | `python build_music.py` |
+| Anlatıcı | `python build_voice.py --voice <piper modeli>.onnx` |
+| Kahraman yüzleri | `godot --path .. -s res://art_src/render_avatars.gd` |
+| Simge, açılış, yapboz resimleri | `godot --path .. -s res://art_src/render_brand.gd -- icon splash puzzles` |
 
-```bash
-cd godot/art_src && python build.py hero_a chest
-```
+Ardından bir kez `godot --headless --path godot --import` çalıştırın.
 
-Kart ve arayüz resimleri `build_images.py`, ses efektleri `build_audio.py`, rozet yüzleri `render_avatars.gd`,
-uygulama simgesi ve açılış görseli `render_brand.gd` ile üretilir. Yeni modelden sonra bir kez
-`godot --headless --path godot --import` çalıştırın.
+Noirlang işareti `scripts/ui/noirlang_mark.gd` içinde çizilir (konuşma balonu ve gülen hilal). Resmî logo geldiğinde
+bu dosyayı değiştirip simge ve açılışı yeniden üretin.
 
-Kaynak ve lisans notları: `assets/images/SOURCES.md`, `assets/audio/SOURCES.md`, `assets/fonts/Baloo2-OFL.txt`.
+## Kayıt ve gizlilik
+
+İlerleme `user://ilerleme.json`, ayarlar `user://options.cfg` dosyasındadır; ikisi de yalnızca cihazda durur.
+Bozuk ya da eski kayıt oyunu durdurmaz, okunabilen kısmı kullanılır.
+
+Kaynak ve lisans notları: `assets/images/SOURCES.md`, `assets/audio/SOURCES.md`, `assets/voice/SOURCES.md`,
+`assets/fonts/Baloo2-OFL.txt`. Mağazada yayımlamadan önce **anlatıcı sesinin** notunu okuyun.

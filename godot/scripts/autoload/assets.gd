@@ -212,7 +212,8 @@ func _make_material(kind: String) -> Material:
 			m.clearcoat = 0.7
 			m.clearcoat_roughness = 0.12
 		"metal":
-			m.metallic = 0.85
+			# Yarı metal: gökyüzünü yansıtır ama altın sarısı kalır.
+			m.metallic = 0.42
 			m.roughness = 0.3
 			m.metallic_specular = 0.7
 			m.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY

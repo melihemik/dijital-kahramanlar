@@ -783,13 +783,14 @@ def round_poly(points, r, n=5):
     return out
 
 
-def star2(r1=0.5, r2=0.25, n=5, rot=90.0, rnd=0.08):
+def star2(r1=0.5, r2=0.25, n=5, rot=90.0, rnd=0.08, soft=5):
+    """Yuvarlak uçlu yıldız. soft: köşe başına parça sayısı (küçük süslerde 2 yeter)."""
     pts = []
     for i in range(n * 2):
         a = math.radians(rot) + math.pi * i / n
         r = r1 if i % 2 == 0 else r2
         pts.append((r * math.cos(a), r * math.sin(a)))
-    return round_poly(pts, rnd)
+    return round_poly(pts, rnd, soft)
 
 
 def heart2(w=1.0, n=48):

@@ -146,7 +146,7 @@ func _build_disco() -> void:
 # ---------------------------------------------------------------------------
 
 func go_to_play_view(seconds: float) -> void:
-	cam.glide(Vector3(0, 5.5, 13.6), Vector3(0, 1.62, 0.6), seconds + 0.3, 36)
+	cam.glide(Vector3(0, 5.3, 13.9), Vector3(0, 1.36, 0.6), seconds + 0.3, 36)
 	after(0.3, func() -> void:
 		Sound.play_sfx("hop")
 		hero.hop_to(Vector3(0, 0.42, 0), 1.8, 0.75, Vector3(0, 0, 1))

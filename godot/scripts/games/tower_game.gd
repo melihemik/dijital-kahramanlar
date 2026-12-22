@@ -11,6 +11,8 @@ const DIGITS := "2345679"
 const SIGNS := "!?#+&%*"
 const PAINTS := {"letter": [Color("#8f63ff"), Color("#ff6fa8")], "digit": [Color("#ffa52e"), Color("#ffcf3a")], "sign": [Color("#25c2ac"), Color("#5cd35f")]}
 const GRAVITY := 26.0
+## Kameranın baktığı yükseklik; vinç üstteki yıldız yolunun altında kalır.
+const LOOK_Y := 3.15
 
 class Brick:
 	var node: Node3D
@@ -163,10 +165,10 @@ func go_to_play_view(seconds: float) -> void:
 		)
 	_bricks.clear()
 	_height = 0.0
-	cam.glide(Vector3(0, 3.6, 13.8), Vector3(0, 2.8, 0), seconds + 0.3, 36)
+	cam.glide(Vector3(0, LOOK_Y + 0.8, 13.8), Vector3(0, LOOK_Y, 0), seconds + 0.3, 36)
 	after(0.3, func() -> void:
 		Sound.play_sfx("hop")
-		hero.hop_to(Vector3(-3.0, 0, 1.4), 1.0, 0.6, Vector3(0.5, 0, 1))
+		hero.hop_to(Vector3(-4.0, 0, 0.9), 1.0, 0.6, Vector3(0.5, 0, 1))
 	)
 
 
@@ -391,7 +393,7 @@ func _charge(node: Node3D, side: float, y: float) -> void:
 # ---------------------------------------------------------------------------
 
 func tick(delta: float) -> void:
-	_height = lerpf(_height, _bricks.size() * BLOCK, 1.0 - exp(-delta * 4.0))
+	_height = lerpf(_height, _bricks.size() * BLOCK, 1.0 - exp(-delta * 5.0))
 	if _phase == "swing":
 		_swing += delta * _swing_speed * (1.0 + 0.035 * _bricks.size())
 	if _phase == "drop":
@@ -404,8 +406,8 @@ func tick(delta: float) -> void:
 			brick.node.position.y = _top() + BLOCK * 0.5
 			_land()
 	if _phase != "attack":
-		var look := Vector3(0, 2.8 + maxf(0.0, _height - BLOCK * 1.2), 0)
-		cam.target = cam.target.lerp(look, 1.0 - exp(-delta * 3.0))
+		var look := Vector3(0, LOOK_Y + maxf(0.0, _height - BLOCK * 1.2), 0)
+		cam.target = cam.target.lerp(look, 1.0 - exp(-delta * 3.8))
 		cam.eye = cam.target + Vector3(0, 0.8, 13.8)
 
 
@@ -426,7 +428,7 @@ func ambient(delta: float) -> void:
 	_rope.visible = _claw.visible
 	if _claw.visible:
 		var x := 2.75 * sin(_swing)
-		var y := _top() + 3.5
+		var y := _top() + 3.35
 		_claw.position = _claw.position.lerp(Vector3(x, y, 0), 1.0 - exp(-delta * 26.0))
 		_claw.rotation.z = 0.12 * cos(_swing)
 		_rope.position = _claw.position + Vector3(0.0, 8.2, 0)

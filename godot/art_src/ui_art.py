@@ -205,7 +205,8 @@ def build(name):
         import hats
         t = getattr(hats, name)()
         t.name = "ui_" + name
-        return t, 24, 12, 0.92
+        # Kepin siperliği yandan bakınca çizgiye döner; ona biraz yukarıdan bakılır.
+        return (t, 30, 34, 0.92) if name == "hat_cap" else (t, 24, 12, 0.92)
     elif name in ("g_doctor", "g_trap", "g_secret", "g_dance", "g_photo", "g_door"):
         import gadgets
         import icons_more

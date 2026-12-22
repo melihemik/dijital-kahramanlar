@@ -393,9 +393,9 @@ def magic_cup():
     stars = []
     for i in range(6):
         a = 60 * i
-        big = plate(star2(0.155, 0.075, 5, 90, 0.02), 0.045, 0.014, "#ffe27a", 0, "gloss").rot(-6, 0, 0).move(0, -0.495, 0.74).rot(0, 0, a)
-        stars.append(big)
-        sm = plate(star2(0.065, 0.031, 5, 90, 0.008), 0.035, 0.010, "#fff3c4", 0, "gloss").rot(-6, 0, 0)
+        big = shape(star2(0.155, 0.075, 5, 90, 0.02, 2), 0.045, 0.014, 1).col("#ffe27a").mat("gloss")
+        stars.append(big.rot(-6, 0, 0).move(0, -0.495, 0.74).rot(0, 0, a))
+        sm = shape(star2(0.065, 0.031, 5, 90, 0.008, 1), 0.035, 0.010, 1).col("#fff3c4").mat("gloss").rot(-6, 0, 0)
         stars.append(sm.copy().move(0, -0.545, 0.36).rot(0, 0, a + 30))
         stars.append(sm.copy().move(0, -0.452, 1.13).rot(0, 0, a + 30))
     m.node("Cup", [cup, inner, rim, band] + stars)

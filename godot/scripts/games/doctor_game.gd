@@ -151,7 +151,7 @@ func _build_room() -> void:
 	Decor.put(world, "plant_pot", Vector3(-7.8, 0, -3.9), 0, 1.7)
 	Decor.put(world, "plant_pot", Vector3(8.8, 0, -4.0), 40, 1.5)
 	Decor.put(world, "toy_cabinet", Vector3(-4.4, 0, -4.1), 0, 0.95)
-	Decor.put(world, "teddy", Vector3(-5.0, 1.98, -4.0), 10, 0.8)
+	Decor.put(world, "teddy", Vector3(-4.05, 1.98, -4.0), 10, 0.8)
 	Decor.put(world, "tool_bandage", Vector3(-3.7, 2.42, -4.0), 0, 0.72)
 	Decor.put(world, "rug", Vector3(BED.x, 0.01, BED.z + 0.6), 0, 1.05)
 	Decor.put(world, "clinic_bed", BED, 0, 1.28)
