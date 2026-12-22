@@ -87,7 +87,7 @@ func set_text(value: String) -> void:
 
 func set_icon(icon_name: String) -> void:
 	if icon != null:
-		icon.texture = Toy.icon_texture(icon_name)
+		icon.texture = Assets.picture(icon_name)
 
 
 func _get_minimum_size() -> Vector2:

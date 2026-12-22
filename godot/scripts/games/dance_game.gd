@@ -167,9 +167,8 @@ func start_play() -> void:
 func stop_play() -> void:
 	_phase = "over"
 	_prompt.say("")
-	_sticker.visible = false
-	if is_instance_valid(_dots_card):
-		_dots_card.visible = false
+	Toyland.shrink(_sticker, 0.2, true)
+	Toy.pop_out(_dots_card)
 	frame_hero(0.0, 0.10, 1.1, 5.4)
 
 
@@ -188,8 +187,9 @@ func _next_round() -> void:
 
 ## Alttaki noktalar: sırada kaç hareket olduğunu ve kaçının bittiğini gösterir.
 func _build_dots() -> void:
-	if is_instance_valid(_dots_card):
-		_dots_card.get_parent().queue_free()
+	var first := _dots_card == null
+	if not first:
+		Toy.pop_out(_dots_card, 0.18).finished.connect(_dots_card.get_parent().queue_free)
 	_dots = Toy.hbox(14)
 	for i in _steps.size():
 		var dot := Toy.icon("star_off", 78)
@@ -202,7 +202,7 @@ func _build_dots() -> void:
 	_dots_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_dots_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_dots_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	Toy.pop_in(_dots_card)
+	Toy.pop_in(_dots_card, 0.0 if first else 0.2)
 
 
 ## Kahraman sırayı gösterir.
@@ -220,7 +220,7 @@ func _show() -> void:
 	after(start + _pace * _steps.size() + 0.15, func() -> void:
 		_phase = "turn"
 		hero.play(&"idle")
-		_sticker.visible = false
+		Toyland.shrink(_sticker, 0.2, true)
 		_prompt.say("Sıra sende!", "green", "tap")
 		if _round < 2:
 			tell("dance_turn")
@@ -235,11 +235,13 @@ func _demonstrate(move: int) -> void:
 		return
 	_flash(move)
 	_perform(move)
-	_sticker.texture = Toy.icon_texture(MOVES[move].icon)
+	_sticker.texture = Assets.picture(MOVES[move].icon)
 	_sticker.pixel_size = 1.3 / _sticker.texture.get_width()
 	_sticker.position = hero.position + Vector3(1.9, 2.9, 0.4)
+	# Sıradaki resim eskisinin yerinde açılır; arada kaybolmaz.
+	_sticker.scale = Vector3.ONE * (0.6 if _sticker.visible else 0.001)
 	_sticker.visible = true
-	Toyland.grow(_sticker, 0.0, 1.0, 0.22)
+	_sticker.create_tween().tween_property(_sticker, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _perform(move: int) -> void:
@@ -270,12 +272,12 @@ func hit(index: int) -> void:
 		if mistakes % 2 == 1:
 			Voice.oops()
 		for i in _steps.size():
-			(_dots.get_child(i) as TextureRect).texture = Toy.icon_texture("star_off")
+			(_dots.get_child(i) as TextureRect).texture = Assets.picture("star_off")
 		after(1.25, _show)
 		return
 	_perform(index)
 	var dot := _dots.get_child(_at) as TextureRect
-	dot.texture = Toy.icon_texture("star")
+	dot.texture = Assets.picture("star")
 	Toy.bump(dot, 1.4, 0.35)
 	_at += 1
 	if _at > _best:
@@ -310,7 +312,7 @@ func _celebrate() -> void:
 func _party() -> void:
 	_phase = "party"
 	_prompt.say("Hep birlikte!", "yellow", "g_dance")
-	_dots_card.visible = false
+	Toy.pop_out(_dots_card)
 	_pals_dance(true)
 	hero.play(&"dance")
 	Sound.play_sfx("tada")

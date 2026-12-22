@@ -30,6 +30,8 @@ var _claw: Node3D
 var _grip_l: Node3D
 var _grip_r: Node3D
 var _grip := 0.0
+## Vincin ekrana inişi: 0 yukarıda, 1 yerinde
+var _claw_in := 0.0
 var _rope: MeshInstance3D
 var _swing := 0.0
 var _swing_speed := 1.7
@@ -42,7 +44,10 @@ var _strip: HBoxContainer
 var _strip_card: Control
 var _viruses: Array[Dictionary] = []
 var _shield: MeshInstance3D
+var _shield_paint: ShaderMaterial
+## Kalkanın görünürlüğü (0..1) ve son çarpmadan sonra daha ne kadar açık kalacağı.
 var _shield_size := 0.0
+var _shield_left := 0.0
 var _prompt: Prompt
 var _time := 0.0
 var _misses := 0
@@ -79,7 +84,8 @@ func build_world() -> void:
 	var globe := SphereMesh.new()
 	globe.radius = 1.0
 	globe.height = 2.0
-	_shield = Shapes.instance(world, globe, Decor.shader("bubble"))
+	_shield_paint = Decor.shader("bubble", {"strength": 0.0})
+	_shield = Shapes.instance(world, globe, _shield_paint)
 	_shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shield.visible = false
 	cam.place(Vector3(0.6, 3.0, 12.6), Vector3(0.6, 2.5, 0), 36)
@@ -183,8 +189,6 @@ func start_play() -> void:
 func stop_play() -> void:
 	_phase = "over"
 	_prompt.say("")
-	if is_instance_valid(_strip_card):
-		_strip_card.visible = false
 	frame_hero(14.0, 0.10, 1.1, 5.6)
 
 
@@ -222,10 +226,17 @@ func _hang_next() -> void:
 	if not playing():
 		return
 	_next_brick = _pick_brick()
-	Toyland.grow(_next_brick.node, 0.0, BLOCK)
 	_grip = 0.0
 	_phase = "swing"
+	_hold()
+	Toyland.grow(_next_brick.node, 0.0, BLOCK)
 	Sound.play_sfx("pick", 0.9, -6.0)
+
+
+## Sıradaki blok kıskacın altında asılı durur.
+func _hold() -> void:
+	_next_brick.node.position = _claw.position + Vector3(0, -0.78, 0).rotated(Vector3.BACK, _claw.rotation.z)
+	_next_brick.node.rotation.z = _claw.rotation.z
 
 
 func _top() -> float:
@@ -320,20 +331,22 @@ func _topple(brick: Brick, side: float) -> void:
 func _probe() -> void:
 	_phase = "probe"
 	tell("tower_weak")
-	var virus := Decor.put(world, "virus_patrol", Vector3(7, _top(), 1.0), 0, 1.3)
+	var out := cam.half_view(13.8).x + 1.6
+	var virus := Decor.put(world, "virus_patrol", Vector3(out, _top(), 1.0), 0, 1.3)
 	Sound.play_sfx("boing", 0.8)
 	hero.mood("wow", 1.6)
+	var hit := Vector3(_top_x() + 1.35, _top() - 0.6, 0.6)
 	var tween := virus.create_tween()
-	tween.tween_property(virus, "position", Vector3(_top_x() + 1.5, _top() - 0.6, 0.6), 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_callback(func() -> void:
-		_wobble = 1.0
-		Sound.play_sfx("wrong", 0.8, -4.0)
-		cam.shake(0.14, 0.3)
-	)
-	tween.tween_interval(0.55)
-	tween.tween_callback(func() -> void: _wobble = 1.0)
-	tween.tween_interval(0.35)
-	tween.tween_property(virus, "position", Vector3(9, _top() + 4.0, -2.0), 0.6).set_ease(Tween.EASE_IN)
+	for seconds: float in [0.7, 0.16]:
+		tween.tween_property(virus, "position", hit, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_callback(func() -> void:
+			_wobble = 1.0
+			Sound.play_sfx("wrong", 0.8, -4.0)
+			cam.shake(0.12, 0.3)
+		)
+		tween.tween_property(virus, "position", hit + Vector3(0.7, 0.2, 0), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_interval(0.1)
+	tween.tween_property(virus, "position", Vector3(out + 2.0, _top() + 4.0, -2.0), 0.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tween.tween_callback(virus.queue_free)
 	after(maxf(1.9, Voice.seconds("tower_weak") * 0.8), _hang_next)
 
@@ -352,9 +365,10 @@ func _attack() -> void:
 	for i in 5:
 		var side := 1.0 if i % 2 == 0 else -1.0
 		var y := BASE_Y + (0.5 + i * (_count - 1.0) / 4.0) * BLOCK
-		var node := Decor.put(world, ["virus_chase", "virus_patrol", "virus_corner", "virus_ambush"][i % 4], Vector3(side * 13.0, y, 1.0), 0, 1.5)
-		_viruses.append({"node": node, "side": side, "y": y})
-		after(1.35 + 0.34 * i, _charge.bind(node, side, y))
+		var node := Decor.put(world, ["virus_chase", "virus_patrol", "virus_corner", "virus_ambush"][i % 4], Vector3(side * maxf(13.0, cam.half_view(far).x + 2.0), y, 1.0), 0, 1.5)
+		var virus := {"node": node, "side": side, "y": y, "size": 1.0}
+		_viruses.append(virus)
+		after(1.35 + 0.34 * i, _charge.bind(virus))
 	after(3.4, func() -> void:
 		_prompt.say("Kule yıkılmadı!", "green", "shield")
 		Voice.say("tower_strong" if mistakes <= 2 else "tower_ok")
@@ -368,12 +382,15 @@ func _attack() -> void:
 	)
 
 
-func _charge(node: Node3D, side: float, y: float) -> void:
+func _charge(virus: Dictionary) -> void:
+	var node: Node3D = virus.node
+	var side: float = virus.side
+	var y: float = virus.y
 	Sound.play_sfx("whoosh", 0.8, -6.0)
 	var tween := node.create_tween()
 	tween.tween_property(node, "position", Vector3(side * 1.9, y, 0.7), 0.30).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tween.tween_callback(func() -> void:
-		_shield_size = 1.0
+		_shield_left = 0.45
 		_wobble = 1.0
 		Sound.play_sfx("zap")
 		Sound.buzz(40)
@@ -384,6 +401,7 @@ func _charge(node: Node3D, side: float, y: float) -> void:
 	tween.tween_method(func(t: float) -> void:
 		node.position = Vector3(side * (1.9 + 11.0 * t), y + 3.0 * t - 13.0 * t * t, 0.7 + 2.0 * t)
 		node.rotation.z = -side * 9.0 * t
+		virus.size = 1.0 - smoothstep(0.5, 1.0, t)
 	, 0.0, 1.0, 0.8)
 	tween.tween_callback(node.queue_free)
 
@@ -407,8 +425,7 @@ func tick(delta: float) -> void:
 			_land()
 	if _phase != "attack":
 		var look := Vector3(0, LOOK_Y + maxf(0.0, _height - BLOCK * 1.2), 0)
-		cam.target = cam.target.lerp(look, 1.0 - exp(-delta * 3.8))
-		cam.eye = cam.target + Vector3(0, 0.8, 13.8)
+		cam.follow(look + Vector3(0, 0.8, 13.8), look, delta, 7.5)
 
 
 func ambient(delta: float) -> void:
@@ -424,11 +441,13 @@ func ambient(delta: float) -> void:
 		brick.node.position = Vector3(brick.x + sway, BASE_Y + BLOCK * (i + 0.5) - press_down * 0.4, 0)
 		brick.node.rotation.z = -sway * 0.10
 		brick.node.scale = Vector3(BLOCK * (1.0 + press_down * 0.7), BLOCK * (1.0 - press_down), BLOCK * (1.0 + press_down * 0.7))
-	_claw.visible = _phase in ["swing", "drop", "land", "lost", "probe"]
+	# Vinç oyun başlayınca yukarıdan iner, son sahnede yukarı çekilir.
+	_claw_in = move_toward(_claw_in, 1.0 if _phase in ["swing", "drop", "land", "lost", "probe"] else 0.0, delta * 2.4)
+	_claw.visible = _claw_in > 0.0
 	_rope.visible = _claw.visible
 	if _claw.visible:
 		var x := 2.75 * sin(_swing)
-		var y := _top() + 3.35
+		var y := _top() + 3.35 + 7.0 * pow(1.0 - _claw_in, 2.0)
 		_claw.position = _claw.position.lerp(Vector3(x, y, 0), 1.0 - exp(-delta * 26.0))
 		_claw.rotation.z = 0.12 * cos(_swing)
 		_rope.position = _claw.position + Vector3(0.0, 8.2, 0)
@@ -437,16 +456,17 @@ func ambient(delta: float) -> void:
 		if _phase != "drop":
 			_grip = maxf(0.0, _grip - delta * 5.0)
 		if _phase == "swing" and is_instance_valid(_next_brick.node):
-			_next_brick.node.position = _claw.position + Vector3(0, -0.78, 0).rotated(Vector3.BACK, _claw.rotation.z)
-			_next_brick.node.rotation.z = _claw.rotation.z
+			_hold()
 	for virus in _viruses:
 		if is_instance_valid(virus.node) and _phase == "attack":
 			var node: Node3D = virus.node
-			node.scale = Vector3.ONE * 1.5 * (1.0 + 0.06 * sin(_time * 9.0 + float(virus.y)))
-	_shield_size = maxf(0.0, _shield_size - delta * 1.1)
-	_shield.visible = _shield_size > 0.02
+			node.scale = Vector3.ONE * 1.5 * (1.0 + 0.06 * sin(_time * 9.0 + float(virus.y))) * maxf(0.001, float(virus.size))
+	_shield_left -= delta
+	_shield_size = move_toward(_shield_size, 1.0, delta * 9.0) if _shield_left > 0.0 else move_toward(_shield_size, 0.0, delta * 1.6)
+	_shield.visible = _shield_size > 0.0
 	if _shield.visible:
 		var tall := _bricks.size() * BLOCK
+		_shield_paint.set_shader_parameter("strength", smoothstep(0.0, 1.0, _shield_size))
 		_shield.position = Vector3(0, BASE_Y + tall * 0.5, 0)
 		_shield.scale = Vector3(2.3, tall * 0.62 + 0.8, 2.3) * (0.9 + 0.1 * _shield_size)
 

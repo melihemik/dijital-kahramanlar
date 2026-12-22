@@ -61,7 +61,7 @@ func _process(delta: float) -> void:
 	for i in DOTS:
 		if _progress >= float(i + 1) / DOTS and _time > 1.1 + 0.1 * i and not _dots[i].has_meta("lit"):
 			_dots[i].set_meta("lit", true)
-			_dots[i].texture = Toy.icon_texture("star")
+			_dots[i].texture = Assets.picture("star")
 			Toy.bump(_dots[i], 1.5, 0.4)
 	queue_redraw()
 

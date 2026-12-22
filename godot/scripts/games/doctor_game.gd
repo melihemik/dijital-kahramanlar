@@ -50,6 +50,8 @@ var _todo: Array[String] = []
 var _shuffled_cares: Array = []
 var _plan: Array = []
 var _care := ""
+## Aletlerin altındaki yuvarlak altlık (hepsi aynı ağı kullanır).
+var _pad_mesh: ArrayMesh
 var _tools: Array[Tool] = []
 var _tool: Tool
 var _tries := 0
@@ -66,6 +68,8 @@ var _last_wall := Vector3.ZERO
 var _rub := 0.0
 var _glow: OmniLight3D
 var _target_ring: MeshInstance3D
+var _ring_on := false
+var _ring_size := 0.0
 var _gauge: RingGauge
 var _prompt: Prompt
 var _time := 0.0
@@ -189,8 +193,8 @@ func start_play() -> void:
 func stop_play() -> void:
 	_phase = "over"
 	_prompt.say("")
-	_gauge.visible = false
-	_target_ring.visible = false
+	Toy.pop_out(_gauge)
+	_ring_on = false
 	_clear_tools()
 	if _patient != null:
 		_patient.anim = "happy"
@@ -288,6 +292,7 @@ func _show_trouble() -> void:
 				germ.speed = randf_range(0.45, 0.75) * (1.0 if i % 2 == 0 else -1.0)
 				germ.far = randf_range(0.82, 1.2)
 				_germs.append(germ)
+				_float_germ(germ)
 				Toyland.grow(germ.node, 0.06 * i, GERM_SIZE)
 		"heat":
 			_heat = 1.0
@@ -356,7 +361,9 @@ func _lay_tools() -> void:
 		var foot := Vector3(BED.x + (i - (ids.size() - 1) * 0.5) * gap, COUNTER_Y, COUNTER_Z)
 		tool.home = foot + Vector3(0, 0.14 - low * tool.size, 0)
 		tool.node = Decor.put(world, "tool_" + tool.id, tool.home, 0, tool.size)
-		tool.pad = Shapes.instance(world, Shapes.slab(Shapes.circle(0.74 if ids.size() < 5 else 0.66), 0.10, 0.035), Assets.tinted("satin", Color("#ffd65c")), foot + Vector3(0, 0.05, 0))
+		if _pad_mesh == null:
+			_pad_mesh = Shapes.slab(Shapes.circle(0.74 if ids.size() < 5 else 0.66), 0.10, 0.035)
+		tool.pad = Shapes.instance(world, _pad_mesh, Assets.tinted("satin", Color("#ffd65c")), foot + Vector3(0, 0.05, 0))
 		tool.pad.rotation.x = -PI * 0.5
 		Toyland.grow(tool.pad, 0.10 * i)
 		Toyland.grow(tool.node, 0.10 * i, tool.size)
@@ -420,8 +427,7 @@ func use_tool(tool: Tool) -> void:
 		"power":
 			_fly_tool(BED + Vector3(3.1, 1.5, 1.6), 1.05)
 			_patient.face.look_to(Vector2(1, 0))
-			_target_ring.position = _socket()
-			_target_ring.visible = true
+			_ring_on = true
 			_meter("plug", true)
 		"virus":
 			_fly_tool(BED + Vector3(-2.0, 1.5, 0.7), 1.15)
@@ -540,7 +546,7 @@ func _wipe(at: Vector2) -> void:
 			spot.left -= way * 0.75
 			node.scale = Vector3.ONE * clampf(0.35 + 0.65 * float(spot.left), 0.01, 1.0)
 			if spot.left <= 0.0:
-				node.visible = false
+				Toyland.shrink(node, 0.12, true)
 				Sound.play_sfx("sparkle", randf_range(1.0, 1.3), -4.0)
 				Fx.stars(world, node.global_position + Vector3(0, 0, 0.3), 8, 2.4, 0.18, Color("#bff4ff"))
 				_done_one()
@@ -574,7 +580,7 @@ func _stick(at: Vector2) -> void:
 		tape.rotation.z = randf_range(-0.5, 0.5)
 		Toyland.grow(tape, 0.0, 0.40)
 		Fx.stars(world, node.global_position + Vector3(0, 0, 0.3), 7, 2.2, 0.17)
-		node.visible = false
+		Toyland.shrink(node, 0.2, true)
 		_done_one()
 		return
 
@@ -613,7 +619,7 @@ func _plug_in() -> void:
 	if _phase != "act" or _charge > 0.5:
 		return
 	_charge = 0.55
-	_target_ring.visible = false
+	_ring_on = false
 	Sound.play_sfx("snap")
 	Sound.play_sfx("power", 1.0, -3.0)
 	Sound.buzz(40)
@@ -631,8 +637,8 @@ func _cured() -> void:
 	if _phase != "act":
 		return
 	_phase = "cured"
-	_gauge.visible = false
-	_target_ring.visible = false
+	Toy.pop_out(_gauge)
+	_ring_on = false
 	_heat = 0.0
 	var at := _patient.middle()
 	_patient.face.material.set_shader_parameter("energy", 1.9)
@@ -665,9 +671,14 @@ func _cured() -> void:
 		finish(1.8)
 
 
+## Yara bantları ve lekeler küçülüp gider.
 func _clean_up() -> void:
-	if is_instance_valid(_mess):
-		_mess.queue_free()
+	if not is_instance_valid(_mess):
+		return
+	for part: Node3D in _mess.get_children():
+		Toyland.shrink(part)
+	after(0.3, _mess.queue_free)
+	_mess = null
 
 
 ## İyileşen hasta sedyeden inip el sallayarak soldan çıkar.
@@ -679,8 +690,8 @@ func _see_off() -> void:
 	pal.face.look_to(Vector2(-1, 0))
 	_leap(pal, BED + Vector3(-2.2, 0, -1.6), 1.0, 0.45)
 	after(0.48, func() -> void:
-		pal.rotation.y = -1.2
 		pal.anim = "walk"
+		pal.create_tween().tween_property(pal, "rotation:y", -1.2, 0.22).set_trans(Tween.TRANS_SINE)
 		var tween := pal.create_tween()
 		tween.tween_property(pal, "position", Vector3(-10.5, 0, -2.6), 1.9)
 		tween.tween_callback(pal.hide)
@@ -724,9 +735,7 @@ func ambient(delta: float) -> void:
 		if germ.gone:
 			continue
 		germ.angle += germ.speed * delta
-		var size := _frame() * SIZE * 0.5 + Vector2(0.34, 0.24)
-		germ.node.position = _patient.middle() + Vector3(cos(germ.angle) * size.x * germ.far, sin(germ.angle * 1.0) * size.y * germ.far - 0.2, 0.75 + 0.12 * sin(_time * 3.0 + germ.angle))
-		germ.node.rotation.z = 0.2 * sin(_time * 7.0 + germ.angle * 3.0)
+		_float_germ(germ)
 	_glow.position = _patient.position + Vector3(0, 1.2, 1.8)
 	var hot := _heat if _care == "heat" and _phase in ["choose", "act"] else 0.0
 	_glow.light_energy = lerpf(_glow.light_energy, 1.6 * hot, 1.0 - exp(-delta * 6.0))
@@ -741,11 +750,19 @@ func ambient(delta: float) -> void:
 		match _care:
 			"heat": _blow(delta)
 			"virus": _tool.node.rotation.y = 0.25 * sin(_time * 3.0)
-			"power":
-				_target_ring.scale = Vector3.ONE * (1.0 + 0.16 * sin(_time * 7.0))
-				_target_ring.position = _socket()
+	_ring_size = move_toward(_ring_size, 1.0 if _ring_on else 0.0, delta * 6.0)
+	_target_ring.visible = _ring_size > 0.01
+	_target_ring.scale = Vector3.ONE * (1.0 + 0.16 * sin(_time * 7.0)) * maxf(0.001, _ring_size)
+	_target_ring.position = _socket()
 	if _gauge != null and _gauge.visible:
 		_gauge.position = cam.to_screen(_patient.middle() + Vector3(-_frame().x * 0.5 * SIZE - 0.75, 0.35, 0.4)) - _gauge.size * 0.5
+
+
+## Virüs, cihazın çevresinde süzülür.
+func _float_germ(germ: Germ) -> void:
+	var size := _frame() * SIZE * 0.5 + Vector2(0.34, 0.24)
+	germ.node.position = _patient.middle() + Vector3(cos(germ.angle) * size.x * germ.far, sin(germ.angle) * size.y * germ.far - 0.2, 0.75 + 0.12 * sin(_time * 3.0 + germ.angle))
+	germ.node.rotation.z = 0.2 * sin(_time * 7.0 + germ.angle * 3.0)
 
 
 ## Vantilatör: basılı tutunca hızlanır, rüzgâr çizgileri hastaya doğru uçar.

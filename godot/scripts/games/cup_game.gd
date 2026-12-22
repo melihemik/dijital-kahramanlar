@@ -6,6 +6,8 @@ extends Level
 const TABLE_Y := 1.17
 const TABLE_Z := -1.2
 const LIFT := 1.6
+## Bardağın yukarıdan masaya inme süresi.
+const FALL := 0.42
 const SPACING := {3: 2.45, 4: 2.05, 5: 1.72}
 ## Zorluğa göre beş turdaki bardak sayısı.
 const PLAN := [[3, 3, 3, 4, 4], [3, 3, 4, 4, 4], [3, 4, 4, 4, 5], [3, 4, 4, 5, 5], [4, 4, 5, 5, 5]]
@@ -175,22 +177,20 @@ func go_to_play_view(seconds: float) -> void:
 	for curtain in [_curtain_l, _curtain_r]:
 		curtain.create_tween().tween_property(curtain, "scale:x", 0.2, 1.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	cam.glide(VIEW[0], VIEW[1], seconds + 0.5, 36)
-	for lamp in _lamps:
-		lamp.visible = true
+	for i in _lamps.size():
+		_lamps[i].visible = true
+		Toyland.grow(_lamps[i], 0.35 + 0.12 * i)
 	after(0.35, func() -> void:
 		hero.hop_to(Vector3(-5.0, 0, -0.9), 1.0, 0.5)
 		Sound.play_sfx("hop")
 	)
 	after(0.95, func() -> void:
-		hero.hop_to(Vector3(-STAND_X, STAND_Y, STAND_Z), 1.5, 0.55)
+		hero.hop_to(Vector3(-STAND_X, STAND_Y, STAND_Z), 1.5, 0.55, Vector3(0.45, 0, 1))
 		hero.create_tween().tween_property(hero, "scale", Vector3.ONE * 1.5, 0.5)
 		Sound.play_sfx("hop", 1.15)
 	)
-	after(1.6, func() -> void:
-		hero.face_direction(Vector3(0.45, 0, 1))
-		hero.play_once(&"magic", 60.0)
-	)
-	_set_table(PLAN[skill - 1][0])
+	after(1.6, func() -> void: hero.play_once(&"magic", 60.0))
+	_set_table(PLAN[skill - 1][0], 0.5)
 
 
 func start_play() -> void:
@@ -222,16 +222,17 @@ func stop_play() -> void:
 	_prompt.say("")
 	_phase = "over"
 	Toy.pop_out(_lock_card)
-	_wand.visible = false
+	Toyland.shrink(_wand, 0.2, true)
 	frame_hero(0.0, 0.10)
 
 
-## Masadaki bardak sayısını ayarlar; eksikler yukarıdan iner.
-func _set_table(count: int) -> void:
+## Masadaki bardak sayısını ayarlar; eksikler yukarıdan iner. Hepsi masaya oturana dek geçecek süreyi verir.
+func _set_table(count: int, wait: float = 0.15) -> float:
 	_count = count
+	var had := _cups.size()
 	for i in count:
 		var home := _slot(i)
-		if i < _cups.size():
+		if i < had:
 			_glide_cup(i, home)
 			continue
 		var cup := Decor.put(world, "magic_cup", Vector3(home.x, TABLE_Y + 6.0, home.z))
@@ -240,10 +241,11 @@ func _set_table(count: int) -> void:
 		_lift_goal.append(0.0)
 		_lean.append(0.0)
 		_place.append(Vector3(home.x, TABLE_Y + 6.0, home.z))
-		after(0.5 + 0.14 * i, _drop_cup.bind(i))
+		after(wait + 0.14 * (i - had), _drop_cup.bind(i))
 	_slots.clear()
 	for i in count:
 		_slots.append(i)
+	return wait + 0.14 * (count - had) + FALL if count > had else 0.0
 
 
 func _slot(index: int) -> Vector3:
@@ -256,7 +258,7 @@ func _cup_size() -> float:
 
 func _drop_cup(index: int) -> void:
 	var tween := create_tween()
-	tween.tween_method(func(y: float) -> void: _place[index].y = y, TABLE_Y + 6.0, TABLE_Y, 0.42).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tween.tween_method(func(y: float) -> void: _place[index].y = y, TABLE_Y + 6.0, TABLE_Y, FALL).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	after(0.17, func() -> void:
 		Sound.play_sfx("drop", 1.0 + 0.1 * index, -4.0)
 		Fx.puff(world, _place[index] * Vector3(1, 0, 1) + Vector3(0, TABLE_Y + 0.1, 0), 8, 0.3, Color("#e9d8ff"))
@@ -277,9 +279,7 @@ func _start_round() -> void:
 	_swap = {}
 	_last_swap = []
 	_queue = []
-	var fresh: int = PLAN[skill - 1][_round]
-	var arriving := 0.75 if fresh > _cups.size() else 0.0
-	_set_table(fresh)
+	var arriving := _set_table(PLAN[skill - 1][_round])
 	_swap_seconds = maxf(0.30, 0.64 - 0.035 * _round - 0.055 * (skill - 1))
 	var cups := range(_count).filter(func(i: int) -> bool: return i != _last_target)
 	_target = cups.pick_random()
@@ -294,8 +294,8 @@ func _show_key() -> void:
 	_prompt.say("Anahtara iyi bak!", "cream", "keyring")
 	tell("cup_look")
 	_key.visible = true
-	_key.scale = Vector3.ONE * 0.01
-	_key.create_tween().tween_property(_key, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_place_key()
+	Toyland.grow(_key, 0.0, 1.0, 0.45)
 	Fx.stars(world, _place[_target] + Vector3(0, 0.7, 0.3), 12, 3.2, 0.24)
 	for i in _count:
 		_lift_goal[i] = LIFT
@@ -395,8 +395,8 @@ func pick(index: int) -> void:
 		after(2.9, func() -> void:
 			for i in _cups.size():
 				_lift_goal[i] = 0.0
-			_key.visible = false
-			_start_round()
+			Toyland.shrink(_key, 0.2, true)
+			after(0.25, _start_round)
 		)
 
 
@@ -405,7 +405,7 @@ func _open_lock(from: Vector3) -> void:
 	var lock := _locks[_round - 1]
 	Fx.stars(world, from + Vector3(0, 0.6, 0.4), 6, 2.4, 0.2)
 	after(0.5, func() -> void:
-		lock.texture = Toy.icon_texture("check")
+		lock.texture = Assets.picture("check")
 		lock.modulate = Color.WHITE
 		Toy.bump(lock, 1.6, 0.5)
 		Sound.play_sfx("unlock", 1.0 + 0.05 * _round, -3.0)
@@ -501,9 +501,7 @@ func ambient(delta: float) -> void:
 		_cups[i].scale = _cups[i].scale.lerp(Vector3.ONE * _cup_size(), 1.0 - exp(-delta * 8.0))
 	_key_spin = maxf(0.0, _key_spin - delta * 0.7)
 	if _target < _place.size():
-		var hop := absf(sin(_time * 6.0)) * 0.34 * minf(1.0, _key_spin * 2.0)
-		_key.position = _place[_target] + Vector3(0, hop, 0)
-		_key.rotation.y = sin(_time * 1.8) * 0.5 + _key_spin * _key_spin * TAU * 2.0
+		_place_key()
 	if is_instance_valid(_virus) and _virus_out < 1.2:
 		_virus_out += delta
 		_virus.position.y = TABLE_Y + absf(sin(_time * 7.0)) * 0.22
@@ -511,6 +509,13 @@ func ambient(delta: float) -> void:
 	for i in _lamps.size():
 		var aim := Vector3(sin(_time * 0.6 + i * 1.7) * 3.0, 0.4, -2.0 + cos(_time * 0.45 + i) * 1.0)
 		_lamps[i].look_at(aim)
+
+
+## Anahtar, saklandığı bardağın yerinde durur; bulununca zıplayıp döner.
+func _place_key() -> void:
+	var hop := absf(sin((1.0 - _key_spin) * PI * 2.5)) * 0.34 * minf(1.0, _key_spin * 2.0)
+	_key.position = _place[_target] + Vector3(0, hop, 0)
+	_key.rotation.y = sin(_time * 1.8) * 0.5 + _key_spin * _key_spin * TAU * 2.0
 
 
 func _move_swap(delta: float) -> void:

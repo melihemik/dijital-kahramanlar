@@ -42,7 +42,8 @@ func _boot() -> void:
 	transition.cover_now(style)
 	var splash := SplashScreen.new()
 	transition.add_child(splash)
-	Assets.preload_models(Assets.all_model_names())
+	Warmup.flat(splash)
+	Assets.preload_all()
 	var started := Time.get_ticks_msec()
 	while Assets.preload_progress() < 1.0 and Time.get_ticks_msec() - started < 20000:
 		splash.set_progress(Assets.preload_progress())
@@ -52,6 +53,7 @@ func _boot() -> void:
 	var planet := PlanetScreen.new()
 	planet.from_space = true
 	_put_screen(planet, PLANET)
+	await Warmup.run(planet)
 	await splash.leave()
 	_screen_shown()
 	await transition.reveal(style)
@@ -80,6 +82,7 @@ func go(target: String, focus: Vector2 = Vector2(0.5, 0.5)) -> void:
 	get_tree().paused = false
 	Sound.duck(false)
 	_put_screen(_make_screen(target), target)
+	await Warmup.run(screen)
 	_screen_shown()
 	await transition.reveal(style, float(style.get("hold", 0.0)))
 	_switching = false

@@ -297,10 +297,7 @@ func _right(choice: Step) -> void:
 	Sound.play_sfx("correct")
 	_panel.leave()
 	# Kart kahramana yer açmak için arkaya devrilip parıltıya dönüşür.
-	var fold := card.create_tween()
-	fold.tween_interval(0.42)
-	fold.tween_property(card, "scale", Vector3.ONE * 0.01, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	fold.tween_callback(card.queue_free)
+	after(0.42, Toyland.shrink.bind(card, 0.3))
 	_clear_row(choice)
 	var worth := maxf(0.4, 1.0 - 0.3 * _tries)
 	after(0.45, func() -> void:

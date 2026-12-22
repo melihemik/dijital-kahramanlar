@@ -66,6 +66,8 @@ The phone and tablet game, published by Noirlang and built with Godot 4.8 (see `
 - Every game extends `Level` (`scripts/games/level.gd`): ready card, countdown, play, result, all in one persistent 3D world. Override `setup`, `build_world`, `go_to_play_view`, `start_play`, `stop_play`, `tick`, `ambient`, `press`/`drag`/`release`, `key_down`, `hint_spot`; do not override `_ready`/`_process`. Games that are dragged or steered set `follows_finger = true` in `setup`, so a thumb resting on the screen edge does not disturb them; tap games get `press` from every finger.
 - Report progress with `gain()` and `miss()`. There is no losing and no negative score: `gain()` fills the star road, and a full road ends the game. Difficulty is `skill` (1–5), chosen by `Progress` from earlier results.
 - Delayed callbacks go through `Level.after()` and must check `playing()`, because the world lives on during the result.
+- Nothing may jump or stutter. Move the camera only with `cam.glide()`, `cam.follow()` or `frame_hero()`; let things appear and leave with `Toy.pop_in/pop_out` and `Toyland.grow/shrink`. Special materials created during play are listed in `later_paints()`, so `Warmup` compiles them behind the curtain. Icons and cards come from `Assets.picture(name)`, which keeps them loaded.
+- Fonts are distance fields with every Turkish letter prepared at import (`art_src/build_fonts.py`); a new character must be added there.
 - A new game needs entries in `scripts/core/game_info.gd` (`ORDER`, `INFO`, `create()`), three tips in `data/tips.json` and a `<game>_intro` line in `data/lines.json`.
 - The players cannot read yet. Every instruction, question and tip needs a voice file `assets/voice/<key>.ogg`, touch targets are at least 140 px (corner buttons 124) and text at least 44 px at base size. Wrap edge UI in `Safe.fit()` for notches.
 - No ads, purchases, accounts, network access or personal data. Keep it that way.
@@ -76,6 +78,6 @@ The phone and tablet game, published by Noirlang and built with Godot 4.8 (see `
 Checks (both must report 0 problems):
 
 ```bash
-godot --headless --path godot --fixed-fps 30 -s res://tests/smoke.gd   # plays all games by itself, also part=flow|games games=… levels=…
+godot --headless --path godot --fixed-fps 30 -s res://tests/smoke.gd   # plays all games by itself; after "--": part=flow|games games=… levels=… seed=… screen=1024x768
 godot --headless --path godot -s res://tests/content.gd                # every text has its voice, icon and sticker
 ```

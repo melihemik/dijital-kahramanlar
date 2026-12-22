@@ -30,10 +30,17 @@ func _ready() -> void:
 
 
 func _page() -> Control:
-	var old := _content.get_node_or_null("Page")
+	var old := _content.get_node_or_null("Page") as Control
 	if old != null:
+		# Eski sayfa solup çekilirken düğmeleri artık basılmaz.
 		old.name = "Old"
-		old.queue_free()
+		for button: BaseButton in old.find_children("*", "BaseButton", true, false):
+			button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		old.pivot_offset = old.size * 0.5
+		var out := old.create_tween().set_parallel(true)
+		out.tween_property(old, "modulate:a", 0.0, 0.16)
+		out.tween_property(old, "scale", Vector2.ONE * 0.92, 0.16)
+		out.chain().tween_callback(old.queue_free)
 	var page := Control.new()
 	page.name = "Page"
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -41,6 +48,13 @@ func _page() -> Control:
 	_content.add_child(page)
 	_content.move_child(page, 0)
 	return page
+
+
+func _add_title(column: Control, letters: float) -> void:
+	var title := Toy.title("EBEVEYN KÖŞESİ", letters, Color.WHITE, Pal.INK, 0.2)
+	column.add_child(title)
+	# Kutular iki karede yerine oturur; başlık o zamana dek görünmez.
+	Toy.pop_in(title, 0.06, 0.4, 0.5)
 
 
 # ---------------------------------------------------------------------------
@@ -53,7 +67,7 @@ func _show_gate() -> void:
 	_page().add_child(column)
 	var a := randi_range(6, 9)
 	var b := randi_range(6, 9)
-	column.add_child(Toy.title("EBEVEYN KÖŞESİ", 104, Color.WHITE, Pal.INK, 0.2))
+	_add_title(column, 104)
 	var body := Toy.vbox(6)
 	body.add_child(Toy.label("Devam etmek için sonucu seçin", 48, Pal.INK_SOFT))
 	body.add_child(Toy.label("%d × %d = ?" % [a, b], 130, Pal.INK))
@@ -95,7 +109,7 @@ func _show_settings() -> void:
 	var column := Toy.vbox(22)
 	Toy.full(column)
 	page.add_child(column)
-	column.add_child(Toy.title("EBEVEYN KÖŞESİ", 88, Color.WHITE, Pal.INK, 0.2))
+	_add_title(column, 88)
 	var row := Toy.hbox(28)
 	column.add_child(row)
 	var left := Toy.vbox(12)

@@ -38,7 +38,7 @@ func _voice(key: String, where: String) -> void:
 
 
 func _icon(name: String, where: String) -> void:
-	if not name.ends_with("_") and toy.icon_texture(name) == null:
+	if not name.ends_with("_") and root.get_node("Assets").picture(name) == null:
 		problems.append("simge yok: %s (%s)" % [name, where])
 
 

@@ -128,16 +128,24 @@ static func bob(node: Node3D, height: float = 0.12, speed: float = 1.0, tilt: fl
 	return bobber
 
 
+## Bulutlar bir uçta usulca büyür, öbür uçta küçülür; uçlar ekranda kalsa da belirip kayboldukları görünmez.
 class Drift extends Node3D:
 	var low := -40.0
 	var high := 40.0
 	var speed := 0.25
+	var _sizes: Array[float] = []
 
 	func _process(delta: float) -> void:
-		for child: Node3D in get_children():
-			child.position.x += speed * delta
-			if child.position.x > high:
-				child.position.x = low
+		var edge := (high - low) * 0.05
+		for i in get_child_count():
+			var cloud := get_child(i) as Node3D
+			if _sizes.size() <= i:
+				_sizes.append(cloud.scale.y)
+			cloud.position.x += speed * delta
+			if cloud.position.x > high:
+				cloud.position.x = low
+			var room := minf(cloud.position.x - low, high - cloud.position.x)
+			cloud.scale = Vector3.ONE * _sizes[i] * maxf(0.001, smoothstep(0.0, edge, room))
 
 
 class Bob extends Node:

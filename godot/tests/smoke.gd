@@ -6,20 +6,29 @@ extends SceneTree
 ##   games=maze,dance            yalnız bu oyunlar
 ##   levels=1,5                  yalnız bu zorluklar
 ##   seed=12                     başka bir rastgelelik
+##   screen=1024x768             başka bir ekran (yazılmazsa uzun telefon ekranı: 1560x720)
 
 const FPS := 30.0
 const SAVE := "user://deneme_ilerleme.json"
+## Kameranın iki karede hızını en çok bu kadar değiştirmesine izin verilir (sahne birimi).
+const JOLT := 0.3
 
 var main: Node
 var progress: Node
 var quality: Node
 var info: GDScript
 var bot_script: GDScript
+var warmup: GDScript
 var catcher := Catcher.new()
 var passed := 0
 var fails := 0
 var began := 0
 var _seen: Node
+var _watched: Camera3D
+var _sight: Array[Vector3] = []
+var _sight_step: Array[Vector3] = []
+var _worst := 0.0
+var _late := {}
 
 
 ## Oyun sırasında motorun yazdığı her hatayı yakalar.
@@ -55,6 +64,7 @@ func _run() -> void:
 	quality = root.get_node("Quality")
 	info = load("res://scripts/core/game_info.gd")
 	bot_script = load("res://tests/bot.gd")
+	warmup = load("res://scripts/world/warmup.gd")
 	quality.set("_locked", true)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	progress.set("path", SAVE)
@@ -65,6 +75,9 @@ func _run() -> void:
 		if parts.size() == 2:
 			options[parts[0]] = parts[1]
 	seed(int(options.get("seed", "7")))
+	# Ekransız motorun penceresi 64x64'tür; dokunuşlar ve kadraj gerçek ekran oranında denenir.
+	var screen := String(options.get("screen", "1560x720")).split("x")
+	root.size = Vector2i(int(screen[0]), int(screen[1]))
 	change_scene_to_file("res://scenes/main.tscn")
 	await process_frame
 	await process_frame
@@ -83,7 +96,7 @@ func _run() -> void:
 				await _play(game_id, int(level), true)
 	_errors("sonunda")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
-	print("duman denemesi: %d denetim geçti, %d hata, %.0f sn" % [passed, fails, (Time.get_ticks_msec() - began) / 1000.0])
+	print("duman denemesi: %d denetim geçti, %d hata, en sert kamera hareketi %.2f, %.0f sn" % [passed, fails, _worst, (Time.get_ticks_msec() - began) / 1000.0])
 	quit(0 if fails == 0 else 1)
 
 
@@ -94,11 +107,50 @@ func _process(_delta: float) -> bool:
 	var screen: Node = main.get("screen")
 	if screen != null and screen != _seen:
 		_seen = screen
-		var layer: Node = main.get("transition")
-		var surface: ShaderMaterial = layer.get("_surface")
-		var closed := float(surface.get_shader_parameter("progress")) >= 0.999
-		check(closed, "perde kapanmadan sahne değişti: " + _name_of(screen))
+		check(_covered(), "perde kapanmadan sahne değişti: " + _name_of(screen))
+	_watch_camera()
+	if Engine.get_process_frames() % 10 == 0 and not _covered() and is_instance_valid(_seen):
+		_watch_paints()
 	return false
+
+
+## Perde ekranı tamamen örtüyor mu? (Açılınca ilerleme yine 1'de kalır, o yüzden yönüne de bakılır.)
+func _covered() -> bool:
+	var layer: Node = main.get("transition")
+	var surface: ShaderMaterial = layer.get("_surface")
+	return (layer.get("_root") as Control).visible and float(surface.get_shader_parameter("leaving")) < 0.5 and float(surface.get_shader_parameter("progress")) >= 0.999
+
+
+## Görünen her malzeme perde kapalıyken hazırlanmış olmalı; yoksa telefonda ilk göründüğü an oyun takılır.
+func _watch_paints() -> void:
+	var prepared: Dictionary = warmup.prepared
+	for key: String in warmup.paints_in(_seen, true):
+		if not prepared.has(key) and not _late.has(key):
+			_late[key] = true
+			check(false, "hazırlanmamış malzeme çizildi (%s): %s" % [_name_of(_seen), key])
+
+
+## Kamera görünürken hiç sıçramamalı: bir karedeki adımı, bir önceki adımından çok farklı olamaz.
+func _watch_camera() -> void:
+	var cam := root.get_camera_3d()
+	if cam == null or cam != _watched or _covered() or float(cam.get("_shake")) > 0.0:
+		_watched = cam
+		_sight.clear()
+		return
+	# Hedeflenen değil, ekrana gerçekten yansıyan konuma bakılır.
+	var place := cam.global_transform
+	var now: Array[Vector3] = [place.origin, place.origin - place.basis.z * 10.0, Vector3(cam.fov * 0.2, 0, 0)]
+	if _sight.size() == 3:
+		for i in 3:
+			var step := now[i] - _sight[i]
+			var jolt := (step - _sight_step[i]).length()
+			if jolt > JOLT:
+				check(false, "kamera sıçradı (%s): %s %.2f" % [_name_of(_seen), ["göz", "bakış", "açı"][i], jolt])
+			_worst = maxf(_worst, jolt)
+			_sight_step[i] = step
+	else:
+		_sight_step = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	_sight = now
 
 
 # ---------------------------------------------------------------------------
@@ -124,11 +176,15 @@ func _wait(seconds: float) -> void:
 		await process_frame
 
 
+## Sahneler arka planda yüklenir ve deneme kareleri saatten hızlı akar; o yüzden en az 10 gerçek saniye de beklenir.
 func _until(what: Callable, seconds: float, text: String) -> bool:
-	for i in int(seconds * FPS):
+	var start := Time.get_ticks_msec()
+	var frames := 0
+	while frames < int(seconds * FPS) or Time.get_ticks_msec() - start < 10000:
 		if what.call():
 			return true
 		await process_frame
+		frames += 1
 	return check(false, "beklenen olmadı: " + text)
 
 

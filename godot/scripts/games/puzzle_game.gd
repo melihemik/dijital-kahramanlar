@@ -58,6 +58,10 @@ var _glow_paint: StandardMaterial3D
 var _prompt: Prompt
 var _time := 0.0
 var _tray_size := 0.8
+## Parçaların ön yüzü, kenarı ve boş yuvanın çizgisi.
+var _face: StandardMaterial3D
+var _edge: Material
+var _line: StandardMaterial3D
 var _picture_tiles := {}
 var _size_tiles := {}
 
@@ -199,12 +203,10 @@ func _build_pieces() -> void:
 	_last_picture = _picture
 	_cell = SIDE / _count
 	var texture: Texture2D = load(PICTURES + _picture)
-	var face := Jigsaw.picture_material(texture)
-	var edge := Assets.tinted("matte", Color("#f0d6ae"))
+	_face = Jigsaw.picture_material(texture)
+	_edge = Assets.tinted("matte", Color("#f0d6ae"))
+	_line = _line_paint()
 	var shapes := Jigsaw.outlines(_count, _count, _cell, randi())
-	var guide := Decor.solid(Color("#3f9fb8"), 0.9)
-	guide.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	guide.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_add_ghost(texture)
 	for y in _count:
 		for x in _count:
@@ -214,12 +216,8 @@ func _build_pieces() -> void:
 			piece.slot = Vector3((x + 0.5) * _cell - SIDE * 0.5, FLOOR + DEPTH * 0.5, (y + 0.5) * _cell - SIDE * 0.5)
 			piece.node = Node3D.new()
 			world.add_child(piece.node)
-			var body := Jigsaw.piece(piece.outline, x, y, _count, _count, _cell, DEPTH, face, edge)
-			body.rotation.x = -PI * 0.5
-			piece.node.add_child(body)
 			piece.node.visible = false
 			_pieces.append(piece)
-			_add_guide(piece, guide)
 	_left = _pieces.size()
 	goal = float(_left)
 	_glow_paint = StandardMaterial3D.new()
@@ -236,8 +234,23 @@ func _build_pieces() -> void:
 	_plan_trays()
 
 
-## Tahtada resmin soluk izi: küçükler parçanın yerini renkten bulur.
-func _add_ghost(texture: Texture2D) -> void:
+## Parçayı keser. Hepsi birden kesilirse oyun takılır; her parça uçmaya başlarken kesilir.
+func _cut(piece: Piece) -> void:
+	@warning_ignore("integer_division")
+	var row := piece.index / _count
+	var body := Jigsaw.piece(piece.outline, piece.index % _count, row, _count, _count, _cell, DEPTH, _face, _edge)
+	body.rotation.x = -PI * 0.5
+	piece.node.add_child(body)
+
+
+func _line_paint() -> StandardMaterial3D:
+	var paint := Decor.solid(Color("#3f9fb8"), 0.9)
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return paint
+
+
+func _ghost_paint(texture: Texture2D) -> StandardMaterial3D:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -246,15 +259,27 @@ func _add_ghost(texture: Texture2D) -> void:
 	paint.albedo_texture = texture
 	paint.uv1_scale = Vector3(side / size_now.x, side / size_now.y, 1)
 	paint.uv1_offset = Vector3((size_now.x - side) * 0.5 / size_now.x, (size_now.y - side) * 0.5 / size_now.y, 0)
-	paint.albedo_color = Color(1, 1, 1, 0.34 if _count <= 3 else 0.24)
+	paint.albedo_color = Color(1, 1, 1, 0)
+	return paint
+
+
+func later_paints() -> Array[Material]:
+	var texture: Texture2D = load(PICTURES + _picture)
+	return [Jigsaw.picture_material(texture), _line_paint(), _ghost_paint(texture)]
+
+
+## Tahtada resmin soluk izi: küçükler parçanın yerini renkten bulur.
+func _add_ghost(texture: Texture2D) -> void:
+	var paint := _ghost_paint(texture)
 	var ghost := Decor.plane(world, Vector2(SIDE, SIDE), Vector3(0, FLOOR + 0.002, 0), paint)
 	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ghost.create_tween().tween_property(paint, "albedo_color:a", 0.34 if _count <= 3 else 0.24, 1.2)
 
 
-## Boş yuvanın ince çizgisi.
-func _add_guide(piece: Piece, paint: Material) -> void:
+## Boş yuvanın ince çizgisi. Parça yerine oturunca altında çizilir, parça kalkınca ortaya çıkar.
+func _add_guide(piece: Piece) -> void:
 	var lines := ImmediateMesh.new()
-	lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES, paint)
+	lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _line)
 	var count := piece.outline.size()
 	for i in count:
 		var a := piece.outline[i]
@@ -311,14 +336,18 @@ func go_to_play_view(seconds: float) -> void:
 
 
 func _fly_in(piece: Piece) -> void:
+	_cut(piece)
 	piece.node.visible = true
 	var from := piece.slot * Vector3(2.2, 0, 1.4) + Vector3(randf_range(-2, 2), 7.0, 3.0)
 	var spin := randf_range(-2.5, 2.5)
 	var tween := piece.node.create_tween()
-	tween.tween_method(func(t: float) -> void:
+	tween.tween_method(func(u: float) -> void:
+		var t := 1.0 - pow(1.0 - u, 3.0)
 		piece.node.position = from.lerp(piece.slot, t)
 		piece.node.rotation = Vector3((1.0 - t) * 1.6, (1.0 - t) * spin, 0)
-	, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		piece.node.scale = Vector3.ONE * maxf(0.001, smoothstep(0.0, 0.45, u))
+	, 0.0, 1.0, 0.55)
+	tween.tween_callback(_add_guide.bind(piece))
 	if piece.index % 2 == 0:
 		Sound.play_sfx("pick", 0.9 + 0.02 * piece.index, -8.0)
 

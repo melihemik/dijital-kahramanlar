@@ -137,7 +137,7 @@ func _balloon(_delta: float) -> void:
 	if wait > 0.0:
 		return
 	for f: Variant in game.get("_floaters"):
-		if not f.gone and f.y > -3.0 and (not f.kind or _slip(40)):
+		if not f.gone and not f.passed and f.y > -3.0 and (not f.kind or _slip(40)):
 			_tap(_on_screen(f.balloon.global_position))
 			wait = 0.6
 			return
@@ -381,6 +381,22 @@ func _dance(_delta: float) -> void:
 
 
 ## Foto Dedektifi: sıradaki farka dokunur; sakar oyuncu arada boş yere basar.
+## Resmin bütün farklardan en uzak yeri.
+func _plain_spot(spots: Array) -> Vector2:
+	var best := Vector2(0.5, 0.5)
+	var widest := 0.0
+	for i in 81:
+		@warning_ignore("integer_division")
+		var at := Vector2(i % 9 + 1, i / 9 + 1) * 0.1
+		var near := INF
+		for spot: Dictionary in spots:
+			near = minf(near, at.distance_to(spot.at))
+		if near > widest:
+			widest = near
+			best = at
+	return best
+
+
 func _photo(_delta: float) -> void:
 	if wait > 0.0 or game.get("_phase") != "look":
 		return
@@ -390,6 +406,6 @@ func _photo(_delta: float) -> void:
 		return
 	var at: Vector2 = game.get("_spots")[found.find(false)].at
 	if _slip(3):
-		at = Vector2(fposmod(at.x + 0.4, 0.9) + 0.05, fposmod(at.y + 0.4, 0.9) + 0.05)
+		at = _plain_spot(game.get("_spots"))
 	_tap(_on_screen(game.call("_on_paper", turn % 2, at)))
 	turn += 1

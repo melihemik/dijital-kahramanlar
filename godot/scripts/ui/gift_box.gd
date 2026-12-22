@@ -5,6 +5,7 @@ extends Control
 signal closed(wear_now: bool)
 
 var _hat := ""
+var _glass: ShaderMaterial
 
 
 static func create(hat: String) -> GiftBox:
@@ -16,15 +17,7 @@ static func create(hat: String) -> GiftBox:
 func _ready() -> void:
 	Toy.full(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var glass := ColorRect.new()
-	Toy.full(glass)
-	glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var frost := ShaderMaterial.new()
-	frost.shader = load("res://shaders/frost.gdshader")
-	frost.set_shader_parameter("amount", 0.0)
-	glass.material = frost
-	add_child(glass)
-	create_tween().tween_method(func(t: float) -> void: frost.set_shader_parameter("amount", t), 0.0, 1.0, 0.35)
+	_glass = Frost.cover(self, 0.35)
 	var middle := get_viewport().get_visible_rect().size * 0.5
 	var gift := Toy.icon("gift", 420)
 	gift.position = middle - Vector2(210, 260)
@@ -80,6 +73,8 @@ func _open(gift: Control, middle: Vector2) -> void:
 func _close(wear_now: bool) -> void:
 	closed.emit(wear_now)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Cam saydamlaşmaz; buğusu çözülür, yoksa oyun bir karede netleşip göze çarpar.
+	Frost.clear(self, _glass, 0.26)
 	var tween := create_tween()
-	tween.tween_property(self, "modulate:a", 0.0, 0.2)
+	tween.tween_property(self, "modulate:a", 0.0, 0.26)
 	tween.tween_callback(queue_free)

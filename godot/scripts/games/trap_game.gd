@@ -44,11 +44,13 @@ var _hunt := 0.0
 var _most := 2
 var _life := 3.4
 var _gap := 1.1
-var _since_trap := 0
+var _row := 0  # Arka arkaya gelen tuzaklar (+) ya da dostlar (-).
 var _boss: Node3D
 var _boss_hits := 0
 var _boss_size := 3.0
 var _boss_kick := 0.0
+## Salınım, yerine oturunca yavaşça başlar.
+var _boss_sway := 0.0
 var _boss_points := 3.0
 var _alarm := 0.0
 var _time := 0.0
@@ -198,8 +200,9 @@ func _spawn() -> void:
 	var key := _free_key()
 	if key == null:
 		return
-	var trap := randf() < 0.68 or _since_trap >= 2
-	_since_trap = 0 if trap else _since_trap + 1
+	# Çocuk ayırt etmeyi ikisini de gördükçe öğrenir: hep tuzak ya da hep dost gelmez.
+	var trap := (randf() < 0.70 or _row <= -2) and _row < 4
+	_row = maxi(_row, 0) + 1 if trap else mini(_row, 0) - 1
 	var list: Array = TRAPS if trap else FRIENDS
 	var content: Array = list.pick_random()
 	while content[1] == _last_words:
@@ -295,7 +298,7 @@ func stop_play() -> void:
 			Toyland.shrink(window.node)
 	_windows.clear()
 	for app in _apps:
-		app.visible = false
+		Toyland.shrink(app, 0.2, true)
 	frame_hero(20.0, 0.16, 1.1, 5.4)
 
 
@@ -322,7 +325,7 @@ func _summon_boss() -> void:
 	tween.tween_property(_boss, "position", Vector3(0, 4.3, 0.4), 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(_boss, "scale", Vector3.ONE * _boss_size, 0.5)
 	tween.tween_callback(func() -> void:
-		cam.shake(0.35, 0.5)
+		cam.shake(0.22, 0.45)
 		Sound.play_sfx("land", 0.7)
 		_phase = "boss"
 	)
@@ -349,7 +352,7 @@ func _burst() -> void:
 	Sound.buzz(160)
 	Voice.say("trap_done")
 	_prompt.say("")
-	cam.shake(0.5, 0.6)
+	cam.shake(0.3, 0.5)
 	var tween := _boss.create_tween()
 	tween.tween_property(_boss, "scale", Vector3(4.4, 3.4, 3.4), 0.16)
 	tween.tween_property(_boss, "scale", Vector3.ONE * 0.001, 0.12)
@@ -431,9 +434,10 @@ func ambient(delta: float) -> void:
 		_boss_kick = maxf(0.0, _boss_kick - delta * 5.0)
 		var left := 1.0 - float(_boss_hits) / float(BOSS_HITS[skill - 1])
 		var size := lerpf(2.1, _boss_size, left)
+		_boss_sway = move_toward(_boss_sway, 1.0, delta * 1.6)
 		_boss.scale = Vector3(1.0 + 0.10 * _boss_kick, 1.0 - 0.14 * _boss_kick, 1.0) * size
-		_boss.position = Vector3(0.5 * sin(_time * 2.1), 4.3 + 0.24 * sin(_time * 3.2), 0.4 - 0.5 * _boss_kick)
-		_boss.rotation = Vector3(-0.12, 0.10 * sin(_time * 2.1), 0.05 * sin(_time * 5.0) + 0.14 * _boss_kick * sin(_time * 60.0))
+		_boss.position = Vector3(0, 4.3, 0.4 - 0.5 * _boss_kick) + Vector3(0.5 * sin(_time * 2.1), 0.24 * sin(_time * 3.2), 0) * _boss_sway
+		_boss.rotation = Vector3(-0.12, 0.10 * sin(_time * 2.1), 0.05 * sin(_time * 5.0)) * _boss_sway + Vector3(0, 0, 0.14 * _boss_kick * sin(_time * 60.0))
 
 
 func _move_window(window: Window3D, delta: float) -> void:

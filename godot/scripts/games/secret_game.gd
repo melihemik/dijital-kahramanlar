@@ -220,7 +220,7 @@ func _lock_away() -> void:
 		card.scale = Vector3.ONE * lerpf(1.0, 0.30, t)
 	, 0.0, 1.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	after(0.44, func() -> void:
-		card.queue_free()
+		Toyland.shrink(card, 0.2)
 		_open_goal = 0.0
 		_spin = 1.0
 		Sound.play_sfx("snap", 0.8)
@@ -388,10 +388,12 @@ func ambient(delta: float) -> void:
 	var way := _robot_goal - _robot.position
 	_robot.position = _robot.position.move_toward(_robot_goal, delta * 11.0)
 	_robot.rotation.x = clampf(way.z * 0.05, -0.12, 0.12)
-	_robot.scale = Vector3(1.0 + 0.16 * _robot_bump, 1.0 - 0.2 * _robot_bump, 1.0) * 1.25 * (1.0 + 0.012 * sin(_time * 7.0))
+	var squash := sin(_robot_bump * PI)
+	_robot.scale = Vector3(1.0 + 0.16 * squash, 1.0 - 0.2 * squash, 1.0) * 1.25 * (1.0 + 0.012 * sin(_time * 7.0))
 	_spy_out = move_toward(_spy_out, _spy_goal, delta * 4.0)
 	_spy.position = BOARD + Vector3(-2.0 - 0.5 * _spy_out, 0.3 + 2.2 * _spy_out, -1.2 + 0.7 * _spy_out)
 	_spy.visible = _spy_out > 0.02
+	_spy.scale = Vector3.ONE * 1.3 * maxf(0.001, smoothstep(0.0, 0.4, _spy_out))
 	if _item == null or not is_instance_valid(_item):
 		return
 	if _phase in ["choose", "drag"]:

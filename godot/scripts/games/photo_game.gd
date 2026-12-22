@@ -171,12 +171,8 @@ func start_play() -> void:
 func stop_play() -> void:
 	_phase = "over"
 	_prompt.say("")
-	if is_instance_valid(_dots_card):
-		_dots_card.visible = false
 	_clear_cards()
-	hero.scale = Vector3.ONE * 1.2
-	hero.position.z = 5.4
-	frame_hero(0.0, 0.10, 1.1, 5.2)
+	frame_hero_at(Vector3(0, 0, 5.4), 1.2, 0.0, 0.10, 1.1, 5.2)
 
 
 func _next_round() -> void:
@@ -270,7 +266,7 @@ func _find(index: int) -> void:
 	hero.mood("happy", 1.4)
 	var done := _found.count(true)
 	var dot := _dots.get_child(done - 1) as TextureRect
-	dot.texture = Toy.icon_texture("star")
+	dot.texture = Assets.picture("star")
 	Toy.bump(dot, 1.45, 0.4)
 	if done < _spots.size():
 		if points < 1.0:
@@ -298,9 +294,11 @@ func _stamp(at: Vector3) -> void:
 			stamp.add_to_group("photo_marks")
 			stamp.global_position = _on_paper(which, Vector2(0.5, 0.80), 0.10)
 			stamp.rotation.z = -0.10 if fake else 0.08
-			stamp.scale = Vector3.ONE * 2.6
-			stamp.create_tween().tween_property(stamp, "scale", Vector3.ONE, 0.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-			after(0.2, func() -> void:
+			stamp.scale = Vector3.ONE * 0.01
+			var slam := stamp.create_tween()
+			slam.tween_property(stamp, "scale", Vector3.ONE * 2.2, 0.12).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+			slam.tween_property(stamp, "scale", Vector3.ONE, 0.16).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			after(0.28, func() -> void:
 				Sound.play_sfx("land", 0.8)
 				Sound.play_sfx("snap", 0.9, -4.0)
 				cam.shake(0.08, 0.2)
@@ -325,6 +323,7 @@ func _stamp(at: Vector3) -> void:
 
 func _clear_cards() -> void:
 	_prompt.say("")
+	Toy.pop_out(_dots_card)
 	Sound.play_sfx("whoosh_out")
 	for i in 2:
 		var card := _cards[i]
@@ -383,6 +382,10 @@ func _nothing_here(under: Dictionary) -> void:
 	if _wrong % 2 == 1:
 		last_line = "photo_same"
 		Voice.say("photo_same")
+
+
+func later_paints() -> Array[Material]:
+	return [Decor.shader("marker")]
 
 
 func hint_spot() -> Variant:

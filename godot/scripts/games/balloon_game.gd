@@ -8,7 +8,6 @@ const MOODY := [Color("#7a55c9"), Color("#5a4fb8"), Color("#8b4fa8")]
 const EYE := Vector3(0.55, 0.35, 14.8)
 const LOOK_AT := Vector3(0.55, 0.35, 0)
 const TOP := 6.2
-const BOTTOM := -7.2
 const LANES := 4
 
 class Floater:
@@ -30,6 +29,8 @@ class Floater:
 	var swing_speed := 0.0
 	var last_x := 0.0
 	var shake := 0.0
+	## Tepeye ulaştı: artık sayılmaz, ekrandan tamamen çıkınca silinir.
+	var passed := false
 	var gone := false
 
 
@@ -37,8 +38,11 @@ var _floaters: Array[Floater] = []
 var _kind_words: Array = []
 var _mean_words: Array = []
 var _spawn_in := 0.0
+## Balonların doğduğu yükseklik: ekranın alt kenarının altı.
+var _bottom := -7.2
 var _last_lane := -1
 var _mean_run := 0
+var _kind_run := 0
 var _wheel: Node3D
 var _cabins: Array[Node3D] = []
 var _rushed := false
@@ -99,6 +103,7 @@ func go_to_play_view(seconds: float) -> void:
 
 func start_play() -> void:
 	_spawn_in = 0.0
+	_bottom = LOOK_AT.y - cam.half_view(EYE.z).y - 2.2
 
 
 func stop_play() -> void:
@@ -117,7 +122,7 @@ func _free_lane() -> int:
 	for lane in LANES:
 		var lowest := TOP + randf()
 		for f in _floaters:
-			if f.lane == lane and not f.gone:
+			if f.lane == lane and not f.gone and not f.passed:
 				lowest = minf(lowest, f.y)
 		room.append(lowest - (3.0 if lane == _last_lane else 0.0))
 	return room.find(room.max())
@@ -127,16 +132,17 @@ func _free_lane() -> int:
 func _lane_open() -> bool:
 	var lane := _free_lane()
 	for f in _floaters:
-		if f.lane == lane and not f.gone and f.y < BOTTOM + 4.4:
+		if f.lane == lane and not f.gone and f.y < _bottom + 4.4:
 			return false
 	return true
 
 
 func _spawn() -> void:
 	var f := Floater.new()
-	# Üst üste en çok üç kötü söz gelir; güzel sözler hiç eksik olmaz.
-	f.kind = randf() < 0.36 or _mean_run >= 3
+	# Oyun bir kötü sözle açılır; üst üste en çok üç kötü, iki güzel söz gelir.
+	f.kind = _mean_run >= 3 or (_mean_run + _kind_run > 0 and _kind_run < 2 and randf() < 0.36)
 	_mean_run = 0 if f.kind else _mean_run + 1
+	_kind_run = _kind_run + 1 if f.kind else 0
 	if f.kind:
 		if _kind_words.is_empty():
 			_kind_words = Content.shuffled(Content.words("kind"))
@@ -148,7 +154,7 @@ func _spawn() -> void:
 	# Üçüncü basamaktan sonra renk ipucu vermez; yalnızca yüze bakılır.
 	f.color = COLORS.pick_random() if f.kind or skill >= 3 else MOODY.pick_random()
 	f.x = -3.0 + 3.15 * f.lane + randf_range(-0.2, 0.2)
-	f.y = BOTTOM
+	f.y = _bottom
 	f.z = randf_range(-0.6, 0.6)
 	f.pace = (1.25 + 0.17 * skill) * randf_range(0.9, 1.15) * (1.3 if _rushed else 1.0)
 	f.phase = randf() * TAU
@@ -183,7 +189,8 @@ func ambient(delta: float) -> void:
 			_move(f, minf(delta, 0.05))
 	for i in range(_floaters.size() - 1, -1, -1):
 		var f := _floaters[i]
-		if not f.gone and f.y > TOP + 1.2:
+		# Kartı da üst kenardan çıkınca silinir.
+		if not f.gone and f.y - 2.4 > LOOK_AT.y + cam.half_view(EYE.z).y:
 			f.gone = true
 			f.root.queue_free()
 		if f.gone:
@@ -212,7 +219,8 @@ func _move(f: Floater, delta: float) -> void:
 func tick(delta: float) -> void:
 	_spawn_in -= delta
 	var wanted := 4 + (1 if skill >= 2 else 0) + (1 if skill >= 4 else 0) + (1 if _rushed else 0)
-	if _spawn_in <= 0.0 and _floaters.size() < wanted and _lane_open():
+	var flying := _floaters.filter(func(f: Floater) -> bool: return not f.passed).size()
+	if _spawn_in <= 0.0 and flying < wanted and _lane_open():
 		_spawn()
 		_spawn_in = maxf(0.45, 1.15 - 0.09 * skill) * (0.7 if _rushed else 1.0)
 	if not _rushed and time_left < 18.0:
@@ -221,14 +229,13 @@ func tick(delta: float) -> void:
 		for f in _floaters:
 			f.pace *= 1.2
 	for f in _floaters:
-		if not f.gone and f.y > TOP:
-			f.gone = true
+		if not f.gone and not f.passed and f.y > TOP:
+			f.passed = true
 			if f.kind:
 				# Güzel söz gideceği yere ulaştı.
 				Fx.stars(world, Vector3(f.root.position.x, 4.3, 0.5), 10, 3.4, 0.22, Color("#ff9ac8"))
 				Sound.play_sfx("sparkle", 1.0, -4.0)
 				gain(0.6, Vector3(f.root.position.x, 4.6, 0))
-			f.root.queue_free()
 
 
 # ---------------------------------------------------------------------------
@@ -239,7 +246,7 @@ func _pick(point: Vector2) -> Floater:
 	var best: Floater = null
 	var best_distance := 1.0
 	for f in _floaters:
-		if f.gone:
+		if f.gone or f.passed:
 			continue
 		var unit := cam.to_screen(f.root.position).distance_to(cam.to_screen(f.root.position + Vector3(0, 1, 0)))
 		var ball := cam.to_screen(f.balloon.global_position)
@@ -274,7 +281,7 @@ func touch(f: Floater) -> void:
 	if f.kind:
 		# Güzel söz patlamaz; yalnızca titreyip üzülür.
 		f.shake = 1.0
-		f.face.texture = Toy.icon_texture("love")
+		f.face.texture = Assets.picture("love")
 		Sound.play_sfx("boing", 1.2, -2.0)
 		miss()
 		Fx.puff(world, at + Vector3(0, 0, 1.0), 8, 0.3, Color("#ffd3e4"))
@@ -305,7 +312,7 @@ func _melt(f: Floater) -> void:
 	card.global_position = from
 	f.root.queue_free()
 	var fall := card.create_tween().set_parallel(true)
-	fall.tween_property(card, "position:y", from.y - 7.0, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	fall.tween_property(card, "position:y", minf(from.y - 7.0, _bottom + 0.8), 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	fall.tween_property(card, "rotation:z", randf_range(-1.6, 1.6), 0.8)
 	fall.chain().tween_callback(card.queue_free)
 	var heart := Decor.put(world, "heart", from + Vector3(0, 1.4, 0.4), 0, 0.01)

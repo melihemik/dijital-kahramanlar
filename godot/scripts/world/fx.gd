@@ -6,7 +6,8 @@ static var _meshes := {}
 static var _materials := {}
 
 
-static func _material(lit: bool) -> StandardMaterial3D:
+## Parçacıkların boyası; lit: ışık alan (kâğıt, top) ya da kendi renginde (yıldız, kıvılcım).
+static func paint(lit: bool) -> StandardMaterial3D:
 	var key := "lit" if lit else "flat"
 	if not _materials.has(key):
 		var m := StandardMaterial3D.new()
@@ -43,7 +44,7 @@ static func star_mesh() -> ArrayMesh:
 				st.add_vertex(a)
 				st.set_normal(n)
 				st.add_vertex(b)
-		st.set_material(_material(false))
+		st.set_material(paint(false))
 		_meshes["star"] = st.commit()
 	return _meshes["star"]
 
@@ -58,7 +59,7 @@ static func _mesh(kind: String) -> Mesh:
 				var box := BoxMesh.new()
 				box.size = Vector3(1.0, 0.08, 0.62)
 				mesh = box
-				mesh.material = _material(true)
+				mesh.material = paint(true)
 			_:
 				var ball := SphereMesh.new()
 				ball.radius = 0.5
@@ -66,7 +67,7 @@ static func _mesh(kind: String) -> Mesh:
 				ball.radial_segments = 12
 				ball.rings = 6
 				mesh = ball
-				mesh.material = _material(kind == "ball")
+				mesh.material = paint(kind == "ball")
 		_meshes[kind] = mesh
 	return _meshes[kind]
 
@@ -206,15 +207,21 @@ static func splash(parent: Node, at: Vector3, amount: int = 22, power: float = 4
 	return p
 
 
+static func ring_paint() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/ring.gdshader")
+	return material
+
+
 ## Büyüyüp incelen şok halkası. flat: yere yatık (kameraya dönmez).
 static func ring(parent: Node, at: Vector3, radius: float = 1.4, color: Color = Color.WHITE, seconds: float = 0.45, flat: bool = false) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * radius * 2.0
-	var material := ShaderMaterial.new()
-	material.shader = load("res://shaders/ring.gdshader")
+	var material := ring_paint()
 	material.set_shader_parameter("color", color)
 	material.set_shader_parameter("flat_ring", flat)
 	var node := MeshInstance3D.new()
+	node.name = "Ring"
 	node.mesh = quad
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -1,14 +1,18 @@
 extends Node
-## Kendi ürettiğimiz 3B modellerin ve ortak malzemelerin deposu.
+## Kendi ürettiğimiz 3B modellerin, simgelerin ve ortak malzemelerin deposu.
 ## GLB'lerdeki malzemeler yalnızca bir yüzey adı taşır ("m_satin" gibi); gerçek malzeme
 ## burada bir kez kurulur ve bütün modeller tarafından paylaşılır.
 
 const MODEL_DIR := "res://assets/models/"
+const PICTURE_DIRS: Array[String] = ["res://assets/images/ui/", "res://assets/images/cards/"]
 
 var _scenes := {}
+var _pictures := {}
 var _materials := {}
 var _tinted := {}
+## Arka planda yüklenen dosyalar ve bunlardan depoya alınanların sayısı.
 var _wanted: Array[String] = []
+var _stored := 0
 
 
 ## Modelin yeni bir kopyasını verir.
@@ -39,17 +43,31 @@ func has_model(model_name: String) -> bool:
 func _scene(model_name: String) -> PackedScene:
 	if _scenes.has(model_name):
 		return _scenes[model_name]
-	var path := MODEL_DIR + model_name + ".glb"
-	var scene: PackedScene = null
-	var status := ResourceLoader.load_threaded_get_status(path)
-	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS or status == ResourceLoader.THREAD_LOAD_LOADED:
-		scene = ResourceLoader.load_threaded_get(path)
-	elif ResourceLoader.exists(path):
-		scene = load(path)
+	var scene := _loaded(MODEL_DIR + model_name + ".glb") as PackedScene
 	if scene != null:
 		_dress(scene)
 	_scenes[model_name] = scene
 	return scene
+
+
+## Simge ya da kart resmi (yoksa null). Bir kez yüklenir ve bellekte kalır; ekran açılırken yüklenmesi beklenmez.
+func picture(picture_name: String) -> Texture2D:
+	if not _pictures.has(picture_name):
+		_pictures[picture_name] = null
+		for folder in PICTURE_DIRS:
+			var found := _loaded(folder + picture_name + ".png") as Texture2D
+			if found != null:
+				_pictures[picture_name] = found
+				break
+	return _pictures[picture_name]
+
+
+## Arka planda yüklenen dosyayı alır; istenmemişse hemen yükler.
+func _loaded(path: String) -> Resource:
+	var status := ResourceLoader.load_threaded_get_status(path)
+	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS or status == ResourceLoader.THREAD_LOAD_LOADED:
+		return ResourceLoader.load_threaded_get(path)
+	return load(path) if ResourceLoader.exists(path) else null
 
 
 ## İçe aktarılan ağların yüzeylerine ortak malzemeleri takar (ağ kaynağı paylaşıldığı için bir kez yeterli).
@@ -79,41 +97,27 @@ func _mesh_nodes(root: Node) -> Array[MeshInstance3D]:
 # Arka planda yükleme
 # ---------------------------------------------------------------------------
 
-func preload_models(names: Array) -> void:
-	for model_name in names:
-		var path := MODEL_DIR + String(model_name) + ".glb"
-		if _scenes.has(model_name) or not ResourceLoader.exists(path):
-			continue
-		if ResourceLoader.load_threaded_request(path) == OK:
-			_wanted.append(model_name)
+## Bütün modelleri ve simgeleri yüklemeye başlar.
+func preload_all() -> void:
+	for folder: String in [MODEL_DIR] + PICTURE_DIRS:
+		for file in ResourceLoader.list_directory(folder):
+			if file.get_extension() in ["glb", "png"] and ResourceLoader.load_threaded_request(folder + file) == OK:
+				_wanted.append(folder + file)
 
 
-func all_model_names() -> Array[String]:
-	var names: Array[String] = []
-	for file in ResourceLoader.list_directory(MODEL_DIR):
-		if file.ends_with(".glb"):
-			names.append(file.trim_suffix(".glb"))
-	return names
-
-
-## İstenen modellerin yüklenme oranı (0..1); biten modeller depoya alınır.
+## Yüklenme oranı (0..1). Her karede çağrılır; bitenleri, açılış takılmasın diye azar azar depoya alır.
 func preload_progress() -> float:
-	if _wanted.is_empty():
-		return 1.0
-	var done := 0
-	for model_name in _wanted:
-		if _scenes.has(model_name):
-			done += 1
-			continue
-		var status := ResourceLoader.load_threaded_get_status(MODEL_DIR + model_name + ".glb")
-		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			_scene(model_name)
-			done += 1
+	var began := Time.get_ticks_usec()
+	while _stored < _wanted.size() and Time.get_ticks_usec() - began < 5000:
+		var path := _wanted[_stored]
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			break
-		elif status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_scenes[model_name] = null
-			done += 1
-	return float(done) / float(_wanted.size())
+		if path.begins_with(MODEL_DIR):
+			_scene(path.get_file().get_basename())
+		else:
+			picture(path.get_file().get_basename())
+		_stored += 1
+	return 1.0 if _wanted.is_empty() else float(_stored) / float(_wanted.size())
 
 
 # ---------------------------------------------------------------------------

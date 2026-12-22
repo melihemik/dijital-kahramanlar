@@ -10,6 +10,8 @@ const KINDS := {
 	"pal_watch": {"screen": Color("#0c1c44"), "glow": Color("#8fd8ff"), "cheek": Color("#ff8fb0"), "frame": Vector2(1.08, 1.08), "hold": 0.98},
 }
 
+const BLEND_TIME := 0.2
+
 var kind := "pal_tablet"
 ## idle, sick, happy, walk
 var anim := "idle"
@@ -20,6 +22,11 @@ var _parts := {}
 var _rest := {}
 var _time := randf() * 6.0
 var _hop := 0.0
+## Görünen duruş: gövde yüksekliği, yana eğim, kol, bacak. Hareket değişince eskisinden yumuşakça geçilir.
+var _shown := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+var _from := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+var _blend := 1.0
+var _last := ""
 
 
 static func create(model_name: String) -> Gadget:
@@ -51,6 +58,8 @@ func hop() -> void:
 ## Fotoğraf için donar.
 func pose(motion: String, moment: float = 0.4) -> void:
 	anim = motion
+	_last = motion
+	_blend = 1.0
 	_time = moment
 	_process(0.0)
 	set_process(false)
@@ -80,10 +89,17 @@ func _process(delta: float) -> void:
 			leg = sin(_time * 10.0) * 0.6
 			lift = absf(sin(_time * 10.0)) * 0.05
 			arm = sin(_time * 10.0) * 0.3
-	lift += sin(clampf(_hop, 0.0, 1.0) * PI) * 0.35
-	body.position = _rest.Body + Vector3(0, lift, 0)
-	body.rotation.z = lean
-	(_parts.ArmL as Node3D).rotation.z = arm
-	(_parts.ArmR as Node3D).rotation.z = -arm
-	(_parts.LegL as Node3D).rotation.x = leg
-	(_parts.LegR as Node3D).rotation.x = -leg
+	if anim != _last:
+		_from = _shown.duplicate()
+		_blend = 1.0 if _last == "" else 0.0
+		_last = anim
+	_blend = minf(1.0, _blend + step / BLEND_TIME)
+	var goal := [lift, lean, arm, leg]
+	for i in goal.size():
+		_shown[i] = lerpf(_from[i], goal[i], smoothstep(0.0, 1.0, _blend))
+	body.position = _rest.Body + Vector3(0, _shown[0] + sin(clampf(_hop, 0.0, 1.0) * PI) * 0.35, 0)
+	body.rotation.z = _shown[1]
+	(_parts.ArmL as Node3D).rotation.z = _shown[2]
+	(_parts.ArmR as Node3D).rotation.z = -_shown[2]
+	(_parts.LegL as Node3D).rotation.x = _shown[3]
+	(_parts.LegR as Node3D).rotation.x = -_shown[3]

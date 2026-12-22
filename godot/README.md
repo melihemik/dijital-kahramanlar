@@ -112,10 +112,17 @@ yeterlidir. Otomatik seslendirmeyi yenilemek için `art_src/build_voice.py` kull
 ## Denetimler
 
 Oyunun tamamını ekransız, kendi kendine oynayan deneme (bütün oyunlar, zorluk 1, 3 ve 5; doğru ve sakar oyuncu).
-Doğru oyuncu gerçek dokunma olayları gönderir; 3 ve 5'te bir baş parmak da ekranın kenarında durur:
+Doğru oyuncu gerçek dokunma olayları gönderir; 3 ve 5'te bir baş parmak da ekranın kenarında durur. Deneme ayrıca
+kameranın sıçramadığına ve oyun sürerken hazırlanmamış bir malzemenin ilk kez çizilmediğine (telefonda takılma) bakar:
 
 ```bash
 godot --headless --path godot --fixed-fps 30 -s res://tests/smoke.gd
+```
+
+Uzun telefon ekranı (1560x720) yerine tablet oranında:
+
+```bash
+godot --headless --path godot --fixed-fps 30 -s res://tests/smoke.gd -- screen=1024x768
 ```
 
 İçerik denetimi:
@@ -143,12 +150,13 @@ art_src/             Modelleri, resimleri, müziği ve sesleri üreten betikler 
 ```
 
 Yeni oyun eklemek: `Level`'dan türeyen bir betik yazın, `scripts/core/game_info.gd` içindeki `ORDER`, `INFO` ve
-`create()` bölümlerine ekleyin, `tips.json`'a üç öğüt, `lines.json`'a `<oyun>_intro` cümlesini yazın.
+`create()` bölümlerine ekleyin, `tips.json`'a üç öğüt, `lines.json`'a `<oyun>_intro` cümlesini yazın. Oyun sürerken
+kurulan özel malzemeleri `later_paints()` ile bildirin; perde kapalıyken derlenir, oyun ortasında takılmaz.
 
 ## Görsel, müzik ve sesleri yeniden üretme
 
-Python 3.13 ortamında `bpy`, `numpy` ve `Pillow`; müzik ve ses için ayrıca `ffmpeg` gerekir. Komutlar `art_src`
-içinde çalıştırılır:
+Python 3.13 ortamında `bpy`, `numpy` ve `Pillow`; müzik ve ses için ayrıca `ffmpeg`, yazı tipi için `fonttools` ve
+`skia-pathops` gerekir. Komutlar `art_src` içinde çalıştırılır:
 
 | Ne? | Komut |
 | --- | --- |
@@ -158,6 +166,7 @@ içinde çalıştırılır:
 | Ses efektleri | `python build_audio.py` |
 | Müzikler | `python build_music.py` |
 | Anlatıcı | `python build_voice.py --voice <piper modeli>.onnx` |
+| Yazı tipleri (harfler içe aktarılırken hazırlanır) | `python build_fonts.py` |
 | Kahraman yüzleri | `godot --path .. -s res://art_src/render_avatars.gd` |
 | Simge, açılış, yapboz resimleri | `godot --path .. -s res://art_src/render_brand.gd -- icon splash puzzles` |
 

@@ -5,7 +5,7 @@ class_name Stickers
 ## side: dünya birimi olarak kenar uzunluğu.
 static func sprite(icon_name: String, side: float) -> Sprite3D:
 	var node := Sprite3D.new()
-	node.texture = Toy.icon_texture(icon_name)
+	node.texture = Assets.picture(icon_name)
 	if node.texture != null:
 		node.pixel_size = side / float(node.texture.get_width())
 	node.shaded = false

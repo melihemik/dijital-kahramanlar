@@ -73,17 +73,9 @@ static func _dress_forms(target: Theme) -> void:
 	target.set_stylebox("grabber_pressed", "VScrollBar", _sheet(Color("#7440dd"), Color.TRANSPARENT, 0, 9, Vector2(9, 0)))
 
 
-static func icon_texture(icon_name: String) -> Texture2D:
-	for folder in ["ui", "cards"]:
-		var path := "res://assets/images/%s/%s.png" % [folder, icon_name]
-		if ResourceLoader.exists(path):
-			return load(path)
-	return null
-
-
 static func icon(icon_name: String, side: float = 64.0) -> TextureRect:
 	var rect := TextureRect.new()
-	rect.texture = icon_texture(icon_name)
+	rect.texture = Assets.picture(icon_name)
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -234,11 +226,20 @@ static func card(child: Control, paint: String = "cream", padding: Vector2 = Vec
 	return holder
 
 
+## Aynı düğümün süren açılışını ya da kapanışını keser; ikisi birbirini bozmasın.
+static func _pop_tween(node: CanvasItem) -> Tween:
+	if node.has_meta(&"pop"):
+		(node.get_meta(&"pop") as Tween).kill()
+	var tween := node.create_tween()
+	node.set_meta(&"pop", tween)
+	return tween
+
+
 ## Yaylanarak belirme. Sırası gelene kadar görünmez kalır.
 static func pop_in(node: CanvasItem, delay: float = 0.0, seconds: float = 0.5, from: float = 0.0) -> Tween:
 	var alpha := node.modulate.a if node.modulate.a > 0.0 else 1.0
 	conceal(node)
-	var tween := node.create_tween()
+	var tween := _pop_tween(node)
 	tween.tween_interval(maxf(0.001, delay))
 	tween.tween_callback(func() -> void:
 		node.modulate.a = alpha
@@ -254,8 +255,9 @@ static func conceal(node: CanvasItem) -> void:
 
 
 static func pop_out(node: CanvasItem, seconds: float = 0.22) -> Tween:
-	var tween := node.create_tween()
-	tween.tween_property(node, "scale", Vector2.ONE * 0.001, seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	var from: Vector2 = node.get("scale")
+	var tween := _pop_tween(node)
+	tween.tween_method(func(t: float) -> void: node.set("scale", from * Toyland.fold(t)), 0.0, 1.0, seconds)
 	tween.tween_callback(conceal.bind(node))
 	return tween
 

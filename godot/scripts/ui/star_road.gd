@@ -75,7 +75,7 @@ func _show(fraction: float) -> void:
 
 func _light(index: int) -> void:
 	var star := _stars[index]
-	star.texture = Toy.icon_texture("star")
+	star.texture = Assets.picture("star")
 	Toy.bump(star, 1.7, 0.7)
 	Sound.play_sfx("star", 1.0 + 0.14 * index)
 	Sound.buzz(35)

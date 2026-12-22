@@ -67,6 +67,7 @@ var _logo: Node3D
 var _buddy: Hero
 var _picker: GamePicker
 var _hint: TextureRect
+var _hint_move: Tween
 var _leaving := false
 
 
@@ -449,23 +450,28 @@ func _show_hub(delay: float) -> void:
 
 ## İlk gelişte parmak, gezegenin nasıl döndürüleceğini gösterir.
 func _show_hint() -> void:
-	if _moved > 0.0 or view != View.SURFACE or _hint != null:
+	if _moved > 0.0 or view != View.SURFACE or _hint != null or _leaving or is_instance_valid(_picker):
 		return
 	_hint = Toy.icon("tap", 190)
 	_ui.add_child(_hint)
 	var middle := _ui.size * Vector2(0.5, 0.47)
 	_hint.modulate.a = 0.0
-	var tween := _hint.create_tween().set_loops(4)
-	tween.tween_property(_hint, "position", middle + Vector2(230, 0), 0.01)
-	tween.tween_property(_hint, "modulate:a", 1.0, 0.2)
-	tween.tween_property(_hint, "position", middle + Vector2(-400, 0), 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_property(_hint, "modulate:a", 0.0, 0.2)
-	tween.tween_interval(0.6)
+	_hint_move = _hint.create_tween().set_loops(4)
+	_hint_move.tween_property(_hint, "position", middle + Vector2(230, 0), 0.01)
+	_hint_move.tween_property(_hint, "modulate:a", 1.0, 0.2)
+	_hint_move.tween_property(_hint, "position", middle + Vector2(-400, 0), 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_hint_move.tween_property(_hint, "modulate:a", 0.0, 0.2)
+	_hint_move.tween_interval(0.6)
 
 
 func _drop_hint() -> void:
-	if is_instance_valid(_hint):
-		_hint.queue_free()
+	if not is_instance_valid(_hint):
+		return
+	_hint_move.kill()
+	var fade := _hint.create_tween()
+	fade.tween_property(_hint, "modulate:a", 0.0, 0.14)
+	fade.tween_callback(_hint.queue_free)
+	_hint = null
 
 
 func _write_name() -> void:
@@ -475,12 +481,13 @@ func _write_name() -> void:
 	_name.label_settings.outline_color = edge
 	_name.label_settings.shadow_color = Pal.with_alpha(edge.darkened(0.25), 0.55)
 	for i in 3:
-		_stars[i].texture = Toy.icon_texture("star" if i < Progress.best_of(game_id) else "star_off")
+		_stars[i].texture = Assets.picture("star" if i < Progress.best_of(game_id) else "star_off")
 
 
 func _open_picker() -> void:
 	if is_instance_valid(_picker) or view != View.SURFACE or _leaving:
 		return
+	_drop_hint()
 	_picker = GamePicker.new()
 	_ui.add_child(_picker)
 	_picker.chosen.connect(_go_to)
@@ -599,9 +606,10 @@ func _process(delta: float) -> void:
 
 func _update_planet(delta: float) -> void:
 	_planet.rotation.z = _angle * STEP
+	# Uzaktan gezegenin altı da görünür; yaklaşınca ufkun altında, ekranın dışında kalan dilimler çizilmez.
+	var limit := 1.7 if cam.eye.z < 12.5 else (1.95 if cam.eye.z < 15.0 else TAU)
 	for i in COUNT:
-		var away := absf(wrapf(_angle - i, -COUNT * 0.5, COUNT * 0.5)) * STEP
-		_marks[i].visible = away < (1.95 if view != View.SURFACE else 1.12)
+		_marks[i].visible = absf(wrapf(_angle - i, -COUNT * 0.5, COUNT * 0.5)) * STEP < limit
 	if view == View.SPACE:
 		return
 	var ahead := posmod(roundi(_angle), COUNT)

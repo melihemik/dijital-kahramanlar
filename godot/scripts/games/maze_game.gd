@@ -102,6 +102,9 @@ class Virus extends Mover:
 	var bubble: MeshInstance3D
 	## Yakalanabilir virüsün ayağındaki halka
 	var mark: MeshInstance3D
+	## Balonun ve halkanın açılıp kapanışı (0..1)
+	var bubble_size := 0.0
+	var mark_size := 0.0
 	var pale: StandardMaterial3D
 	var in_den := true
 	var wait := 0.0
@@ -146,6 +149,9 @@ var _chute: Node3D
 var _beacon: MeshInstance3D
 var _target: MeshInstance3D
 var _parcel_cell := NOWHERE
+## Paketin göründüğü yer ve büyüklüğü: alınınca olduğu yerde küçülerek kaybolur.
+var _parcel_spot := Vector2i.ZERO
+var _parcel_size := 0.0
 ## 1: gökte, 0: yerde
 var _fall := 0.0
 var _next_drop := 0.4
@@ -159,6 +165,9 @@ var _bubble: MeshInstance3D
 var _halo: OmniLight3D
 var _bubble_size := 0.0
 var _gauge: RingGauge
+var _gauge_on := false
+## Kahramanın kameraya doğru yatışı: şehre inince yavaşça yatar.
+var _lean := 0.0
 var _roads: Array[Dictionary] = []
 var _swipe_from := Vector2.INF
 var _swiped := false
@@ -400,12 +409,12 @@ func go_to_play_view(seconds: float) -> void:
 func _jump_home(virus: Virus) -> void:
 	Sound.play_sfx("boing", 0.9 + 0.1 * _viruses.find(virus), -5.0)
 	var from := virus.root.position
+	var turn := virus.root.rotation.y
 	var to := _nest(virus)
 	var tween := virus.root.create_tween()
 	tween.tween_method(func(t: float) -> void:
 		virus.root.position = from.lerp(to, t) + Vector3(0, 9.0 * t * (1.0 - t), 0)
-		virus.root.rotation.y = t * TAU
-		virus.root.scale = Vector3.ONE * lerpf(1.6, VIRUS_SIZE, t)
+		virus.root.basis = _stand(lerpf(turn, TAU, t), lerpf(1.6, VIRUS_SIZE, t), t)
 	, 0.0, 1.0, 0.95).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
@@ -424,23 +433,24 @@ func start_play() -> void:
 	_gauge.visible = false
 	_player.cell = PLAYER_START
 	_player.next = PLAYER_START
+	_player.yaw = hero.rotation.y
 	_wish = RIGHT
 	hero.play(&"run")
 
 
 func stop_play() -> void:
-	_gauge.visible = false
 	_shield_left = 0.0
-	_show_parcel(false)
-	hero.basis = Basis(Vector3.UP, 0.0).scaled(Vector3.ONE * HERO_SIZE)
+	_show_gauge(false)
+	_parcel_cell = NOWHERE
 	hero.visible = true
 	hero.play(&"idle")
-	frame_hero(0.0, 0.72, 1.1, 6.0)
+	frame_hero(0.0, 0.72, 1.1, 6.0, false)
+	var from := hero.basis.orthonormalized()
+	hero.create_tween().tween_method(func(t: float) -> void: hero.basis = from.slerp(Basis(Vector3.UP, 0.22), t).scaled(Vector3.ONE * HERO_SIZE), 0.0, 1.0, 0.35).set_trans(Tween.TRANS_SINE)
 	for virus in _viruses:
 		Fx.puff(world, virus.root.position + Vector3(0, 0.5, 0), 8, 0.4, virus.info.color)
-		virus.bubble.visible = false
-		virus.mark.visible = false
-		virus.root.create_tween().tween_property(virus.root, "scale", Vector3.ONE * 0.01, 0.25)
+		for part: Node3D in [virus.root, virus.bubble, virus.mark]:
+			part.create_tween().tween_property(part, "scale", Vector3.ONE * 0.001, 0.25)
 
 
 # ---------------------------------------------------------------------------
@@ -560,7 +570,8 @@ func _send_parcel() -> void:
 	_parcel_cell = DROPS[0] if _drops == 0 else spots.pick_random()
 	_drops += 1
 	_fall = 1.0
-	_show_parcel(true)
+	_parcel_spot = _parcel_cell
+	_parcel_size = 0.0
 	_beacon.position = _at(_parcel_cell.x, _parcel_cell.y) + Vector3(0, 2.2, 0)
 	_target.position = _at(_parcel_cell.x, _parcel_cell.y) + Vector3(0, 0.06, 0)
 	_chute.visible = true
@@ -581,14 +592,18 @@ func _land() -> void:
 	tween.tween_callback(_chute.hide)
 
 
-func _show_parcel(on: bool) -> void:
-	_parcel.visible = on
-	_beacon.visible = on
-	_target.visible = on
+func _show_gauge(on: bool) -> void:
+	if on == _gauge_on:
+		return
+	_gauge_on = on
+	if on:
+		_gauge.visible = true
+		Toy.pop_in(_gauge)
+	else:
+		Toy.pop_out(_gauge)
 
 
 func _take_shield(at: Vector3) -> void:
-	_show_parcel(false)
 	_parcel_cell = NOWHERE
 	_next_drop = 1.6 + 0.8 * skill
 	Sound.play_sfx("power")
@@ -604,9 +619,7 @@ func _take_shield(at: Vector3) -> void:
 			virus.status = "scared"
 			if not virus.in_den:
 				virus.turn_back()
-	if not _gauge.visible:
-		_gauge.visible = true
-		Toy.pop_in(_gauge)
+	_show_gauge(true)
 	gain(2.0, at)
 
 
@@ -814,6 +827,10 @@ func key_down(key: Key) -> void:
 
 
 ## El işareti, inen kalkana ya da en yakın veriye doğru kaydırma hareketi yapar.
+func later_paints() -> Array[Material]:
+	return [_viruses[0].pale]
+
+
 func hint_spot() -> Variant:
 	if _player.moving:
 		return null
@@ -836,8 +853,8 @@ func _yaw(way: Vector2i) -> float:
 	return 0.0
 
 
-func _stand(yaw: float, size: float) -> Basis:
-	return Basis(Vector3.RIGHT, -LEAN_BACK).scaled(Vector3.ONE * size) * Basis(Vector3.UP, yaw)
+func _stand(yaw: float, size: float, lean: float = 1.0) -> Basis:
+	return Basis(Vector3.RIGHT, -LEAN_BACK * lean).scaled(Vector3.ONE * size) * Basis(Vector3.UP, yaw)
 
 
 func ambient(delta: float) -> void:
@@ -850,22 +867,18 @@ func ambient(delta: float) -> void:
 		var wave := sin(_time * 3.2 + (cell.x + cell.y) * 0.55)
 		var basis := Basis(Vector3.UP, _time * 1.4 + cell.x).scaled(Vector3.ONE * maxf(0.001, _dot_size[i]) * (1.02 + 0.10 * wave))
 		_dot_field.set_instance_transform(i, Transform3D(basis, _at(cell.x, cell.y) + Vector3(0, 0.36 + 0.05 * wave, 0)))
-	if _parcel.visible:
-		_swing_parcel()
+	_swing_parcel(delta)
 	_show_gate(delta)
 	if state == State.PLAYING:
 		_show_player(delta)
 		for virus in _viruses:
 			_show_virus(virus, delta)
-		cam.target = cam.target.lerp(_aim(), 1.0 - exp(-delta * 3.0))
-		cam.eye = cam.target + _offset()
-		if _gauge.visible:
-			_gauge.value = _shield_left / _shield_time
-			if _shield_left <= 0.0:
-				_gauge.visible = false
+		cam.follow(_aim() + _offset(), _aim(), delta)
+		_gauge.value = _shield_left / _shield_time
+		_show_gauge(_shield_left > 0.0)
 	else:
 		for virus in _viruses:
-			virus.model.position.y = absf(sin(_time * 4.0 + virus.phase)) * 0.12
+			virus.model.position.y = absf(sin(_time * 6.5 + virus.phase)) * 0.10
 	var on := _shield_left > 0.0 and (_shield_left > WARNING or fmod(_shield_left, 0.4) > 0.14)
 	_bubble_size = lerpf(_bubble_size, 1.0 if on else 0.0, 1.0 - exp(-delta * 12.0))
 	_bubble.visible = _bubble_size > 0.02
@@ -883,7 +896,8 @@ func _show_player(delta: float) -> void:
 	if _dizzy > 0.0:
 		return
 	_player.yaw = lerp_angle(_player.yaw, _yaw(_player.dir), 1.0 - exp(-delta * 16.0))
-	hero.basis = _stand(_player.yaw, HERO_SIZE * maxf(0.02, spot.z))
+	_lean = move_toward(_lean, 1.0, delta * 3.0)
+	hero.basis = _stand(_player.yaw, HERO_SIZE * maxf(0.02, spot.z), smoothstep(0.0, 1.0, _lean))
 	var walking := _player.moving or _frozen > 0.0
 	if walking and hero.anim != &"run":
 		hero.play(&"run")
@@ -891,13 +905,23 @@ func _show_player(delta: float) -> void:
 		hero.play(&"idle")
 
 
-func _swing_parcel() -> void:
+func _swing_parcel(delta: float) -> void:
+	_parcel_size = move_toward(_parcel_size, 1.0 if _parcel_cell != NOWHERE else 0.0, delta * 5.0)
+	var there := _parcel_size > 0.01
+	_parcel.visible = there
+	_beacon.visible = there
+	_target.visible = there
+	if not there:
+		return
+	var size := smoothstep(0.0, 1.0, _parcel_size)
 	var sway := sin(_time * 2.7) * minf(1.0, _fall * 4.0)
-	_parcel.position = _at(_parcel_cell.x, _parcel_cell.y) + Vector3(0.35 * sway, 0.62 + FALL_HEIGHT * _fall + 0.07 * sin(_time * 3.0), 0)
+	_parcel.position = _at(_parcel_spot.x, _parcel_spot.y) + Vector3(0.35 * sway, 0.62 + FALL_HEIGHT * _fall + 0.07 * sin(_time * 3.0), 0)
 	_parcel.rotation.z = -0.16 * sway
+	_parcel.scale = Vector3.ONE * size
+	_beacon.scale = Vector3(size, 1.0, size)
 	_parcel_shield.rotation = Vector3(-0.75, sin(_time * 2.2) * 0.5, 0)
 	_parcel_shield.scale = Vector3.ONE * (1.25 + 0.10 * sin(_time * 4.0))
-	_target.scale = Vector3.ONE * (1.0 + 0.16 * sin(_time * 5.0))
+	_target.scale = Vector3.ONE * (1.0 + 0.16 * sin(_time * 5.0)) * size
 
 
 ## Bariyer, kapıdan bir virüs geçerken kalkar.
@@ -931,13 +955,14 @@ func _show_virus(virus: Virus, delta: float) -> void:
 		virus.root.position = _at(spot.x + virus.aside, spot.y) + Vector3(0, 0.12 + 0.05 * sin(_time * 3.0 + virus.phase) if bubbled else 0.0, 0)
 		virus.yaw = lerp_angle(virus.yaw, 0.0 if virus.wait > 0.0 else _yaw(virus.dir), 1.0 - exp(-delta * 12.0))
 	virus.root.basis = _stand(virus.yaw, VIRUS_SIZE * virus.size * maxf(0.02, spot.z))
-	virus.bubble.visible = bubbled
-	if bubbled:
-		virus.bubble.position = virus.root.position + Vector3(0, 0.36, 0.04)
-		virus.bubble.scale = Vector3.ONE * (0.60 + 0.02 * sin(_time * 7.0 + virus.phase))
-	virus.mark.visible = scared and not virus.in_den and spot.z > 0.9
+	virus.bubble_size = move_toward(virus.bubble_size, 1.0 if bubbled else 0.0, delta * 8.0)
+	virus.bubble.visible = virus.bubble_size > 0.01
+	virus.bubble.position = virus.root.position + Vector3(0, 0.36, 0.04)
+	virus.bubble.scale = Vector3.ONE * (0.60 + 0.02 * sin(_time * 7.0 + virus.phase)) * maxf(0.001, virus.bubble_size)
+	virus.mark_size = move_toward(virus.mark_size, 1.0 if scared and not virus.in_den and spot.z > 0.9 else 0.0, delta * 8.0)
+	virus.mark.visible = virus.mark_size > 0.01
 	virus.mark.position = _at(spot.x, spot.y) + Vector3(0, 0.05, 0)
-	virus.mark.scale = Vector3.ONE * (1.0 + 0.12 * sin(_time * 9.0))
+	virus.mark.scale = Vector3.ONE * (1.0 + 0.12 * sin(_time * 9.0)) * maxf(0.001, virus.mark_size)
 	var look := "pale" if bubbled or (scared and not blink) else "normal"
 	if look == virus.look:
 		return

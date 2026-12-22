@@ -4,6 +4,7 @@ extends Node3D
 
 const EARS := ["Cat", "Bear", "Bunny", "Dog", "Frog", "Chick"]
 const WEARS := ["Glasses", "Bow", "Tie", "Scarf", "Beanie"]
+const BLEND_TIME := 0.2
 
 ## ears, fur, shirt, wear ("" olabilir), wear_color
 var look := {}
@@ -14,6 +15,11 @@ var _parts := {}
 var _rest := {}
 var _time := 0.0
 var _squash := 0.0
+## Görünen duruş: gövde yüksekliği, baş eğimi (öne, yana), kollar (öne, yana), bacak. Hareket değişince yumuşakça geçilir.
+var _shown := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+var _from := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+var _blend := 1.0
+var _last := ""
 
 
 static func create(features: Dictionary) -> Friend:
@@ -66,6 +72,8 @@ func bounce() -> void:
 ## Fotoğraf için donar: hareketin verilen anındaki duruşta kalır (sahne ağacındayken çağrılır).
 func pose(motion: String, moment: float = 0.4) -> void:
 	anim = motion
+	_last = motion
+	_blend = 1.0
 	_time = 0.0
 	_squash = 0.0
 	_process(moment)
@@ -103,15 +111,28 @@ func _process(delta: float) -> void:
 			body = -0.02
 		_:
 			body = sin(t * 2.0) * 0.012
+	if anim != _last:
+		_from = _shown.duplicate()
+		_blend = 1.0 if _last == "" else 0.0
+		_last = anim
+	_blend = minf(1.0, _blend + delta / BLEND_TIME)
+	# Yürürken kollar öne arkaya sallanır, öteki hareketlerde yana açılarak kalkar.
+	var walking := anim == "walk"
+	var goal := [
+		body, 0.28 if anim == "sad" else 0.0, tilt,
+		arm_l if walking else 0.0, 0.0 if walking else arm_l,
+		arm_r if walking else 0.0, 0.0 if walking else -arm_r, leg,
+	]
+	for i in goal.size():
+		_shown[i] = lerpf(_from[i], goal[i], smoothstep(0.0, 1.0, _blend))
 	var shirt := _parts.Shirt as Node3D
-	shirt.position = _rest.Shirt + Vector3(0, body, 0)
+	shirt.position = _rest.Shirt + Vector3(0, _shown[0], 0)
 	var pinch := sin(_squash * PI * 3.0) * 0.14 * _squash
 	shirt.scale = Vector3(1.0 + pinch, 1.0 - pinch, 1.0 + pinch)
-	(_parts.Head as Node3D).rotation = Vector3(0.28 if anim == "sad" else 0.0, 0.0, tilt)
-	# Kollar yana açılarak kalkar.
-	(_parts.ArmL as Node3D).rotation = Vector3(arm_l if anim == "walk" else 0.0, 0, arm_l if anim != "walk" else 0.0)
-	(_parts.ArmR as Node3D).rotation = Vector3(arm_r if anim == "walk" else 0.0, 0, -arm_r if anim != "walk" else 0.0)
-	(_parts.LegL as Node3D).rotation.x = leg
-	(_parts.LegR as Node3D).rotation.x = -leg
+	(_parts.Head as Node3D).rotation = Vector3(_shown[1], 0.0, _shown[2])
+	(_parts.ArmL as Node3D).rotation = Vector3(_shown[3], 0, _shown[4])
+	(_parts.ArmR as Node3D).rotation = Vector3(_shown[5], 0, _shown[6])
+	(_parts.LegL as Node3D).rotation.x = _shown[7]
+	(_parts.LegR as Node3D).rotation.x = -_shown[7]
 	var blink := 0.12 if fmod(t, 3.4) < 0.13 else 1.0
 	(_parts.Eyes as Node3D).scale.y = blink

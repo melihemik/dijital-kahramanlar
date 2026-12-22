@@ -231,7 +231,7 @@ func _next() -> void:
 	_visitor.anim = "walk"
 	var tween := _visitor.create_tween()
 	tween.tween_property(_visitor, "position:x", DOOR_X, 1.25)
-	tween.tween_property(_visitor, "rotation:y", PI, 0.14)
+	tween.tween_property(_visitor, "rotation:y", -side * PI, 0.22)
 	tween.tween_property(_visitor, "position", STEP, 0.45)
 	tween.tween_callback(_ring)
 
@@ -240,7 +240,7 @@ func _ring() -> void:
 	if not playing():
 		return
 	_visitor.anim = "idle"
-	_visitor.create_tween().tween_property(_visitor, "rotation:y", 0.0, 0.25)
+	_visitor.create_tween().tween_property(_visitor, "rotation:y", 0.0, 0.34).set_trans(Tween.TRANS_SINE)
 	Sound.play_sfx("doorbell" if _turn % 2 == 0 else "knock")
 	last_line = "door_knock"
 	if _turn < 2:
@@ -295,7 +295,7 @@ func _welcome(worth: float) -> void:
 	var pal := _visitor
 	after(0.95, func() -> void:
 		pal.anim = "walk"
-		pal.rotation.y = PI
+		pal.create_tween().tween_property(pal, "rotation:y", PI, 0.3).set_trans(Tween.TRANS_SINE)
 		var tween := pal.create_tween()
 		tween.tween_property(pal, "position", Vector3(DOOR_X, 0.05, -0.75), 0.5)
 		tween.parallel().tween_property(pal, "scale", Vector3(1.0, 1.0, 0.6), 0.5)
@@ -349,7 +349,7 @@ func _unmask() -> void:
 	Sound.play_sfx("giggle")
 	Sound.play_sfx("pop", 0.8)
 	Fx.puff(world, at + Vector3(0, 1.2, 0.4), 22, 0.7, Color("#e8dcff"), 3.2)
-	pal.queue_free()
+	Toyland.shrink(pal, 0.14)
 	var virus := Decor.put(world, VIRUSES.pick_random(), at, 0, 1.6)
 	var tween := virus.create_tween()
 	virus.scale = Vector3.ONE * 0.4

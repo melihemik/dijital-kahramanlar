@@ -41,6 +41,7 @@ var speed_scale := 1.0
 
 var _time := 0.0
 var _anim_time := 0.0
+var _turning: Tween
 var _blend := 1.0
 var _pose := Pose.new()
 var _from := Pose.new()
@@ -113,6 +114,8 @@ func _switch(anim_name: StringName) -> void:
 	if anim == anim_name:
 		return
 	_from = _copy(_pose)
+	# Tam dönüşün sonunda geri sarmasın: 360 derece ile 0 aynı duruştur.
+	_from.spin = wrapf(_from.spin, -PI, PI)
 	anim = anim_name
 	_anim_time = 0.0
 	_blend = 0.0
@@ -167,15 +170,18 @@ func hop_to(target: Vector3, height: float = 0.8, seconds: float = 0.5, facing: 
 	return tween
 
 
+## Kısa yoldan döner. Büyük dönüş daha uzun sürer; kahraman bir iki karede arkasını dönüvermez.
 func face_direction(direction: Vector3, seconds: float = 0.18) -> void:
 	var target := atan2(direction.x, direction.z)
 	var from := rotation.y
 	var delta := angle_difference(from, target)
+	if _turning != null:
+		_turning.kill()
 	if seconds <= 0.0 or not is_inside_tree():
 		rotation.y = target
 		return
-	var tween := create_tween()
-	tween.tween_property(self, "rotation:y", from + delta, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_turning = create_tween()
+	_turning.tween_property(self, "rotation:y", from + delta, maxf(seconds, 0.10 + 0.09 * absf(delta))).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 # ---------------------------------------------------------------------------
@@ -261,8 +267,9 @@ func _sample(anim_name: StringName, t: float) -> Pose:
 			p.arm_r = Vector3(0.2 * dip, 0, -0.75 * dip - 0.12)
 		&"cheer":
 			var cycle := fposmod(t * 1.75, 1.0)
-			var air := clampf((cycle - 0.22) / 0.62, 0.0, 1.0)
-			var dip := sin(clampf(cycle / 0.22, 0.0, 1.0) * PI) if cycle < 0.22 else 0.0
+			var air := clampf((cycle - 0.28) / 0.60, 0.0, 1.0)
+			# Çömelme yavaşça başlar, sonra fırlar.
+			var dip := 0.5 - 0.5 * cos(clampf(cycle / 0.28, 0.0, 1.0) * TAU)
 			p.lift = 4.0 * air * (1.0 - air) * 0.42
 			p.squash = 1.0 - 0.15 * dip + 0.06 * sin(air * PI)
 			p.body = Vector3(-0.05, 0.12 * sin(t * 5.5), 0)

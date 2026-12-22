@@ -50,6 +50,10 @@ var _head: Node3D
 var _tail: Node3D
 var _scarf: Node3D
 var _balls: Array[MeshInstance3D] = []
+## Gövdeye yeni katılan boğum yerinde büyür (0..1).
+var _grown: Array[float] = []
+## Baş dönmesinin şiddeti: yavaşça başlar ve biter.
+var _reel := 0.0
 var _ball_mesh: Mesh
 var _ball_materials: Array[Material] = []
 var _gauge: RingGauge
@@ -157,6 +161,7 @@ func _ball(index: int) -> MeshInstance3D:
 		node.material_override = _ball_materials[_balls.size() % 2]
 		world.add_child(node)
 		_balls.append(node)
+		_grown.append(1.0 if _clock <= 0.0 else 0.3)
 	return _balls[index]
 
 
@@ -181,7 +186,8 @@ func _draw_worm(delta: float) -> void:
 	_clock += delta
 	var moving := 1.0 if playing() and _dizzy <= 0.0 else 0.25
 	_head.position = _spot(_pos, absf(sin(_clock * 7.0)) * 0.05 * moving)
-	_head.rotation.y = _heading + (sin(_clock * 9.0) * 0.35 if _dizzy > 0.0 else 0.0)
+	_reel = move_toward(_reel, 1.0 if _dizzy > 0.0 else 0.0, delta * 4.0)
+	_head.rotation.y = _heading + sin(_clock * 9.0) * 0.35 * _reel
 	var chew := 1.0
 	for bulge in _bulges:
 		chew += 0.22 * exp(-pow(bulge / 0.6, 2.0))
@@ -192,7 +198,9 @@ func _draw_worm(delta: float) -> void:
 		var node := _ball(i)
 		node.visible = i < count
 		if i >= count:
+			_grown[i] = 0.3
 			continue
+		_grown[i] = move_toward(_grown[i], 1.0, delta * 3.5)
 		var s := BALL_STEP * (i + 1)
 		var at := _along(s)
 		var facing := _along(maxf(0.0, s - 0.2)) - at
@@ -200,6 +208,7 @@ func _draw_worm(delta: float) -> void:
 		var size := lerpf(1.16, 0.92, clampf((s / _length - 0.55) / 0.45, 0.0, 1.0))
 		for bulge in _bulges:
 			size += 0.34 * exp(-pow((s - bulge) / 0.5, 2.0))
+		size *= _grown[i]
 		node.position = _spot(at, maxf(0.0, wave) * 0.10 * moving)
 		node.rotation.y = atan2(facing.x, facing.y)
 		node.scale = Vector3(size, size * (1.0 + 0.05 * wave * moving), size)
@@ -454,6 +463,10 @@ func _point_to(at: Vector2) -> void:
 	if ground != null:
 		_aim = Vector2(ground.x, ground.z).clamp(-HALF, HALF)
 		_steering = true
+
+
+func later_paints() -> Array[Material]:
+	return [Decor.shader("apps_screen")]
 
 
 func hint_spot() -> Variant:

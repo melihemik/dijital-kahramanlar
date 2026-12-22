@@ -110,9 +110,15 @@ func _lay_out() -> void:
 		tile.home = Vector3((i % columns - (columns - 1) * 0.5) * ROOM.x / columns, ((rows - 1) * 0.5 - row) * 1.31 * _size, 0.09)
 		_build_tile(tile, deck[i], PASTELS[chosen.find(deck[i]) % PASTELS.size()])
 		_tiles.append(tile)
+	# Çerçevedeki yıldız yuvaları: ikinci panoda eklenenler yerinde büyür.
 	for i in _stars.size():
-		_stars[i].visible = i < _pairs
-		Assets.tint_model(_stars[i], Color("#8a76d8"))
+		var star := _stars[i]
+		Assets.tint_model(star, Color("#8a76d8"))
+		if _board_no > 0 and i < _pairs and not star.visible:
+			Toyland.grow(star, 0.06 * i, 0.30)
+		elif star.visible:
+			star.create_tween().tween_property(star, "scale", Vector3.ONE * 0.30, 0.2)
+		star.visible = i < _pairs
 
 
 func _build_tile(tile: Tile, card: Dictionary, tint: Color) -> void:
@@ -133,7 +139,7 @@ func _build_tile(tile: Tile, card: Dictionary, tint: Color) -> void:
 	var picture := StandardMaterial3D.new()
 	picture.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	picture.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	picture.albedo_texture = Toy.icon_texture(tile.id)
+	picture.albedo_texture = Assets.picture(tile.id)
 	picture.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	picture.render_priority = 1
 	Shapes.instance(tile.spin, _picture_mesh, picture, Vector3(0, 0.13, 0.070)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -184,7 +190,7 @@ func _deal(tile: Tile) -> void:
 		var b := bend.lerp(tile.home, t)
 		tile.root.position = a.lerp(b, t)
 		tile.root.rotation.z = (1.0 - t) * 3.2
-		tile.root.scale = Vector3.ONE * lerpf(0.7, 1.0, t) * size
+		tile.root.scale = Vector3.ONE * lerpf(0.7, 1.0, t) * size * maxf(0.001, smoothstep(0.0, 0.35, t))
 	, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.tween_callback(func() -> void:
 		tile.landed = true
@@ -361,7 +367,7 @@ func _light_star(index: int, from: Vector3) -> void:
 	tween.tween_method(func(t: float) -> void:
 		flying.position = start.lerp(end, t) + Vector3(0, 0.9 * sin(t * PI), 1.2 * sin(t * PI))
 		flying.rotation.y = t * TAU * 2.0
-		flying.scale = Vector3.ONE * lerpf(0.55, 0.32, t)
+		flying.scale = Vector3.ONE * lerpf(0.55, 0.32, t) * maxf(0.001, smoothstep(0.0, 0.2, t))
 	, 0.0, 1.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func() -> void:
 		flying.queue_free()

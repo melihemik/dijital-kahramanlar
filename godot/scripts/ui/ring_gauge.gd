@@ -42,7 +42,7 @@ func in_corner(parent: Control) -> RingGauge:
 
 
 func set_icon(icon_name: String) -> void:
-	_picture.texture = Toy.icon_texture(icon_name)
+	_picture.texture = Assets.picture(icon_name)
 
 
 func _process(delta: float) -> void:

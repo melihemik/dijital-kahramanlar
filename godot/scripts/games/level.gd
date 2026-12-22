@@ -41,6 +41,7 @@ var _start_button: ToyButton
 var _ending := false
 var _idle := 0.0
 var _hand: TextureRect
+var _hand_spot := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -128,6 +129,11 @@ func release(_id: int, _at: Vector2) -> void:
 ## Klavye (masaüstünde deneme ve erişilebilirlik için).
 func key_down(_key: Key) -> void:
 	pass
+
+
+## Oyun sürerken kurulan, başta sahnede bulunmayan özel malzemeler. Perde kapalıyken hazırlanırlar (bkz. Warmup).
+func later_paints() -> Array[Material]:
+	return []
 
 
 ## Çocuk bir süre dokunmazsa el işaretinin göstereceği ekran noktası (yoksa null).
@@ -218,17 +224,21 @@ func _offer_hand(delta: float) -> void:
 	if spot == null:
 		_drop_hand()
 		return
+	# Gösterilecek yer değişince el oraya sıçramaz: eskisi kapanır, yenisi orada açılır.
+	if _hand != null and _hand_spot.distance_to(spot) > 90.0:
+		_drop_hand()
 	if _hand == null:
 		_hand = Toy.icon("tap", 190)
 		_hand.pivot_offset = Vector2(82, 48)
 		play_ui.add_child(_hand)
-		Toy.pop_in(_hand, 0.0, 0.3)
-	_hand.position = (spot as Vector2) - Vector2(82, 40) + Vector2(0, 16.0 + 16.0 * sin(_idle * 6.0))
+		Toy.pop_in(_hand, 0.12, 0.3)
+	_hand_spot = spot
+	_hand.position = _hand_spot - Vector2(82, 40) + Vector2(0, 16.0 + 16.0 * sin(_idle * 6.0))
 
 
 func _drop_hand() -> void:
 	if _hand != null:
-		_hand.queue_free()
+		Toy.pop_out(_hand, 0.16).finished.connect(_hand.queue_free)
 		_hand = null
 
 
@@ -421,14 +431,28 @@ func _flash_word(word: String, font_size: float, seconds: float, color: Color = 
 
 ## Sonuç düzeni: kahraman solda yakın planda, yazılar sağda.
 ## angle: kameranın kahramanın çevresindeki yönü (derece), rise: ne kadar yukarıdan baktığı.
-func frame_hero(angle: float = 0.0, rise: float = 0.16, seconds: float = 1.1, near: float = 5.6) -> void:
+func frame_hero(angle: float = 0.0, rise: float = 0.16, seconds: float = 1.1, near: float = 5.6, turn: bool = true) -> void:
 	var size := hero.basis.get_scale().y
 	var toward := Vector3(sin(deg_to_rad(angle)), 0, cos(deg_to_rad(angle)))
 	var right := Vector3.UP.cross(toward)
 	var far := near * size
 	var middle := hero.position + Vector3(0, 0.98 * size, 0) + right * far * 0.27
 	cam.glide(middle + toward * far + Vector3(0, far * rise, 0), middle, seconds, 34)
-	hero.face_direction(toward + right * 0.22, 0.3)
+	if turn:
+		hero.face_direction(toward + right * 0.22, 0.3)
+
+
+## Kahraman sonuç için boş bir yere zıplar; kamera varacağı yere ve boya göre kadraj kurar.
+func frame_hero_at(spot: Vector3, size: float, angle: float = 0.0, rise: float = 0.16, seconds: float = 1.1, near: float = 5.6) -> void:
+	var from := hero.position
+	var was := hero.scale
+	hero.position = spot
+	hero.scale = Vector3.ONE * size
+	frame_hero(angle, rise, seconds, near, false)
+	hero.position = from
+	hero.scale = was
+	hero.hop_to(spot, 0.8, 0.6, Vector3(sin(deg_to_rad(angle)), 0, cos(deg_to_rad(angle))) + Vector3(0.2, 0, 0))
+	hero.create_tween().tween_property(hero, "scale", Vector3.ONE * size, 0.6).set_trans(Tween.TRANS_SINE)
 
 
 func _show_result() -> void:
@@ -454,7 +478,13 @@ func play_note() -> String:
 
 
 ## Sahneye bağlı gecikmeli çağrı; duraklatınca bekler, sahne silinince iptal olur.
+## Tween değil zamanlayıcı kullanılır: tween içinden kurulan yeni bir tween ilk adımını ancak sonraki karede atar,
+## o bir karede yeni nesne yanlış yerde ve boyda görünürdü.
 func after(seconds: float, callback: Callable) -> void:
-	var tween := create_tween()
-	tween.tween_interval(maxf(0.001, seconds))
-	tween.tween_callback(callback)
+	if is_inside_tree():
+		get_tree().create_timer(maxf(0.001, seconds), false).timeout.connect(_call_later.bind(callback))
+
+
+func _call_later(callback: Callable) -> void:
+	if is_inside_tree() and callback.is_valid():
+		callback.call()

@@ -53,6 +53,6 @@ func leave() -> void:
 	if is_instance_valid(_card):
 		var old := _card
 		var fade := old.create_tween()
-		fade.tween_property(old, "scale", Vector2(1.04, 0.001), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		fade.tween_method(func(t: float) -> void: old.scale = Vector2(1.0 + 0.04 * t, Toyland.fold(t)), 0.0, 1.0, 0.2)
 		fade.tween_callback(old.queue_free)
 	_card = null
