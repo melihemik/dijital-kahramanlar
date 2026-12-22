@@ -396,7 +396,7 @@ func _build_ui() -> void:
 
 	# Yanlarda ok düğmeleri
 	for way: int in [-1, 1]:
-		var arrow := ToyButton.round_icon("left" if way < 0 else "right", "white", 150)
+		var arrow := ToyButton.round_icon("left" if way < 0 else "right", "purple", 150)
 		arrow.name = "Left" if way < 0 else "Right"
 		arrow.focus_mode = Control.FOCUS_NONE
 		arrow.pressed.connect(step.bind(way))
@@ -441,11 +441,8 @@ func _show_hub(delay: float) -> void:
 		Toy.pop_in(node, delay, 0.42)
 		delay += 0.05
 	var foot := _hub_ui.get_node("Foot") as Control
-	foot.modulate.a = 0.0
-	var tween := foot.create_tween()
-	tween.tween_interval(maxf(0.001, delay))
-	tween.tween_property(foot, "modulate:a", 1.0, 0.25)
-	tween.tween_callback(func() -> void: _play.pulse = true)
+	foot.pivot_offset = foot.size * Vector2(0.5, 0.8)
+	Toy.pop_in(foot, delay, 0.45, 0.4).tween_callback(func() -> void: _play.pulse = true)
 	if Progress.plays.values().all(func(count: Variant) -> bool: return int(count) == 0):
 		get_tree().create_timer(delay + 2.2, false).timeout.connect(_show_hint)
 

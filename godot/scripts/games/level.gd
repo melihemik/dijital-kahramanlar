@@ -407,8 +407,9 @@ func _flash_word(word: String, font_size: float, seconds: float, color: Color = 
 	tween.tween_property(text, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(text, "rotation", 0.0, 0.22)
 	tween.tween_interval(maxf(0.02, seconds - 0.40))
-	tween.tween_property(text, "scale", Vector2(1.7, 1.7), 0.18).set_ease(Tween.EASE_IN)
-	tween.parallel().tween_property(text, "modulate:a", 0.0, 0.18)
+	# Kenarlıklı yazı saydamlaşırken kirli görünür; bunun yerine küçülüp yıldız yoluna uçar.
+	tween.tween_property(text, "scale", Vector2.ONE * 0.001, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(text, "position:y", text.position.y - ui.size.y * 0.16, 0.2).set_ease(Tween.EASE_IN)
 	tween.tween_callback(text.queue_free)
 
 

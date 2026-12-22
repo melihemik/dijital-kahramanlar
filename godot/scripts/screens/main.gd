@@ -18,6 +18,8 @@ var screen_time := 0.0
 
 var _switching := false
 var _modal: Control
+var _safe_area := Rect2i()
+var _safe_wait := 0.0
 
 
 func _ready() -> void:
@@ -203,6 +205,19 @@ func _break_due() -> bool:
 func _process(delta: float) -> void:
 	if _modal == null and place != BREAK:
 		screen_time += delta
+	_safe_wait -= delta
+	if _safe_wait <= 0.0:
+		_safe_wait = 0.5
+		_watch_notch(DisplayServer.get_display_safe_area())
+
+
+## Telefon ters çevrilince çentik karşı kenara geçer ama ekran boyutu değişmez;
+## kenar payları (Safe) bu yüzden boyut değişmiş gibi yenilenir.
+func _watch_notch(area: Rect2i) -> void:
+	if area == _safe_area:
+		return
+	_safe_area = area
+	get_viewport().size_changed.emit()
 
 
 # ---------------------------------------------------------------------------

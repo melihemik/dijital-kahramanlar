@@ -9,6 +9,7 @@ This project is a Vite + React classroom game app wrapped with Electron.
 - `src/assets/audio/`: game audio files and `SOURCES.md` license/source notes.
 - `electron/`: desktop shell (`main.js`, `preload.js`) and local persistence bridge.
 - `scripts/prepare-pages.mjs`: prepares static output for Cloudflare Pages.
+- `godot/`: the separate mobile game (Godot 4.8, single player, published by Noirlang). See `godot/README.md` and the "Mobile Game" section of `CLAUDE.md`.
 - `dist/`, `release/`, `cloudflare-pages/`: generated artifacts; do not edit manually.
 
 ## Build, Test, and Development Commands

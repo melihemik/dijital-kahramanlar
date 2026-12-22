@@ -347,6 +347,17 @@ func _flow() -> void:
 	await _arrive("planet", "albümden dönüş")
 	_errors("albüm")
 
+	# Telefon ters çevrilince çentik payı yenilenir.
+	var safe: GDScript = load("res://scripts/core/safe.gd")
+	var hub: Control = _screen().get("_hub_ui")
+	safe.set("_fake", 150.0)
+	main.call("_watch_notch", Rect2i(1, 2, 3, 4))
+	check(is_equal_approx(hub.offset_left, 150.0), "çentik payı uygulanmadı: %.0f" % hub.offset_left)
+	safe.set("_fake", 0.0)
+	main.call("_watch_notch", Rect2i(4, 3, 2, 1))
+	check(hub.offset_left < 60.0, "çentik payı geri alınmadı: %.0f" % hub.offset_left)
+	_errors("çentik")
+
 	# Mola
 	quality.set("break_minutes", 20)
 	main.set("screen_time", 21.0 * 60.0)
