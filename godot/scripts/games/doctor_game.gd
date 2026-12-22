@@ -253,6 +253,7 @@ func _next_care() -> void:
 	_tries = 0
 	_tool = null
 	_phase = "choose"
+	patience = 8.0
 	_show_trouble()
 	_patient.anim = "sick"
 	_patient.mood("dizzy" if _care == "heat" else "sad")
@@ -408,6 +409,8 @@ func use_tool(tool: Tool) -> void:
 					other.pulse = 1.0
 		return
 	_phase = "act"
+	# Aletin nasıl kullanılacağı daha çabuk gösterilir.
+	patience = 4.0
 	_tool = tool
 	Sound.play_sfx("correct")
 	Sound.buzz(20)

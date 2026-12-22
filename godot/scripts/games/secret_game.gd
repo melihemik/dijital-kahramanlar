@@ -48,6 +48,7 @@ var _time := 0.0
 
 func setup() -> void:
 	follows_finger = true
+	patience = 9.0
 	var count := 7 + skill
 	var secrets := Content.shuffled(Content.words("private"))
 	var others := Content.shuffled(Content.words("public"))
@@ -364,12 +365,13 @@ func key_down(key: Key) -> void:
 		send(false)
 
 
+## El, resmi ve yazıyı kapatmasın diye kartın alt kenarından yola çıkar.
 func hint_spot() -> Variant:
 	if _phase != "choose":
 		return null
 	var t := smoothstep(0.1, 0.9, fmod(_time * 0.6, 1.0))
 	var to := VAULT if _cards[_index].secret else BOARD
-	return cam.to_screen((CARD_SPOT + Vector3(0, 1.0, 0)).lerp(to + Vector3(0, 2.0, 1.0), t))
+	return cam.to_screen((CARD_SPOT + Vector3(0, 0.15, 0)).lerp(to + Vector3(0, 2.0, 1.0), t))
 
 
 # ---------------------------------------------------------------------------

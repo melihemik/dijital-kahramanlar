@@ -54,6 +54,7 @@ static var _picture_mesh: QuadMesh
 func setup() -> void:
 	var plan: Array = PLAN[skill - 1]
 	goal = float(plan[0] + plan[1])
+	patience = 9.0
 	finale = 2.6
 
 

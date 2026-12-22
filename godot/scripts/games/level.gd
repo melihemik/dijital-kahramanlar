@@ -21,6 +21,8 @@ var finale := 1.0
 var points := 0.0
 var mistakes := 0
 var streak := 0
+## Sıra çocuktayken bu kadar saniye dokunulmazsa el işareti çıkar. Cevabı gösterdiği oyunlarda daha uzundur.
+var patience := 7.0
 ## 0 ise süre yoktur; oyun bitirilince sona erer.
 var time_limit := 0.0
 var time_left := 0.0
@@ -42,6 +44,7 @@ var _ending := false
 var _idle := 0.0
 var _hand: TextureRect
 var _hand_spot := Vector2.ZERO
+var _hand_time := 0.0
 
 
 func _ready() -> void:
@@ -215,14 +218,16 @@ func _one_finger(event: InputEventMouse) -> void:
 			release(0, Vector2.INF if gone else event.position)
 
 
-## Yedi saniye dokunulmazsa ne yapılacağını bir el gösterir.
+## Çocuk uzun süre dokunmazsa ne yapılacağını bir el gösterir. Önce dinlesin, sonra düşünsün diye
+## anlatıcı konuşurken ve yapılacak bir şey yokken bekleme süresi işlemez.
 func _offer_hand(delta: float) -> void:
-	_idle += delta
-	if _idle < 7.0:
-		return
 	var spot: Variant = hint_spot()
 	if spot == null:
 		_drop_hand()
+		return
+	if not Voice.talking():
+		_idle += delta
+	if _idle < patience:
 		return
 	# Gösterilecek yer değişince el oraya sıçramaz: eskisi kapanır, yenisi orada açılır.
 	if _hand != null and _hand_spot.distance_to(spot) > 90.0:
@@ -233,7 +238,8 @@ func _offer_hand(delta: float) -> void:
 		play_ui.add_child(_hand)
 		Toy.pop_in(_hand, 0.12, 0.3)
 	_hand_spot = spot
-	_hand.position = _hand_spot - Vector2(82, 40) + Vector2(0, 16.0 + 16.0 * sin(_idle * 6.0))
+	_hand_time += delta
+	_hand.position = _hand_spot - Vector2(82, 40) + Vector2(0, 16.0 + 16.0 * sin(_hand_time * 6.0))
 
 
 func _drop_hand() -> void:

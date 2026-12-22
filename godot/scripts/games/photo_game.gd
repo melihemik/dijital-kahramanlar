@@ -31,6 +31,7 @@ var _time := 0.0
 
 
 func setup() -> void:
+	patience = 12.0
 	_scenes.assign(Content.shuffled(PhotoScene.NAMES).slice(0, 2))
 	goal = 0.0
 	for count: int in PLAN[skill - 1]:

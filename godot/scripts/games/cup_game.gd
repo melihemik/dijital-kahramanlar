@@ -53,6 +53,7 @@ var _time := 0.0
 
 func setup() -> void:
 	goal = 5.0
+	patience = 8.0
 
 
 func build_world() -> void:

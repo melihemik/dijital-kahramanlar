@@ -40,6 +40,7 @@ var _focus := Vector3.ZERO
 func setup() -> void:
 	_steps = 5 + (1 if skill >= 2 else 0) + (1 if skill >= 4 else 0)
 	goal = float(_steps + 1)
+	patience = 9.0
 
 
 func build_world() -> void:
@@ -270,10 +271,11 @@ func key_down(key: Key) -> void:
 			choose(choice)
 
 
+## El, kartın yazısını kapatmasın diye kartın altındaki taşı gösterir.
 func hint_spot() -> Variant:
 	for choice in _choices:
 		if choice.option == _question.options[0] and is_instance_valid(choice.card):
-			return cam.to_screen(choice.card.to_global(Vector3(0, choice.card.height * 0.4, 0)))
+			return cam.to_screen(choice.card.to_global(Vector3(0, -0.1, 0.5)))
 	return null
 
 

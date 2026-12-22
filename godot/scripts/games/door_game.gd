@@ -44,6 +44,7 @@ var _time := 0.0
 func setup() -> void:
 	_count = 6 + skill
 	goal = _count
+	patience = 9.0
 	for i in _count:
 		_plan.append(i % 2 == 0)
 	_plan.shuffle()

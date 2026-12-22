@@ -334,7 +334,7 @@ func _play(game_id: String, level: int, sloppy: bool) -> void:
 	_errors(label)
 
 
-## El işareti ekranda bir yeri gösteriyor mu, dokununca kayboluyor mu?
+## El işareti: anlatıcı konuşurken beklenmez, sonra çıkar, ekranda bir yeri gösterir, dokununca kaybolur.
 func _finger(game: Node, label: String) -> void:
 	var spot: Variant = null
 	for i in int(12 * FPS):
@@ -346,9 +346,23 @@ func _finger(game: Node, label: String) -> void:
 		return
 	var size := root.get_visible_rect().size
 	check(Rect2(Vector2.ZERO, size).grow(-20).has_point(spot), label + " el işareti ekran dışında: %s" % spot)
-	game.set("_idle", 5.0)
-	await _touch(spot)
-	check(float(game.get("_idle")) < 1.0, label + " dokununca el işareti gitmedi")
+	var voice := root.get_node("Voice")
+	voice.call("say", "door_knock")
+	var idle: float = game.get("_idle")
+	for i in 5:
+		await process_frame
+	check(bool(voice.call("talking")) and is_equal_approx(float(game.get("_idle")), idle), label + " anlatıcı konuşurken el işareti için süre işledi")
+	voice.call("stop")
+	check(game.get("_hand") == null, label + " el işareti erken çıktı")
+	for i in int(6 * FPS):
+		if game.get("_hand") != null:
+			break
+		game.set("_idle", game.get("patience"))
+		await process_frame
+	if not check(game.get("_hand") != null, label + " beklenince el işareti çıkmadı"):
+		return
+	await _touch(game.get("_hand_spot"))
+	check(float(game.get("_idle")) < 1.0 and game.get("_hand") == null, label + " dokununca el işareti gitmedi")
 
 
 # ---------------------------------------------------------------------------

@@ -51,7 +51,8 @@ godot --path godot
 - Doğru her hareket üstteki **yıldız yolunu** doldurur. Yanlışta puan düşmez, oyun bitmez; anlatıcı doğrusunu söyler.
 - Oyun sonunda en az bir yıldız kazanılır. Üç yıldız o oyunun zorluğunu bir artırır, bir yıldız bir azaltır (1–5).
 - Yıldızlar **11 şapka** açar (`scripts/core/wardrobe.gd`). Her oyun ayrıca üç öğüt **çıkartması** verir (toplam 42).
-- Çocuk bir süre dokunmazsa el işareti ne yapacağını gösterir. Sağ üstteki hoparlör son yönergeyi tekrar okur.
+- Çocuk bir süre dokunmazsa el işareti ne yapacağını gösterir. Süre, anlatıcı susunca başlar; soru sorulan oyunlarda
+  çocuk düşünsün diye daha uzundur. Sağ üstteki hoparlör son yönergeyi tekrar okur.
 - Tableti tutan elin parmağı ekrana değse de oyun şaşırmaz: sıra, en son basan ya da gerçekten kıpırdayan parmaktadır.
 - Telefonun geri hareketi oyunda duraklatır, gezegende "Çıkıyor musun?" diye sorar; oyun yanlışlıkla kapanmaz.
 - **Ebeveyn köşesi** (gezegendeki dişli, çarpma sorusuyla açılır): ses düzeyleri, titreşim, görüntü kalitesi, mola
