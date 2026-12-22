@@ -275,6 +275,8 @@ func _send_touch(finger: int, at: Vector2, down: bool) -> void:
 func _play(game_id: String, level: int, sloppy: bool) -> void:
 	var label := "%s %d%s" % [game_id, level, " (sakar)" if sloppy else ""]
 	(progress.get("levels") as Dictionary)[game_id] = level
+	# Peş peşe onlarca oyun mola süresini doldurur; mola ayrıca akış denemesinde denenir.
+	main.set("screen_time", 0.0)
 	main.call("go", game_id)
 	if not await _arrive(game_id, label + " açılmadı"):
 		return
