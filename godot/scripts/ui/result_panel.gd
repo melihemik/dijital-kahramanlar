@@ -26,7 +26,9 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	var column := Toy.vbox(26)
+	# Fazladan satır varken her şey biraz sıkışır ki düğmeler ekranın kenarına dayanmasın.
+	var tight := 0.8 if _note != "" else 1.0
+	var column := Toy.vbox(26 * tight)
 	add_child(column)
 	column.anchor_left = 0.34
 	column.anchor_right = 1.0
@@ -38,14 +40,17 @@ func _build() -> void:
 	banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(banner)
 	var stars := Toy.hbox(6)
-	column.add_child(stars)
+	var tray := _star_tray(stars, tight)
+	column.add_child(tray)
+	Toy.pop_in(tray, 0.2, 0.4)
 	for i in 3:
-		var star := Toy.icon("star" if i < _earned else "star_off", 190 if i == 1 else 158)
+		var star := Toy.icon("star" if i < _earned else "star_off", (190 if i == 1 else 158) * tight)
 		star.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		stars.add_child(star)
 		Toy.pop_in(star, 0.5 + 0.2 * i)
 	if _note != "":
-		var note := Toy.title(_note, 58, Pal.GOLD.lightened(0.35), Pal.INK, 0.2)
+		var note := Toy.card(Toy.label(_note, 52, Color.WHITE), "purple", Vector2(40, 4), {"radius": 44.0})
+		note.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(note)
 		Toy.pop_in(note, 1.1)
 	var tip: Dictionary = _reward.get("tip", {})
@@ -87,6 +92,23 @@ func _build() -> void:
 	var hat := String(_reward.get("hat", ""))
 	if hat != "":
 		_show_hat(hat)
+
+
+## Yıldızlar, oyundaki yıldız yoluna benzeyen koyu bir yuvada durur; arkada ne olursa olsun seçilir.
+func _star_tray(stars: Control, zoom: float) -> Control:
+	var tray := Toy.margin(stars, 52 * zoom, 0, 52 * zoom, 0)
+	tray.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	tray.draw.connect(func() -> void:
+		var middle := tray.size.y * 0.5 + 4.0
+		var end := 78.0 * zoom
+		for layer: Array in [[156.0, Color(0.10, 0.05, 0.25, 0.28), 12.0], [156.0, Color.WHITE, 0.0], [138.0, Pal.INK, 0.0], [126.0, Color("#4a3a8f"), 4.0]]:
+			var half: float = end - (156.0 - float(layer[0])) * 0.5
+			var y: float = middle + float(layer[2])
+			tray.draw_circle(Vector2(end, y), half, layer[1], true, -1.0, true)
+			tray.draw_circle(Vector2(tray.size.x - end, y), half, layer[1], true, -1.0, true)
+			tray.draw_rect(Rect2(end, y - half, tray.size.x - end * 2.0, half * 2.0), layer[1])
+	)
+	return tray
 
 
 ## Sıradaki şapkaya kaç yıldız kaldığını gösteren çubuk.

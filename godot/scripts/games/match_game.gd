@@ -228,6 +228,7 @@ func _preview() -> void:
 func stop_play() -> void:
 	_phase = "over"
 	_prompt.say("")
+	_sweep_tiles()
 	frame_hero(0.0, 0.10)
 
 
@@ -321,6 +322,17 @@ func _board_done() -> void:
 func _next_board() -> void:
 	if not playing():
 		return
+	_sweep_tiles()
+	after(0.95, func() -> void:
+		_board_no = 1
+		_lay_out()
+		_deal_all(0.05)
+		after(0.75 + 0.07 * _tiles.size(), _preview)
+	)
+
+
+## Bütün kartlar panodan uçup gider.
+func _sweep_tiles() -> void:
 	Sound.play_sfx("whoosh")
 	for tile in _tiles:
 		var root := tile.root
@@ -334,12 +346,6 @@ func _next_board() -> void:
 			root.scale = Vector3.ONE * _size * (1.0 - 0.7 * t)
 		, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 		fly.tween_callback(root.queue_free)
-	after(0.95, func() -> void:
-		_board_no = 1
-		_lay_out()
-		_deal_all(0.05)
-		after(0.75 + 0.07 * _tiles.size(), _preview)
-	)
 
 
 ## Çiftin arasından bir yıldız çerçevedeki yuvasına uçar ve orada yanar.
