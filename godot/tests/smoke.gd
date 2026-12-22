@@ -189,6 +189,9 @@ func _play(game_id: String, level: int, sloppy: bool) -> void:
 		return
 	var bot: RefCounted = bot_script.new(game)
 	bot.set("clumsy", sloppy)
+	# Doğru oyuncu gerçek parmak olaylarıyla oynar; üstteki bir denetim dokunuşu yutarsa oyun bitmez.
+	if not sloppy:
+		bot.set("window", root)
 	if not sloppy and level == 1:
 		await _finger(game, label)
 	var stars: int = progress.get("stars")
@@ -197,6 +200,7 @@ func _play(game_id: String, level: int, sloppy: bool) -> void:
 		bot.call("step", 1.0 / FPS)
 		await process_frame
 		frames += 1
+	bot.call("let_go")
 	var seconds := frames / FPS
 	if not check(int(game.get("state")) == 3, label + " bitmedi (%.0f/%.0f)" % [game.get("points"), game.get("goal")]):
 		return
@@ -222,7 +226,7 @@ func _play(game_id: String, level: int, sloppy: bool) -> void:
 	_errors(label)
 
 
-## Gerçek dokunma olayı oyun alanına ulaşıyor mu? (Üstte görünmez bir denetim onu yutmamalı.)
+## El işareti ekranda bir yeri gösteriyor mu, dokununca kayboluyor mu?
 func _finger(game: Node, label: String) -> void:
 	var spot: Variant = null
 	for i in int(12 * FPS):
@@ -236,7 +240,7 @@ func _finger(game: Node, label: String) -> void:
 	check(Rect2(Vector2.ZERO, size).grow(-20).has_point(spot), label + " el işareti ekran dışında: %s" % spot)
 	game.set("_idle", 5.0)
 	await _touch(spot)
-	check(float(game.get("_idle")) < 1.0, label + " dokunma oyuna ulaşmadı")
+	check(float(game.get("_idle")) < 1.0, label + " dokununca el işareti gitmedi")
 
 
 # ---------------------------------------------------------------------------

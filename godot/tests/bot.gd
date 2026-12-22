@@ -2,6 +2,8 @@ extends RefCounted
 ## Deneme oyuncusu: her oyunu kurallarına uygun oynar (tests/smoke.gd ve görüntü alma araçları kullanır).
 
 var game: Level
+## Doluysa dokunuşlar oyunun işlevlerine değil, gerçek parmak olayları olarak bu pencereye gider.
+var window: Window
 ## Arada bir bilerek yanlış yapar (yanlış cevap yollarını da denemek için).
 var clumsy := false
 var wait := 0.0
@@ -13,10 +15,90 @@ var jailed := false
 ## Labirentte kalkan açıkken virüs değdi mi? (Olmamalı.)
 var shield_failed := false
 var _mistakes := 0
+var _down := false
+var _last := Vector2.ZERO
 
 
 func _init(level: Level) -> void:
 	game = level
+
+
+# ---------------------------------------------------------------------------
+# Parmak
+# ---------------------------------------------------------------------------
+
+func _press(at: Vector2) -> void:
+	if window == null:
+		game.press(0, at)
+		return
+	let_go()
+	_down = true
+	_touch(at, true)
+
+
+func _drag(at: Vector2) -> void:
+	if window == null:
+		game.drag(0, at)
+		return
+	if not _down:
+		_press(at)
+	var event := InputEventScreenDrag.new()
+	event.relative = at - _last
+	event.position = window.get_final_transform() * at
+	_last = at
+	_send(event)
+
+
+func _release(at: Vector2) -> void:
+	if window == null:
+		game.release(0, at)
+		return
+	_down = false
+	_touch(at, false)
+
+
+func _tap(at: Vector2) -> void:
+	_press(at)
+	_release(at)
+
+
+func _swipe(way: Vector2) -> void:
+	var from := _middle()
+	_press(from)
+	_drag(from + way * 90.0)
+	_release(from + way * 90.0)
+
+
+## Ekranda kalan parmağı kaldırır.
+func let_go() -> void:
+	if _down:
+		_release(_last)
+
+
+func _touch(at: Vector2, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.position = window.get_final_transform() * at
+	event.pressed = pressed
+	_last = at
+	_send(event)
+
+
+func _send(event: InputEvent) -> void:
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _middle() -> Vector2:
+	return game.get_viewport().get_visible_rect().get_center()
+
+
+func _on_screen(at: Vector3) -> Vector2:
+	return game.cam.to_screen(at)
+
+
+# ---------------------------------------------------------------------------
+# Oyunlar
+# ---------------------------------------------------------------------------
 
 
 ## Oyun sürerken her karede çağrılır.
@@ -39,7 +121,7 @@ func _balloon(_delta: float) -> void:
 		return
 	for f: Variant in game.get("_floaters"):
 		if not f.gone and f.y > -3.0 and (not f.kind or _slip(40)):
-			game.call("touch", f)
+			_tap(_on_screen(f.balloon.global_position))
 			wait = 0.6
 			return
 
@@ -53,7 +135,11 @@ func _worm(_delta: float) -> void:
 			near = far
 			best = item
 	if best != null:
-		game.press(0, game.cam.to_screen(Vector3(best.at.x, 0.3, best.at.y)))
+		var at := _on_screen(Vector3(best.at.x, 0.3, best.at.y))
+		if _down:
+			_drag(at)
+		else:
+			_press(at)
 
 
 func _bridge(_delta: float) -> void:
@@ -63,7 +149,7 @@ func _bridge(_delta: float) -> void:
 	for choice: Variant in game.get("_choices"):
 		if choice.alive and (choice.option == game.get("_question").options[0]) == good:
 			wait = 1.0
-			game.call("choose", choice)
+			_tap(choice.card.screen_area(game.cam).get_center())
 			return
 
 
@@ -72,7 +158,8 @@ func _cup(_delta: float) -> void:
 		return
 	wait = 0.5
 	var target: int = game.get("_target")
-	game.call("pick", (target + 1) % int(game.get("_count")) if _slip(3) else target)
+	var choice := (target + 1) % int(game.get("_count")) if _slip(3) else target
+	_tap(_on_screen(game.get("_place")[choice] + Vector3(0, 0.6, 0)))
 
 
 func _match(_delta: float) -> void:
@@ -83,13 +170,17 @@ func _match(_delta: float) -> void:
 	var open: Array = game.get("_open")
 	if open.is_empty():
 		if not rest.is_empty():
-			game.call("pick", rest[0])
+			_flip(rest[0])
 		return
 	var same := not _slip(4)
 	for tile: Variant in rest:
 		if (tile.id == open[0].id) == same:
-			game.call("pick", tile)
+			_flip(tile)
 			return
+
+
+func _flip(tile: Variant) -> void:
+	_tap(_on_screen((game.get("_board") as Node3D).to_global(tile.home)))
 
 
 ## Labirentte en yakın veriye giden yolu izler; inen kalkanı alır, solan virüsleri kovalar.
@@ -118,7 +209,7 @@ func _maze(_delta: float) -> void:
 			# Virüs karantinadan çıkana kadar iki kare arasında gidip gelir.
 			if wait <= 0.0:
 				wait = 0.4
-				game.set("_wish", -player.dir)
+				_swipe(Vector2(-player.dir))
 			return
 	if player.moving and (player.t < 0.6 or dots.has(player.next)):
 		return
@@ -128,7 +219,8 @@ func _maze(_delta: float) -> void:
 	while not queue.is_empty():
 		var cell: Vector2i = queue.pop_front()
 		if dots.has(cell) and cell != here:
-			game.set("_wish", seen[cell])
+			if game.get("_wish") != seen[cell]:
+				_swipe(Vector2(seen[cell]))
 			return
 		for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 			var next: Vector2i = game.call("_wrap", cell + way)
@@ -145,15 +237,15 @@ func _puzzle(_delta: float) -> void:
 	for piece: Variant in game.get("_pieces"):
 		if piece.placed:
 			continue
-		var from: Vector2 = game.cam.to_screen(piece.node.position)
+		var from := _on_screen(piece.node.position)
 		var spot: Vector3 = piece.slot if not _slip(4) else piece.slot * -1.0 + Vector3(0.9, 0, 0.9)
-		game.press(0, from)
+		_press(from)
 		var held: Variant = game.get("_held")
 		if held == null:
 			return
 		var offset: Vector3 = game.get("_hold_offset")
-		game.drag(0, game.cam.to_screen(Vector3(spot.x, 0.85, spot.z) - offset))
-		game.release(0, from)
+		_drag(_on_screen(Vector3(spot.x, 0.85, spot.z) - offset))
+		_release(_last if window != null else from)
 		return
 
 
@@ -167,38 +259,37 @@ func _doctor(delta: float) -> void:
 		var good := not _slip(3)
 		for tool: Variant in game.get("_tools"):
 			if (tool.id == game.CARES[game.get("_care")].tool) == good:
-				game.press(0, game.cam.to_screen(tool.home))
-				game.release(0, Vector2.ZERO)
+				_tap(_on_screen(tool.home))
 				wait = 0.7
 				return
 	if phase != "act" or wait > 0.0:
 		return
-	var middle: Vector2 = game.cam.to_screen(game.get("_patient").middle())
+	var middle := _on_screen(game.get("_patient").middle())
 	spin += delta * 9.0
 	match game.get("_care"):
 		"dirt", "crack":
 			for spot: Variant in game.get("_spots"):
 				if spot.left > 0.0:
-					var at: Vector2 = game.cam.to_screen(spot.node.global_position)
+					var at := _on_screen(spot.node.global_position)
 					if game.get("_care") == "crack":
-						game.press(0, at)
+						_tap(at)
 						wait = 0.3
 					else:
-						game.drag(0, at + Vector2(45.0 * sin(spin * 2.0), 0))
+						_drag(at + Vector2(45.0 * sin(spin * 2.0), 0))
 					return
 		"virus":
 			for germ: Variant in game.get("_germs"):
 				if not germ.gone:
-					game.press(0, game.cam.to_screen(germ.node.position + Vector3(0, 0.2, 0)))
+					_tap(_on_screen(germ.node.position + Vector3(0, 0.2, 0)))
 					wait = 0.25
 					return
 		"heat":
 			if not game.get("_holding"):
-				game.press(0, middle)
+				_press(middle)
 		"power":
-			game.drag(0, game.cam.to_screen(game.call("_socket")))
+			_drag(_on_screen(game.call("_socket")))
 		"update":
-			game.drag(0, middle + Vector2.from_angle(spin) * 160.0)
+			_drag(middle + Vector2.from_angle(spin) * 160.0)
 
 
 ## Tuzak Kapanı: tuzakları kapatır, dostlara dokunmaz, dev reklama hızlı hızlı basar.
@@ -207,12 +298,12 @@ func _trap(_delta: float) -> void:
 		return
 	if game.get("_phase") == "boss":
 		wait = 0.12
-		game.press(0, game.cam.to_screen(game.get("_boss").position))
+		_tap(_on_screen(game.get("_boss").position))
 		return
-	for window: Variant in game.get("_windows"):
-		if not window.gone and window.age > 0.4 and (window.trap or _slip(6)):
+	for popup: Variant in game.get("_windows"):
+		if not popup.gone and popup.age > 0.4 and (popup.trap or _slip(6)):
 			wait = 0.45
-			game.press(0, game.cam.to_screen(window.node.position))
+			_tap(_on_screen(popup.node.position))
 			return
 
 
@@ -223,12 +314,12 @@ func _secret(_delta: float) -> void:
 	wait = 0.4
 	var secret: bool = game.get("_cards")[game.get("_index")].secret
 	var left := secret != _slip(3)
-	var from: Vector2 = game.cam.to_screen(game.get("_item").position + Vector3(0, 1.0, 0))
+	var from := _on_screen(game.get("_item").position + Vector3(0, 1.0, 0))
 	var to := from + Vector2(-620 if left else 620, -60)
-	game.press(0, from)
-	game.drag(0, from.lerp(to, 0.5))
-	game.drag(0, to)
-	game.release(0, to)
+	_press(from)
+	_drag(from.lerp(to, 0.5))
+	_drag(to)
+	_release(to)
 
 
 ## Şifre Kulesi: blok kulenin üstüne gelince bırakır.
@@ -238,7 +329,7 @@ func _tower(_delta: float) -> void:
 	var off: float = absf(game.get("_claw").position.x - float(game.call("_top_x")))
 	if (off > 1.6) if _slipping else (off < 0.16):
 		_slipping = _slip(5)
-		game.press(0, Vector2.ZERO)
+		_tap(_middle())
 
 
 ## Kapıdaki Kim?: tanıdığa açar, tanımadığa açmaz.
@@ -247,7 +338,11 @@ func _door(_delta: float) -> void:
 		return
 	wait = 0.7
 	var known: bool = game.get("_known")
-	game.call("answer", known != _slip(3))
+	var open := known != _slip(3)
+	if window == null:
+		game.call("answer", open)
+	else:
+		_tap((game.get("_yes" if open else "_no") as Control).get_global_rect().get_center())
 
 
 ## Mola Dansı: gösterilen sırayı tekrarlar.
@@ -259,7 +354,7 @@ func _dance(_delta: float) -> void:
 	var move: int = steps[game.get("_at")]
 	if _slip(7):
 		move = (move + 1) % 4
-	game.press(0, game.cam.to_screen(game.PADS[move] + Vector3(0, 0.3, 0)))
+	_tap(_on_screen(game.PADS[move] + Vector3(0, 0.3, 0)))
 
 
 ## Foto Dedektifi: sıradaki farka dokunur; sakar oyuncu arada boş yere basar.
@@ -273,5 +368,5 @@ func _photo(_delta: float) -> void:
 	var at: Vector2 = game.get("_spots")[found.find(false)].at
 	if _slip(3):
 		at = Vector2(fposmod(at.x + 0.4, 0.9) + 0.05, fposmod(at.y + 0.4, 0.9) + 0.05)
-	game.press(0, game.cam.to_screen(game.call("_on_paper", turn % 2, at)))
+	_tap(_on_screen(game.call("_on_paper", turn % 2, at)))
 	turn += 1
