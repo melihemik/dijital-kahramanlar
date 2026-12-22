@@ -170,7 +170,8 @@ func _ask() -> void:
 		_choices.append(choice)
 		after(0.1 + 0.16 * lane, _raise.bind(choice))
 	_read_out()
-	after(0.55, func() -> void: _locked = false)
+	# Üç kart da görünmeden taşa basılamaz.
+	after(1.05, func() -> void: _locked = false)
 
 
 ## Soru ve ardından soldan sağa seçenekler okunur; okunan kart zıplar.
