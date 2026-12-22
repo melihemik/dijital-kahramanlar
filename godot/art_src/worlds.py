@@ -816,15 +816,15 @@ def toy_rocket():
 
 MAZE = [
     "111111111111111",
-    "1o.....1.....o1",
+    "1......1......1",
     "1.11.1.1.1.11.1",
     "1.............1",
-    "1.11.11-11.11.1",
-    " ....1GGG1.... ",
     "1.11.11111.11.1",
+    " ....1GGG1.... ",
+    "1.11.11-11.11.1",
     "1.............1",
     "1.11.1.1.1.11.1",
-    "1o.....3.....o1",
+    "1......3......1",
     "111111111111111",
 ]
 MAZE_X, MAZE_Y = (len(MAZE[0]) - 1) / 2, (len(MAZE) - 1) / 2
@@ -966,18 +966,19 @@ def _buildings(comp, rng):
 
 
 ROOFS = [("#f0603f", "#ff9a78"), ("#f59a17", "#ffd05c"), ("#14ad86", "#66e6bb"), ("#e0508f", "#ff9ac6"), ("#2f93ef", "#86ccff"), ("#8a55ee", "#c2a2ff")]
-DEN = ("#5b2a9c", "#8f4fe0")
+DEN = ("#0f8f8c", "#d9fff2")
 
 
 @opts(bake=dict(ground=0.0, rays=18, dist=1.1, strength=1.0), pitch=58, yaw=0)
 def city_blocks():
+    from icons import plus3
     m = Model("city_blocks")
     wall = {(x, y) for y in range(len(MAZE)) for x in range(len(MAZE[0])) if MAZE[y][x] == "1"}
     rng = random.Random(24)
     parts, windows, extras = [], [], []
     houses = []
     for comp in _wall_components():
-        den = (7, 6) in comp
+        den = (7, 4) in comp
         groups = [list(comp)] if den or len(comp) <= 6 else _buildings(comp, rng)
         houses += [(set(g), den) for g in groups]
     colour, height = {}, {}
@@ -1012,18 +1013,22 @@ def city_blocks():
                 for j in range(k):
                     p = a + u * (0.21 + (ln - 0.42) * (j + 0.5) / k) - out * 0.127
                     lit = rng.random() < 0.6
-                    tone = ("#ff8fe0" if lit else "#c9a8ff") if den else ("#ffeaa4" if lit else "#d6ecff")
+                    tone = ("#d8fff0" if lit else "#8fe8d6") if den else ("#ffeaa4" if lit else "#d6ecff")
                     w = pillow(0.18, 0.23 if H > 0.55 else 0.19, 0.03, 0.05, 0.010, n=2, rings=1, back=False, bseg=1)
                     windows.append(w.rot(0, 0, math.degrees(math.atan2(u[1], u[0]))).move(p[0], p[1], H * 0.52).col(tone).mat("emit" if lit else "gloss"))
         spots = sorted(cells)
         rng.shuffle(spots)
-        for c in spots[: 1 if len(cells) <= 2 else len(cells) // 2 + (0 if den else 1)]:
+        if den:
+            # Karantina merkezinin çatısında yeşil daire içinde beyaz artılar (tabela oyunda eklenir)
+            for cx, cy in ((5, 4), (9, 4), (5, 6), (9, 6)):
+                x, y, z = cx - MAZE_X, -(cy - MAZE_Y), H + 0.04
+                extras.append(cyl(0.33, 0.05, bev=0.018, seg=28, bseg=2).move(x, y, z).col("#12b981"))
+                extras.append(plus3(0.40, 0.34, 0.07).rot(-90, 0, 0).move(x, y, z + 0.06))
+            spots = []
+        for c in spots[: 1 if len(cells) <= 2 else len(cells) // 2 + 1]:
             x, y, z = c[0] - MAZE_X, -(c[1] - MAZE_Y), H + 0.04
             kind = rng.randrange(6)
-            if den:
-                extras.append(sphere(0.12, 12, 8).move(x, y, z + 0.10).col("#ff7ad9").mat("emit"))
-                extras.append(cyl(0.15, 0.05, bev=0.015, seg=14, bseg=2).move(x, y, z).col("#3a1a70"))
-            elif kind == 0:
+            if kind == 0:
                 extras.append(sphere(0.20, 12, 8, 1, 1, 0.85).move(x, y, z + 0.13).grad(LEAF_LO, LEAF_HI))
                 extras.append(sphere(0.13, 10, 7, 1, 1, 0.85).move(x + 0.17, y - 0.08, z + 0.08).grad(LEAF_LO, LEAF_HI))
             elif kind == 1:
@@ -1116,6 +1121,52 @@ def power_shield():
     m = Model("power_shield")
     from icons import plus3
     m.node("Shield", [plate(shield2(0.62, 0.72), 0.16, 0.05, "#ffffff"), plate(shield2(0.50, 0.59), 0.18, 0.04, "#21c98b", 0, "gloss"), plus3(0.28, 0.36, 0.23)])
+    return m
+
+
+@opts(ao=False)
+def parachute():
+    """Güncelleme paraşütü: sekiz dilimli kubbe; ipler (0, 0, 0) noktasındaki yükte birleşir."""
+    m = Model("parachute")
+    R, H, Z, gores, nu, nv = 0.78, 0.50, 1.02, 8, 6, 7
+    cloth, ropes = [], []
+    for g in range(gores):
+        v, f = [], []
+        for j in range(nv + 1):
+            t = j / nv
+            for i in range(nu + 1):
+                u = i / nu
+                swell = math.sin(math.pi * u)
+                a = TAU * (g + u) / gores
+                r = R * math.sin(t * math.pi * 0.52) * (1 + 0.07 * swell * t)
+                z = Z + H * math.cos(t * math.pi * 0.52) + 0.075 * swell * t ** 3
+                v.append((r * math.cos(a), r * math.sin(a), z))
+        for j in range(nv):
+            for i in range(nu):
+                k = j * (nu + 1) + i
+                f.append((k, k + nu + 1, k + nu + 2, k + 1))
+        lo, hi = ("#0fa877", "#4ff0b4") if g % 2 == 0 else ("#cfe9ff", "#ffffff")
+        top = Geo(v, f).grad(lo, hi)
+        cloth += [top, top.copy().move(0, 0, -0.02).flip()]
+        a = TAU * g / gores
+        rim = (R * math.sin(math.pi * 0.52) * math.cos(a), R * math.sin(math.pi * 0.52) * math.sin(a), Z + H * math.cos(math.pi * 0.52))
+        ropes.append(tube([rim, (0, 0, 0.30)], 0.013, 5, 1, smooth=False).col("#fff4dc"))
+    cloth.append(sphere(0.09, 14, 8, 1, 1, 0.55).move(0, 0, Z + H).col("#ffd23f").mat("gloss"))
+    m.node("Cloth", cloth)
+    m.node("Ropes", ropes)
+    return m
+
+
+@opts(bake=dict(ground=0.0))
+def boom_gate():
+    """Karantina kapısının bariyeri: Arm düğümü direğin tepesinde döner."""
+    m = Model("boom_gate")
+    m.node("Post", [cyl(0.15, 0.07, bev=0.025, seg=20, bseg=2).col("#2b3f9e"), rbox(0.17, 0.17, 0.44, 0.05, 3).move(0, 0, 0.25).grad("#f59a17", "#ffd05c"),
+                    sphere(0.055, 12, 8).move(0, 0, 0.52).col("#ff5a5a").mat("emit")])
+    arm = [rbox(0.16, 0.10, 0.16, 0.045, 3).move(-0.10, -0.11, 0.38).col("#2b3f9e")]
+    for i in range(5):
+        arm.append(rbox(0.186, 0.075, 0.115, 0.022, 2).move(0.09 + 0.18 * i, -0.11, 0.38).col("#ff3d57" if i % 2 == 0 else "#ffffff").mat("gloss"))
+    m.node("Arm", arm, origin=(0, -0.11, 0.38))
     return m
 
 
@@ -1230,4 +1281,4 @@ def logo3d():
 
 ALL = [house, garden_hedge, fruit_green, fruit_blue, fruit_red, watering_can, pumpkin, carrot, ladybug, hop_stone, chest, flag_goal, boat, lighthouse, starfish, crab,
        shell, magic_cup, magic_table, curtain, valance, stage_arch, magic_hat, spotlight, card, toy_blocks, crayons, toy_train, toy_ball, teddy, book_stack,
-       toy_rocket, city_blocks, tower_a, tower_b, tower_c, car, bit_dot, power_shield, desk_lamp, mug, ruler, plant_pot, paint_set, logo3d, match_board, room_window, wall_shelf, toy_cabinet, rug, puzzle_frame]
+       toy_rocket, city_blocks, tower_a, tower_b, tower_c, car, bit_dot, power_shield, parachute, boom_gate, desk_lamp, mug, ruler, plant_pot, paint_set, logo3d, match_board, room_window, wall_shelf, toy_cabinet, rug, puzzle_frame]

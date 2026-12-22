@@ -210,6 +210,7 @@ func _play(game_id: String, level: int, sloppy: bool) -> void:
 		# Labirentteki deneme oyuncusu virüsten kaçmayı bilmez, yakalanabilir.
 		check(mistakes == 0 or game_id == "maze", label + " doğru oyuncuya %d yanlış yazıldı" % mistakes)
 		check(earned == 3, label + " doğru oyuncu %d yıldız aldı" % earned)
+		check(game_id != "maze" or bool(bot.get("jailed")), label + " hiçbir virüs karantinaya girmedi")
 	check(int((progress.get("plays") as Dictionary).get(game_id, 0)) > 0, label + " sayılmadı")
 	print("  %-18s %5.1f sn  %d yıldız  %d yanlış" % [label, seconds, earned, mistakes])
 	if level == 1:

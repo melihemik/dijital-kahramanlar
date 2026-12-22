@@ -163,7 +163,7 @@ if __name__ == "__main__":
         known = json.load(open(stamp_path, encoding="utf-8")) if os.path.exists(stamp_path) else {}
         known[name] = hashlib.md5(todo[name].encode()).hexdigest()[:10]
         with open(stamp_path + ".%d" % part, "w", encoding="utf-8") as f:
-            json.dump(known, f, ensure_ascii=False, indent="\t", sort_keys=True)
+            json.dump(known, f, ensure_ascii=False, indent=1, sort_keys=True)
         os.replace(stamp_path + ".%d" % part, stamp_path)
     print("bitti: %d satır, %.0f sn ses, zayıf: %s" % (len(names), seconds, weak or "yok"))
     sys.exit(0)

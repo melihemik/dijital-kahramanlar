@@ -33,7 +33,7 @@ godot --path godot
 | --- | --- | --- | --- |
 | Nazik Balonlar | Kötü sözlü balonları patlatır, güzel sözlüleri uçurur | Nazik mesaj, siber zorbalık | `balloon_game.gd` |
 | Tablet Doktoru | Hasta cihaza doğru aleti seçip elleriyle iyileştirir | Temizlik, güncelleme, antivirüs, şarj | `doctor_game.gd` |
-| Virüs Avı | Oyuncak şehirde veri toplar, kalkanla virüs yakalar | Virüs ve koruma | `maze_game.gd` |
+| Virüs Avı | Oyuncak şehirde veri toplar; paraşütle inen güncellemenin kalkanıyla virüsleri karantinaya gönderir | Virüs, güncelleme ve karantina | `maze_game.gd` |
 | Sır Kasası | Sır olanı kasaya, olmayanı panoya fırlatır | Kişisel bilgi | `secret_game.gd` |
 | Dengeli Solucan | Solucanı oyuncak ve meyveye götürür, ekranı azaltır | Ekran süresi dengesi | `worm_game.gd` |
 | Kapıdaki Kim? | Gelene bakar, arkadaşına açar, yabancıya açmaz | Yabancı ve sahte hesap | `door_game.gd` |

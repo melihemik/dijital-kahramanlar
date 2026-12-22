@@ -1,22 +1,24 @@
 class_name MazeGame
 extends Level
-## Virüs Avı, oyuncak şehirde: parmağını kaydırarak koş, veri parçalarını topla. Kalkanı alınca
-## virüsleri sen kovalarsın. Virüs değerse yalnızca başın döner; can ve kaybetme yoktur.
+## Virüs Avı, oyuncak şehirde: parmağını kaydırarak koş, veri parçalarını topla. Antivirüs
+## güncellemesi paraşütle iner; içindeki kalkanı alınca virüsler solup küçülür ve kaçar. Yakaladığın
+## virüs balona kapanıp çatıların üstünden karantinaya uçar. Virüs değerse yalnızca başın döner;
+## can ve kaybetme yoktur.
 
 const COLS := 15
 const ROWS := 11
-## 1 duvar, . veri, o kalkan, - yuva kapısı, G yuva, 3 başlangıç, boşluk tünel ağzı
+## 1 duvar, . veri, - karantina kapısı, G karantina, 3 başlangıç, boşluk tünel ağzı
 const MAP := [
 	"111111111111111",
-	"1o.....1.....o1",
+	"1......1......1",
 	"1.11.1.1.1.11.1",
 	"1.............1",
-	"1.11.11-11.11.1",
-	" ....1GGG1.... ",
 	"1.11.11111.11.1",
+	" ....1GGG1.... ",
+	"1.11.11-11.11.1",
 	"1.............1",
 	"1.11.1.1.1.11.1",
-	"1o.....3.....o1",
+	"1......3......1",
 	"111111111111111",
 ]
 const UP := Vector2i(0, -1)
@@ -25,15 +27,26 @@ const LEFT := Vector2i(-1, 0)
 const RIGHT := Vector2i(1, 0)
 const DIRS: Array[Vector2i] = [UP, DOWN, LEFT, RIGHT]
 const PLAYER_START := Vector2i(7, 9)
-const DEN_EXIT := Vector2i(7, 3)
-const DEN_HOME := Vector2i(7, 5)
+const DOOR := Vector2i(7, 6)
+const DEN_EXIT := Vector2i(7, 7)
 const CORNER_TARGET := Vector2i(13, 1)
+## aside: dört virüs birlikteyken üç gözlü karantinada yan yana durabilmeleri için kayma
 const VIRUSES := [
-	{"mind": "patrol", "spawn": Vector2i(7, 5), "delay": 0, "color": Color("#ffab2e")},
-	{"mind": "chase", "spawn": Vector2i(6, 5), "delay": 10, "color": Color("#ff5a52")},
-	{"mind": "ambush", "spawn": Vector2i(8, 5), "delay": 20, "color": Color("#a45bff")},
-	{"mind": "corner", "spawn": Vector2i(7, 4), "delay": 30, "color": Color("#25c7b0")},
+	{"mind": "patrol", "spawn": Vector2i(7, 5), "delay": 0, "color": Color("#ffab2e"), "aside": -0.39},
+	{"mind": "chase", "spawn": Vector2i(6, 5), "delay": 10, "color": Color("#ff5a52"), "aside": -0.17},
+	{"mind": "ambush", "spawn": Vector2i(8, 5), "delay": 20, "color": Color("#a45bff"), "aside": 0.17},
+	{"mind": "corner", "spawn": Vector2i(7, 5), "delay": 30, "color": Color("#25c7b0"), "aside": 0.39},
 ]
+## Kalkanın inebileceği kavşaklar; ilki hep ilk sıradakine iner.
+const DROPS: Array[Vector2i] = [
+	Vector2i(10, 7), Vector2i(4, 7), Vector2i(4, 3), Vector2i(10, 3), Vector2i(4, 5), Vector2i(10, 5),
+	Vector2i(1, 3), Vector2i(13, 3), Vector2i(1, 7), Vector2i(13, 7),
+]
+const NOWHERE := Vector2i(-9, -9)
+const FALL_TIME := 1.9
+const FALL_HEIGHT := 7.5
+## Balondaki virüsün karantinaya uçuş süresi
+const RIDE_TIME := 1.15
 const VIEW_TILT := 55.0
 const VIEW_FAR := 19.4
 const HERO_SIZE := 1.02
@@ -42,6 +55,7 @@ const VIRUS_SIZE := 1.16
 const LEAN_BACK := 0.40
 const TOUCH := 0.60
 const WARNING := 2.4
+const MINT := Color("#3df0ae")
 const SWIPE := 34.0
 
 class Mover:
@@ -85,12 +99,31 @@ class Virus extends Mover:
 	var model: Node3D
 	var shell: Array[MeshInstance3D] = []
 	var brows: Node3D
+	var bubble: MeshInstance3D
+	## Yakalanabilir virüsün ayağındaki halka
+	var mark: MeshInstance3D
+	var pale: StandardMaterial3D
 	var in_den := true
 	var wait := 0.0
-	## normal, scared, returning
+	## normal: dolaşır, scared: solar ve kaçar, caught: balonda uçar, locked: karantinada bekler
 	var status := "normal"
 	var look := ""
 	var phase := 0.0
+	var size := 1.0
+	var aside := 0.0
+	## Kahramana değdikten sonra uzaklaştığı süre
+	var flee := 0.0
+	var from := Vector3.ZERO
+	var ride := 0.0
+
+	func enter_den() -> void:
+		cell = info.spawn
+		next = cell
+		dir = Vector2i(0, 1)
+		t = 0.0
+		moving = false
+		in_den = true
+		flee = 0.0
 
 
 var _step := 0.21
@@ -107,7 +140,18 @@ var _dots := {}
 var _dot_spots: Array[Vector2i] = []
 var _dot_field: MultiMesh
 var _dot_size: Array[float] = []
-var _shields := {}
+var _parcel: Node3D
+var _parcel_shield: Node3D
+var _chute: Node3D
+var _beacon: MeshInstance3D
+var _target: MeshInstance3D
+var _parcel_cell := NOWHERE
+## 1: gökte, 0: yerde
+var _fall := 0.0
+var _next_drop := 0.4
+var _drops := 0
+var _gate_arm: Node3D
+var _gate_open := 0.0
 var _combo := 0
 var _combo_left := 0.0
 var _time := 0.0
@@ -116,8 +160,6 @@ var _halo: OmniLight3D
 var _bubble_size := 0.0
 var _gauge: RingGauge
 var _roads: Array[Dictionary] = []
-var _frost: StandardMaterial3D
-var _frost_warning: StandardMaterial3D
 var _swipe_from := Vector2.INF
 var _swiped := false
 
@@ -134,30 +176,18 @@ func build_world() -> void:
 	Look.apply(world, "city", {"shadow_distance": 42.0})
 	_build_city()
 	_build_dots()
-	_frost = Decor.solid(Color("#8fd4ff"), 0.3)
-	_frost.emission_enabled = true
-	_frost.emission = Color("#3f9dff")
-	_frost.emission_energy_multiplier = 0.35
-	_frost_warning = Decor.solid(Color("#ffffff"), 0.3)
-	_frost_warning.emission_enabled = true
-	_frost_warning.emission = Color("#ffd9f0")
-	_frost_warning.emission_energy_multiplier = 0.5
+	_build_parcel()
 	for i in int([2, 3, 3, 4, 4][skill - 1]):
 		_viruses.append(_make_virus(VIRUSES[i]))
+	for virus in _viruses:
+		virus.aside = _aside(virus)
 	hero = Hero.mine()
 	world.add_child(hero)
 	hero.scale = Vector3.ONE * 1.5
 	hero.position = Vector3(-3.4, 0, 7.4)
 	hero.rotation.y = 0.35
 	_player.root = hero
-	var globe := SphereMesh.new()
-	globe.radius = 1.0
-	globe.height = 2.0
-	globe.radial_segments = 32
-	globe.rings = 16
-	_bubble = Shapes.instance(world, globe, Decor.shader("bubble"))
-	_bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_bubble.visible = false
+	_bubble = _make_bubble(world, Color("#66e6ff"))
 	_halo = OmniLight3D.new()
 	_halo.light_color = Color("#7fe4ff")
 	_halo.light_energy = 0.0
@@ -172,6 +202,18 @@ func build_world() -> void:
 	cam.sway = 0.1
 
 
+func _make_bubble(parent: Node, color: Color) -> MeshInstance3D:
+	var globe := SphereMesh.new()
+	globe.radius = 1.0
+	globe.height = 2.0
+	globe.radial_segments = 32
+	globe.rings = 16
+	var bubble := Shapes.instance(parent, globe, Decor.shader("bubble", {"color": color}))
+	bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bubble.visible = false
+	return bubble
+
+
 func _at(x: float, y: float) -> Vector3:
 	return Vector3(x - (COLS - 1) * 0.5, 0.0, y - (ROWS - 1) * 0.5)
 
@@ -179,12 +221,16 @@ func _at(x: float, y: float) -> Vector3:
 func _build_city() -> void:
 	Decor.plane(world, Vector2(150, 130), Vector3(0, 0, -10), Decor.shader("city_ground", {"half_size": Vector2(7.5, 5.5)}))
 	Decor.put(world, "city_blocks", Vector3.ZERO)
-	# Virüs yuvası: ışıklı zemin ve lazer kapı.
+	# Karantina merkezi: koyu zemin, kapısında bariyer, arka çatısında tabela.
 	var plate := BoxMesh.new()
 	plate.size = Vector3(3.0, 0.03, 1.0)
-	Shapes.instance(world, plate, Assets.tinted("emit", Color("#ff4f9a")), Vector3(0, 0.015, 0.0))
-	for i in 3:
-		Shapes.rod(world, Vector3(-0.48, 0.14 + 0.18 * i, -1.42), Vector3(0.48, 0.14 + 0.18 * i, -1.42), 0.045, Assets.tinted("emit", Color("#ff7ec0")))
+	Shapes.instance(world, plate, Assets.tinted("satin", Color("#0d6a78")), Vector3(0, 0.015, 0.0))
+	var gate := Decor.put(world, "boom_gate", _at(DOOR.x, DOOR.y) + Vector3(-0.60, 0, 0.62))
+	_gate_arm = gate.find_child("Arm", true, false) as Node3D
+	var sign_board := TextBoard.create("KARANTİNA", {"width": 2.9, "letter": 0.42, "min_height": 0.52, "pad": 0.12, "color": Color("#12a876"), "ink": Color.WHITE, "depth": 0.12, "radius": 0.18})
+	sign_board.position = _at(7, 4) + Vector3(0, 0.96, 0.02)
+	sign_board.rotation.x = -deg_to_rad(VIEW_TILT - 6.0)
+	world.add_child(sign_board)
 	# Tünel ağızları
 	for side: float in [-1.0, 1.0]:
 		var ring := TorusMesh.new()
@@ -243,11 +289,8 @@ func _drive(delta: float) -> void:
 func _build_dots() -> void:
 	for y in ROWS:
 		for x in COLS:
-			var mark: String = MAP[y][x]
-			if mark == ".":
+			if MAP[y][x] == ".":
 				_dot_spots.append(Vector2i(x, y))
-			elif mark == "o":
-				_shields[Vector2i(x, y)] = Decor.put(world, "power_shield", _at(x, y) + Vector3(0, 0.55, 0), 0, 1.25)
 	_dot_field = MultiMesh.new()
 	_dot_field.transform_format = MultiMesh.TRANSFORM_3D
 	_dot_field.mesh = Assets.mesh("bit_dot")
@@ -266,9 +309,40 @@ func _fill_dots() -> void:
 	_dots.clear()
 	for i in _dot_spots.size():
 		_dots[_dot_spots[i]] = i
-	for cell: Vector2i in _shields:
-		_dots[cell] = -1
-		(_shields[cell] as Node3D).visible = true
+
+
+## Güncelleme paketi: paraşüte asılı kalkan ve ineceği yeri uzaktan gösteren ışık sütunu.
+func _build_parcel() -> void:
+	_parcel = Node3D.new()
+	world.add_child(_parcel)
+	_parcel_shield = Decor.put(_parcel, "power_shield", Vector3.ZERO, 0, 1.25)
+	_chute = Decor.put(_parcel, "parachute", Vector3.ZERO, 0, 1.15)
+	var column := CylinderMesh.new()
+	column.top_radius = 0.62
+	column.bottom_radius = 0.46
+	column.height = 4.4
+	column.radial_segments = 28
+	column.rings = 1
+	column.cap_top = false
+	column.cap_bottom = false
+	_beacon = Shapes.instance(world, column, Decor.shader("beacon", {"color": MINT}))
+	_beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_target = _make_hoop(0.58, 0.72)
+	_parcel.visible = false
+	_beacon.visible = false
+
+
+## Yerde duran ışıklı halka.
+func _make_hoop(inner: float, outer: float) -> MeshInstance3D:
+	var torus := TorusMesh.new()
+	torus.inner_radius = inner
+	torus.outer_radius = outer
+	torus.rings = 32
+	torus.ring_segments = 6
+	var hoop := Shapes.instance(world, torus, Assets.tinted("emit", MINT))
+	hoop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hoop.visible = false
+	return hoop
 
 
 func _make_virus(info: Dictionary) -> Virus:
@@ -281,10 +355,14 @@ func _make_virus(info: Dictionary) -> Virus:
 	for part in Assets.meshes_in(virus.model):
 		if part.name == "Body":
 			virus.shell.append(part)
+	virus.pale = Decor.solid((info.color as Color).lerp(Color.WHITE, 0.62), 0.3)
+	virus.pale.emission_enabled = true
+	virus.pale.emission = info.color
+	virus.pale.emission_energy_multiplier = 0.22
+	virus.bubble = _make_bubble(world, MINT)
+	virus.mark = _make_hoop(0.44, 0.56)
 	virus.phase = randf() * TAU
-	virus.cell = info.spawn
-	virus.next = info.spawn
-	virus.dir = UP
+	virus.enter_den()
 	virus.wait = float(info.delay) * _step + 0.8
 	return virus
 
@@ -313,7 +391,7 @@ func go_to_play_view(seconds: float) -> void:
 		hero.hop_to(start, 2.4, 0.7, Vector3(0.7, 0, 1))
 		hero.create_tween().tween_property(hero, "scale", Vector3.ONE * HERO_SIZE, 0.7)
 	)
-	# Virüsler sırayla yuvalarına zıplar.
+	# Virüsler sırayla karantinaya zıplar.
 	for i in _viruses.size():
 		after(0.2 + 0.22 * i, _jump_home.bind(_viruses[i]))
 
@@ -321,13 +399,22 @@ func go_to_play_view(seconds: float) -> void:
 func _jump_home(virus: Virus) -> void:
 	Sound.play_sfx("boing", 0.9 + 0.1 * _viruses.find(virus), -5.0)
 	var from := virus.root.position
-	var to := _at(virus.info.spawn.x, virus.info.spawn.y)
+	var to := _nest(virus)
 	var tween := virus.root.create_tween()
 	tween.tween_method(func(t: float) -> void:
 		virus.root.position = from.lerp(to, t) + Vector3(0, 9.0 * t * (1.0 - t), 0)
 		virus.root.rotation.y = t * TAU
 		virus.root.scale = Vector3.ONE * lerpf(1.6, VIRUS_SIZE, t)
 	, 0.0, 1.0, 0.95).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _aside(virus: Virus) -> float:
+	return float(virus.info.aside) if _viruses.size() == VIRUSES.size() else 0.0
+
+
+## Virüsün karantinadaki yeri
+func _nest(virus: Virus) -> Vector3:
+	return _at(virus.info.spawn.x + _aside(virus), virus.info.spawn.y)
 
 
 func start_play() -> void:
@@ -343,12 +430,15 @@ func start_play() -> void:
 func stop_play() -> void:
 	_gauge.visible = false
 	_shield_left = 0.0
+	_show_parcel(false)
 	hero.basis = Basis(Vector3.UP, 0.0).scaled(Vector3.ONE * HERO_SIZE)
 	hero.visible = true
 	hero.play(&"idle")
 	frame_hero(0.0, 0.72, 1.1, 6.0)
 	for virus in _viruses:
 		Fx.puff(world, virus.root.position + Vector3(0, 0.5, 0), 8, 0.4, virus.info.color)
+		virus.bubble.visible = false
+		virus.mark.visible = false
 		virus.root.create_tween().tween_property(virus.root, "scale", Vector3.ONE * 0.01, 0.25)
 
 
@@ -364,13 +454,9 @@ func _tile(cell: Vector2i) -> String:
 	return "1" if cell.y < 0 or cell.y >= ROWS else String(MAP[cell.y][posmod(cell.x, COLS)])
 
 
-func _player_can(cell: Vector2i) -> bool:
+## Sokak mı? Duvara ve karantinaya kimse kendi isteğiyle giremez.
+func _open(cell: Vector2i) -> bool:
 	return not _tile(cell) in ["1", "-", "G"]
-
-
-func _virus_can(cell: Vector2i, door: bool) -> bool:
-	var mark := _tile(cell)
-	return mark != "1" and (door or not mark in ["-", "G"])
 
 
 func tick(delta: float) -> void:
@@ -385,6 +471,7 @@ func tick(delta: float) -> void:
 				if virus.status == "scared":
 					virus.status = "normal"
 			hero.speed_scale = 1.0
+	_move_parcel(delta)
 	_combo_left -= delta
 	if _combo_left <= 0.0:
 		_combo = 0
@@ -408,9 +495,9 @@ func _move_player(delta: float) -> void:
 	var left := delta / _step
 	while left > 0.0:
 		if not _player.moving:
-			if _player_can(_player.cell + _wish):
+			if _open(_player.cell + _wish):
 				_player.start(_wrap(_player.cell + _wish), _wish)
-			elif _player_can(_player.cell + _player.dir):
+			elif _open(_player.cell + _player.dir):
 				_player.start(_wrap(_player.cell + _player.dir), _player.dir)
 			else:
 				break
@@ -429,20 +516,18 @@ func _move_player(delta: float) -> void:
 
 func _arrive() -> void:
 	var cell := _player.cell
-	if not _dots.has(cell):
-		return
-	var index: int = _dots[cell]
-	_dots.erase(cell)
 	var at := _at(cell.x, cell.y) + Vector3(0, 0.5, 0)
-	if index >= 0:
-		_dot_size[index] = 0.0
-		Sound.play_sfx("dot%d" % (_combo % 5), 1.0 + 0.02 * minf(_combo, 20), -5.0)
-		_combo += 1
-		_combo_left = 0.5
-		Fx.stars(world, at, 3, 1.8, 0.12)
-		gain(1.0)
-	else:
-		_take_shield(cell, at)
+	if cell == _parcel_cell and _fall <= 0.0:
+		_take_shield(at)
+	if not playing() or not _dots.has(cell):
+		return
+	_dot_size[_dots[cell]] = 0.0
+	_dots.erase(cell)
+	Sound.play_sfx("dot%d" % (_combo % 5), 1.0 + 0.02 * minf(_combo, 20), -5.0)
+	_combo += 1
+	_combo_left = 0.5
+	Fx.stars(world, at, 3, 1.8, 0.12)
+	gain(1.0)
 	if _dots.is_empty() and playing():
 		Voice.say("maze_done")
 		Sound.play_sfx("tada")
@@ -451,18 +536,66 @@ func _arrive() -> void:
 		_fill_dots()
 
 
-func _take_shield(cell: Vector2i, at: Vector3) -> void:
-	(_shields[cell] as Node3D).visible = false
+## Paket gökten iner; alınmazsa yerinde bekler, kalkanın süresi bitince yenisi yola çıkar.
+func _move_parcel(delta: float) -> void:
+	if _parcel_cell != NOWHERE:
+		if _fall > 0.0:
+			_fall = maxf(0.0, _fall - delta / FALL_TIME)
+			if _fall <= 0.0:
+				_land()
+	elif _shield_left <= 0.0:
+		_next_drop -= delta
+		if _next_drop <= 0.0:
+			_send_parcel()
+
+
+func _send_parcel() -> void:
+	var here := _player.nearest()
+	var spots: Array[Vector2i] = DROPS.filter(func(cell: Vector2i) -> bool: return Vector2(cell).distance_to(Vector2(here)) > 3.5)
+	_parcel_cell = DROPS[0] if _drops == 0 else spots.pick_random()
+	_drops += 1
+	_fall = 1.0
+	_show_parcel(true)
+	_beacon.position = _at(_parcel_cell.x, _parcel_cell.y) + Vector3(0, 2.2, 0)
+	_target.position = _at(_parcel_cell.x, _parcel_cell.y) + Vector3(0, 0.06, 0)
+	_chute.visible = true
+	_chute.scale = Vector3.ONE * 1.15
+	_chute.position = Vector3.ZERO
+	Sound.play_sfx("whoosh", 0.8, -4.0)
+	Voice.say("maze_update")
+
+
+func _land() -> void:
+	var at := _at(_parcel_cell.x, _parcel_cell.y)
+	Sound.play_sfx("land", 1.1, -4.0)
+	Fx.ring(world, at + Vector3(0, 0.1, 0), 1.7, MINT, 0.5, true)
+	Fx.puff(world, at + Vector3(0, 0.2, 0), 8, 0.3, Color.WHITE)
+	var tween := _chute.create_tween()
+	tween.tween_property(_chute, "scale", Vector3(1.5, 0.14, 1.5), 0.28).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(_chute, "scale", Vector3.ONE * 0.001, 0.22).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+	tween.tween_callback(_chute.hide)
+
+
+func _show_parcel(on: bool) -> void:
+	_parcel.visible = on
+	_beacon.visible = on
+	_target.visible = on
+
+
+func _take_shield(at: Vector3) -> void:
+	_show_parcel(false)
+	_parcel_cell = NOWHERE
+	_next_drop = 1.6 + 0.8 * skill
 	Sound.play_sfx("power")
 	Sound.buzz(35)
 	Voice.say("maze_shield")
 	_shield_left = _shield_time
-	Fx.ring(world, at, 3.4, Color("#7fe9ff"), 0.6, true)
+	Fx.ring(world, at, 3.4, MINT, 0.6, true)
 	Fx.stars(world, at, 16, 4.0, 0.24, Color("#9af0ff"))
 	hero.mood("happy", 2.0)
 	hero.speed_scale = 1.25
 	for virus in _viruses:
-		if virus.status != "returning":
+		if virus.status == "normal":
 			virus.status = "scared"
 			if not virus.in_den:
 				virus.turn_back()
@@ -473,11 +606,20 @@ func _take_shield(cell: Vector2i, at: Vector3) -> void:
 
 
 func _move_virus(virus: Virus, delta: float) -> void:
+	if virus.status == "caught":
+		virus.ride += delta / RIDE_TIME
+		if virus.ride >= 1.0:
+			_lock_up(virus)
+		return
+	virus.flee = maxf(0.0, virus.flee - delta)
 	if virus.wait > 0.0:
 		virus.wait -= delta
+		if virus.wait <= 0.0 and virus.status == "locked":
+			virus.status = "normal"
+			Sound.play_sfx("pop", 0.8, -8.0)
+			Fx.puff(world, virus.root.position + Vector3(0, 0.5, 0), 8, 0.32, MINT)
 		return
-	var pace := _virus_step * (1.7 if virus.status == "scared" and not virus.in_den else (0.55 if virus.status == "returning" else 1.0))
-	var left := delta / pace
+	var left := delta / (_virus_step * (1.7 if virus.status == "scared" and not virus.in_den else 1.0))
 	while left > 0.0:
 		if not virus.moving and not _choose(virus):
 			break
@@ -495,28 +637,16 @@ func _move_virus(virus: Virus, delta: float) -> void:
 func _choose(virus: Virus) -> bool:
 	var here := virus.cell
 	if virus.in_den:
-		if here.y <= DEN_EXIT.y:
+		if here.y >= DEN_EXIT.y:
 			virus.in_den = false
 			virus.dir = LEFT if randf() < 0.5 else RIGHT
 		else:
-			var way := Vector2i(signi(DEN_EXIT.x - here.x), 0) if here.x != DEN_EXIT.x else UP
+			var way := Vector2i(signi(DEN_EXIT.x - here.x), 0) if here.x != DEN_EXIT.x else DOWN
 			virus.start(here + way, way)
 			return true
-	if virus.status == "returning":
-		if here == DEN_HOME:
-			virus.in_den = true
-			virus.wait = 1.6
-			virus.status = "normal"
-			Fx.puff(world, _at(here.x, here.y) + Vector3(0, 0.5, 0), 8, 0.35, virus.info.color)
-			return false
-		var way := _route(here, DEN_HOME)
-		if way == Vector2i.ZERO:
-			return false
-		virus.start(_wrap(here + way), way)
-		return true
 	var moves: Array[Vector2i] = []
 	for way in DIRS:
-		if _virus_can(_wrap(here + way), false):
+		if _open(_wrap(here + way)):
 			moves.append(way)
 	if moves.is_empty():
 		return false
@@ -525,7 +655,7 @@ func _choose(virus: Virus) -> bool:
 		ahead = moves
 	var target := _player.nearest()
 	var chosen: Vector2i = ahead[0]
-	if virus.status == "scared":
+	if virus.status == "scared" or virus.flee > 0.0:
 		chosen = _toward(here, ahead, target, true)
 	else:
 		match String(virus.info.mind):
@@ -553,29 +683,28 @@ func _toward(here: Vector2i, ways: Array, target: Vector2i, away: bool = false) 
 	return best
 
 
-## Hedefe giden en kısa yolun ilk adımı (yol yoksa sıfır).
-func _route(from: Vector2i, target: Vector2i) -> Vector2i:
+## Hedeflerin en yakınına giden kısa yolun ilk adımı (yol yoksa sıfır).
+func _first_step(from: Vector2i, goals: Dictionary) -> Vector2i:
 	var first := {from: Vector2i.ZERO}
 	var queue: Array[Vector2i] = [from]
 	var head := 0
 	while head < queue.size():
 		var cell := queue[head]
 		head += 1
-		if cell == target:
-			break
+		if goals.has(cell) and cell != from:
+			return first[cell]
 		for way in DIRS:
 			var next := _wrap(cell + way)
-			if first.has(next) or not _virus_can(next, true):
-				continue
-			first[next] = way if cell == from else first[cell]
-			queue.append(next)
-	return first.get(target, Vector2i.ZERO)
+			if not first.has(next) and _open(next):
+				first[next] = way if cell == from else first[cell]
+				queue.append(next)
+	return Vector2i.ZERO
 
 
 func _check_touch() -> void:
 	var me := _player.spot()
 	for virus in _viruses:
-		if virus.status == "returning":
+		if virus.status == "caught" or virus.status == "locked":
 			continue
 		var it := virus.spot()
 		if Vector2(me.x - it.x, me.y - it.y).length() > TOUCH:
@@ -587,13 +716,15 @@ func _check_touch() -> void:
 			return
 
 
+## Yakalanan virüs balona kapanır ve karantinaya uçar.
 func _catch(virus: Virus) -> void:
-	virus.status = "returning"
+	virus.status = "caught"
+	virus.from = virus.root.position
+	virus.ride = 0.0
 	var at := virus.root.position + Vector3(0, 0.6, 0)
 	Sound.play_sfx("eat")
 	Sound.play_sfx("coin", 1.1, -4.0)
 	Sound.buzz(40)
-	Voice.chirp("maze_caught")
 	Fx.puff(world, at, 14, 0.45, virus.info.color, 2.6)
 	Fx.stars(world, at, 16, 4.6, 0.26)
 	Fx.ring(world, at, 1.7, Color.WHITE, 0.45)
@@ -602,12 +733,24 @@ func _catch(virus: Virus) -> void:
 	gain(4.0, at, 2)
 
 
-## Virüs değdi: kahramanın başı döner, virüs yuvasına kaçar.
+func _lock_up(virus: Virus) -> void:
+	virus.enter_den()
+	virus.status = "locked"
+	virus.wait = 6.4 - 0.6 * skill
+	virus.aside = _aside(virus)
+	Sound.play_sfx("pop", 1.2, -2.0)
+	Voice.chirp("maze_caught")
+	Fx.ring(world, _nest(virus) + Vector3(0, 0.5, 0), 1.3, MINT, 0.4)
+	Fx.stars(world, _nest(virus) + Vector3(0, 0.6, 0), 8, 3.0, 0.2, MINT)
+
+
+## Virüs değdi: kahramanın başı döner, virüs kıkırdayıp uzaklaşır.
 func _bump_into(virus: Virus) -> void:
 	miss()
 	_dizzy = 1.1
 	_safe = 3.6
-	virus.status = "returning"
+	virus.flee = 3.0
+	virus.turn_back()
 	Sound.play_sfx("hurt")
 	if mistakes % 2 == 1:
 		Voice.say("maze_hit")
@@ -660,14 +803,14 @@ func key_down(key: Key) -> void:
 		_wish = keys[key]
 
 
-## El işareti, en yakın veriye doğru kaydırma hareketi yapar.
+## El işareti, inen kalkana ya da en yakın veriye doğru kaydırma hareketi yapar.
 func hint_spot() -> Variant:
 	if _player.moving:
 		return null
-	for way in DIRS:
-		if _player_can(_player.cell + way):
-			return cam.to_screen(hero.position) + Vector2(way) * (60.0 + 220.0 * fmod(_time * 0.8, 1.0))
-	return null
+	var way := _first_step(_player.cell, {_parcel_cell: true} if _parcel_cell != NOWHERE else _dots)
+	if way == Vector2i.ZERO:
+		return null
+	return cam.to_screen(hero.position) + Vector2(way) * (60.0 + 220.0 * fmod(_time * 0.8, 1.0))
 
 
 # ---------------------------------------------------------------------------
@@ -697,11 +840,9 @@ func ambient(delta: float) -> void:
 		var wave := sin(_time * 3.2 + (cell.x + cell.y) * 0.55)
 		var basis := Basis(Vector3.UP, _time * 1.4 + cell.x).scaled(Vector3.ONE * maxf(0.001, _dot_size[i]) * (1.02 + 0.10 * wave))
 		_dot_field.set_instance_transform(i, Transform3D(basis, _at(cell.x, cell.y) + Vector3(0, 0.36 + 0.05 * wave, 0)))
-	for cell: Vector2i in _shields:
-		var shield: Node3D = _shields[cell]
-		shield.rotation = Vector3(-0.75, sin(_time * 2.2 + cell.x) * 0.5, 0)
-		shield.position.y = 0.62 + 0.08 * sin(_time * 3.0 + cell.y)
-		shield.scale = Vector3.ONE * (1.25 + 0.10 * sin(_time * 4.0))
+	if _parcel.visible:
+		_swing_parcel()
+	_show_gate(delta)
 	if state == State.PLAYING:
 		_show_player(delta)
 		for virus in _viruses:
@@ -740,25 +881,58 @@ func _show_player(delta: float) -> void:
 		hero.play(&"idle")
 
 
+func _swing_parcel() -> void:
+	var sway := sin(_time * 2.7) * minf(1.0, _fall * 4.0)
+	_parcel.position = _at(_parcel_cell.x, _parcel_cell.y) + Vector3(0.35 * sway, 0.62 + FALL_HEIGHT * _fall + 0.07 * sin(_time * 3.0), 0)
+	_parcel.rotation.z = -0.16 * sway
+	_parcel_shield.rotation = Vector3(-0.75, sin(_time * 2.2) * 0.5, 0)
+	_parcel_shield.scale = Vector3.ONE * (1.25 + 0.10 * sin(_time * 4.0))
+	_target.scale = Vector3.ONE * (1.0 + 0.16 * sin(_time * 5.0))
+
+
+## Bariyer, kapıdan bir virüs geçerken kalkar.
+func _show_gate(delta: float) -> void:
+	var passing := false
+	for virus in _viruses:
+		passing = passing or (state == State.PLAYING and virus.moving and virus.in_den and (virus.cell == DOOR or virus.next == DOOR))
+	_gate_open = move_toward(_gate_open, 1.0 if passing else 0.0, delta * 5.0)
+	_gate_arm.rotation.z = 1.25 * smoothstep(0.0, 1.0, _gate_open)
+
+
 func _show_virus(virus: Virus, delta: float) -> void:
 	var spot := virus.spot()
-	virus.root.position = _at(spot.x, spot.y)
-	var bounce := absf(sin(_time * (9.0 if virus.status == "scared" else 6.5) + virus.phase))
-	virus.model.position.y = bounce * 0.10 + (0.25 if virus.status == "returning" else 0.0)
+	var scared := virus.status == "scared"
+	var bubbled := virus.status == "caught" or virus.status == "locked"
+	# Kalkanın süresi biterken virüs şişip söner: birazdan eski hâline dönecek.
+	var blink := scared and _shield_left < WARNING and fmod(_shield_left, 0.4) < 0.2
+	virus.size = lerpf(virus.size, 0.62 if bubbled else (0.74 if scared and not blink else 1.0), 1.0 - exp(-delta * 14.0))
+	var bounce := absf(sin(_time * (9.0 if scared else 6.5) + virus.phase))
+	virus.model.position.y = 0.0 if bubbled else bounce * 0.10
 	virus.model.scale = Vector3(1.0 + 0.05 * (1.0 - bounce), 0.95 + 0.08 * bounce, 1.0 + 0.05 * (1.0 - bounce))
-	virus.yaw = lerp_angle(virus.yaw, 0.0 if virus.wait > 0.0 else _yaw(virus.dir), 1.0 - exp(-delta * 12.0))
-	virus.root.basis = _stand(virus.yaw, VIRUS_SIZE * maxf(0.02, spot.z))
-	virus.model.rotation.z = 0.10 * sin(_time * 26.0) if virus.status == "scared" else 0.06 * sin(_time * 5.0 + virus.phase)
-	var look := virus.status
-	if look == "scared" and _shield_left < WARNING and fmod(_shield_left, 0.4) < 0.2:
-		look = "warning"
+	virus.model.rotation.z = 0.10 * sin(_time * 26.0) if scared else (0.22 if bubbled else 0.06) * sin(_time * 5.0 + virus.phase)
+	if virus.status == "caught":
+		var t := smoothstep(0.0, 1.0, virus.ride)
+		var to := _nest(virus)
+		virus.root.position = virus.from.lerp(to, t) + Vector3(0, (1.5 + 0.16 * virus.from.distance_to(to)) * 4.0 * t * (1.0 - t) + 0.12, 0)
+		virus.yaw += delta * 9.0
+	else:
+		if virus.wait <= 0.0:
+			virus.aside = move_toward(virus.aside, 0.0, delta * 1.6)
+		virus.root.position = _at(spot.x + virus.aside, spot.y) + Vector3(0, 0.12 + 0.05 * sin(_time * 3.0 + virus.phase) if bubbled else 0.0, 0)
+		virus.yaw = lerp_angle(virus.yaw, 0.0 if virus.wait > 0.0 else _yaw(virus.dir), 1.0 - exp(-delta * 12.0))
+	virus.root.basis = _stand(virus.yaw, VIRUS_SIZE * virus.size * maxf(0.02, spot.z))
+	virus.bubble.visible = bubbled
+	if bubbled:
+		virus.bubble.position = virus.root.position + Vector3(0, 0.36, 0.04)
+		virus.bubble.scale = Vector3.ONE * (0.60 + 0.02 * sin(_time * 7.0 + virus.phase))
+	virus.mark.visible = scared and not virus.in_den and spot.z > 0.9
+	virus.mark.position = _at(spot.x, spot.y) + Vector3(0, 0.05, 0)
+	virus.mark.scale = Vector3.ONE * (1.0 + 0.12 * sin(_time * 9.0))
+	var look := "pale" if bubbled or (scared and not blink) else "normal"
 	if look == virus.look:
 		return
 	virus.look = look
 	for part in virus.shell:
-		# Yakalanan virüsün yalnız gözleri yuvaya döner.
-		part.layers = 0 if look == "returning" else 1
-		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if look == "returning" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		part.material_override = _frost if look == "scared" else (_frost_warning if look == "warning" else null)
+		part.material_override = virus.pale if look == "pale" else null
 	if virus.brows != null:
 		virus.brows.visible = look == "normal"

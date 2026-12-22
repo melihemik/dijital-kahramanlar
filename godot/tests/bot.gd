@@ -8,6 +8,8 @@ var wait := 0.0
 var turn := 0
 var spin := 0.0
 var _slipping := false
+## Labirentte bir virüs karantinaya girdi mi?
+var jailed := false
 
 
 func _init(level: Level) -> void:
@@ -87,17 +89,28 @@ func _match(_delta: float) -> void:
 			return
 
 
-## Labirentte en yakın veriye giden yolu izler; sakar oyuncu önce virüsün üstüne yürür.
+## Labirentte en yakın veriye giden yolu izler; inen kalkanı alır, solan virüsleri kovalar.
+## Sakar oyuncu önce virüsün üstüne yürür.
 func _maze(_delta: float) -> void:
 	var player: Variant = game.get("_player")
 	var dots: Dictionary = game.get("_dots")
+	var viruses: Array = game.get("_viruses")
+	var weak := {}
+	for virus: Variant in viruses:
+		jailed = jailed or virus.status == "locked"
+		if virus.status == "scared" and not virus.in_den:
+			weak[virus.nearest()] = true
+	if not weak.is_empty():
+		dots = weak
+	elif game.get("_parcel_cell") != game.get("NOWHERE") and game.get("_fall") <= 0.0:
+		dots = {game.get("_parcel_cell"): true}
 	if clumsy and game.mistakes < 2:
 		dots = {}
-		for virus: Variant in game.get("_viruses"):
+		for virus: Variant in viruses:
 			if not virus.in_den and virus.status == "normal":
 				dots[virus.nearest()] = true
 		if dots.is_empty():
-			# Virüs yuvasından çıkana kadar iki kare arasında gidip gelir.
+			# Virüs karantinadan çıkana kadar iki kare arasında gidip gelir.
 			if wait <= 0.0:
 				wait = 0.4
 				game.set("_wish", -player.dir)
@@ -114,7 +127,7 @@ func _maze(_delta: float) -> void:
 			return
 		for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 			var next: Vector2i = game.call("_wrap", cell + way)
-			if not seen.has(next) and game.call("_player_can", next):
+			if not seen.has(next) and game.call("_open", next):
 				seen[next] = way if cell == here else seen[cell]
 				queue.append(next)
 
