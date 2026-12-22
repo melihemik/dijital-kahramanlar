@@ -358,7 +358,9 @@ func key_down(key: Key) -> void:
 
 
 func hint_spot() -> Variant:
-	return cam.to_screen(_pads[_steps[_at]].node.position + Vector3(0, 0.3, 0)) if _phase == "turn" else null
+	if _phase != "turn":
+		return null
+	return cam.to_screen(_pads[_steps[_at]].node.position + Vector3(0, 0.3, 0))
 
 
 func ambient(delta: float) -> void:

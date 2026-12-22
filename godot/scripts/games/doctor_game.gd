@@ -320,11 +320,11 @@ func _add_crack(at: Vector2) -> void:
 	node.position = Vector3(at.x, at.y, 0)
 	node.rotation.z = randf_range(-0.6, 0.6)
 	var paint := Assets.glowing("gloss", Color("#eaf6ff"), 0.6)
-	var points := [Vector3(-0.24, 0.10, 0), Vector3(-0.10, -0.05, 0), Vector3(0.0, 0.08, 0), Vector3(0.11, -0.06, 0), Vector3(0.25, 0.06, 0)]
-	for i in points.size() - 1:
-		Shapes.rod(node, points[i], points[i + 1], 0.018, paint)
-	Shapes.rod(node, points[1], points[1] + Vector3(-0.05, -0.13, 0), 0.014, paint)
-	Shapes.rod(node, points[3], points[3] + Vector3(0.07, -0.12, 0), 0.014, paint)
+	var corners := [Vector3(-0.24, 0.10, 0), Vector3(-0.10, -0.05, 0), Vector3(0.0, 0.08, 0), Vector3(0.11, -0.06, 0), Vector3(0.25, 0.06, 0)]
+	for i in corners.size() - 1:
+		Shapes.rod(node, corners[i], corners[i + 1], 0.018, paint)
+	Shapes.rod(node, corners[1], corners[1] + Vector3(-0.05, -0.13, 0), 0.014, paint)
+	Shapes.rod(node, corners[3], corners[3] + Vector3(0.07, -0.12, 0), 0.014, paint)
 	_spots.append({"node": node, "left": 1.0})
 	Toyland.grow(node, randf() * 0.2)
 
@@ -759,12 +759,12 @@ func _blow(delta: float) -> void:
 		return
 	_rub = 0.0
 	var from := _tool.node.position + Vector3(-0.4, 0.3 + randf_range(-0.6, 0.6), randf_range(-0.2, 0.5))
-	var streak := Shapes.rod(world, Vector3.ZERO, Vector3(-0.7, 0, 0), 0.02, Assets.glowing("gloss", Color("#e9fbff"), 0.8))
-	streak.position += from
-	var tween := streak.create_tween()
-	tween.tween_property(streak, "position:x", streak.position.x - 2.6, 0.34)
-	tween.parallel().tween_property(streak, "scale", Vector3(0.2, 0.2, 0.2), 0.34).set_ease(Tween.EASE_IN)
-	tween.tween_callback(streak.queue_free)
+	var gust := Shapes.rod(world, Vector3.ZERO, Vector3(-0.7, 0, 0), 0.02, Assets.glowing("gloss", Color("#e9fbff"), 0.8))
+	gust.position += from
+	var tween := gust.create_tween()
+	tween.tween_property(gust, "position:x", gust.position.x - 2.6, 0.34)
+	tween.parallel().tween_property(gust, "scale", Vector3(0.2, 0.2, 0.2), 0.34).set_ease(Tween.EASE_IN)
+	tween.tween_callback(gust.queue_free)
 
 
 func hint_spot() -> Variant:

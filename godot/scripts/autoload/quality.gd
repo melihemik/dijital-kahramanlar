@@ -103,8 +103,8 @@ func apply() -> void:
 	var viewport := get_viewport()
 	if viewport == null:
 		return
-	viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
-	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if level == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
+	# Telefon ekran kartlarında 2x kenar yumuşatma neredeyse bedavadır; en düşük kademede de kalır.
+	viewport.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
 	viewport.scaling_3d_scale = 0.5 if _lean else [0.7, 0.9, 1.0][level]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][level], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([
@@ -119,7 +119,6 @@ func apply() -> void:
 
 func _apply_world(world: WorldEnvironment, sun: DirectionalLight3D) -> void:
 	if is_instance_valid(world) and world.environment != null:
-		world.environment.ssao_enabled = level >= 2
 		world.environment.glow_enabled = level >= 1
 	if is_instance_valid(sun):
 		sun.shadow_blur = 1.6 if level >= 1 else 1.0

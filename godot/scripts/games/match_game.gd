@@ -54,6 +54,7 @@ static var _picture_mesh: QuadMesh
 func setup() -> void:
 	var plan: Array = PLAN[skill - 1]
 	goal = float(plan[0] + plan[1])
+	finale = 2.6
 
 
 func build_world() -> void:
@@ -290,12 +291,12 @@ func _celebrate(first: Tile, second: Tile) -> void:
 	# İlk yanlışlar bedavadır; çok deneme yıldız yolunu biraz yavaşlatır.
 	var worth := clampf(1.0 - 0.10 * maxi(0, _misses - 1), 0.5, 1.0)
 	_misses = 0
+	gain(worth, middle + Vector3(0, 0.3, 0.6))
 	if _found >= _pairs:
 		_phase = "complete"
 		_board_done()
 	else:
 		_busy = false
-	gain(worth, middle + Vector3(0, 0.3, 0.6))
 
 
 func _board_done() -> void:
@@ -311,7 +312,7 @@ func _board_done() -> void:
 			)
 	)
 	if not again:
-		finish(2.6)
+		finish(finale)
 		return
 	after(maxf(2.2, Voice.seconds(last_line) + 0.4), _next_board)
 

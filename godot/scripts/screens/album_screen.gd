@@ -7,7 +7,6 @@ signal back_requested
 const CELL := Vector2(250, 246)
 
 var _row: SwipeRow
-var _card: TipCard
 var _veil: Control
 var _spots := {}
 
@@ -19,11 +18,11 @@ func _ready() -> void:
 	var area := Control.new()
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(Safe.fit(area))
-	var back := ToyButton.round_icon("left", "purple", 128)
-	back.focus_mode = Control.FOCUS_NONE
-	back.pressed.connect(func() -> void: back_requested.emit())
-	area.add_child(back)
-	back.size = back.get_combined_minimum_size()
+	var leave := ToyButton.round_icon("left", "purple", 128)
+	leave.focus_mode = Control.FOCUS_NONE
+	leave.pressed.connect(func() -> void: back_requested.emit())
+	area.add_child(leave)
+	leave.size = leave.get_combined_minimum_size()
 	var title := PopText.create("ÇIKARTMALARIM", 108, Color.WHITE, Color("#8f2d08"))
 	title.name = "Title"
 	area.add_child(title)

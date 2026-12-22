@@ -62,7 +62,8 @@ func _build() -> void:
 			_put("tent_b", 0.75, -1.35, -14, 1.22)
 			var colors: Array = Pal.CONFETTI
 			for i in 6:
-				var ball := _tint("balloon", -1.25 + 0.42 * (i % 3) + 0.15 * (i / 3), -0.7 - 0.25 * (i % 2), colors[i % colors.size()], 0, 0.9, 1.75 + 0.55 * (i / 3) + 0.22 * (i % 2))
+				var row := floorf(i / 3.0)
+				var ball := _tint("balloon", -1.25 + 0.42 * (i % 3) + 0.15 * row, -0.7 - 0.25 * (i % 2), colors[i % colors.size()], 0, 0.9, 1.75 + 0.55 * row + 0.22 * (i % 2))
 				_bob(ball, 0.08, 1.3)
 			_put("gift", -1.0, -0.55, 20, 0.95)
 			_put("bush_a", 1.85, -0.35, 0, 0.6)
@@ -92,7 +93,7 @@ func _build() -> void:
 			_put("vault", 0.1, -1.1, 0, 0.94)
 			_put("chest", 1.75, -0.45, -24, 0.62)
 			for i in 5:
-				var coin := _put("coin", -1.35 + 0.16 * (i % 3), -0.35 + 0.28 * (i / 3), 30 * i, 0.55, 0.12 + 0.10 * (i % 2))
+				var coin := _put("coin", -1.35 + 0.16 * (i % 3), -0.35 + 0.28 * floorf(i / 3.0), 30 * i, 0.55, 0.12 + 0.10 * (i % 2))
 				coin.rotation.x = 1.35
 			_spin(_bob(_put("star", -1.35, -0.6, 0, 0.7, 1.15)), 1.4)
 			_put("bush_a", -1.95, -1.4, 0, 0.75)

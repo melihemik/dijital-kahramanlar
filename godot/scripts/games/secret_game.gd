@@ -39,7 +39,6 @@ var _friends: Array[Friend] = []
 var _spy: Node3D
 var _spy_out := 0.0
 var _spy_goal := 0.0
-var _arrows: Array[Node3D] = []
 var _prompt: Prompt
 var _time := 0.0
 

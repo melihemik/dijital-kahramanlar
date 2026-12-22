@@ -37,7 +37,6 @@ var _yes: ToyButton
 var _no: ToyButton
 var _buttons: Control
 var _prompt: Prompt
-var _glow := 0.0
 var _hall: OmniLight3D
 var _time := 0.0
 

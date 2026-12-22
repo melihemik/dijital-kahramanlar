@@ -244,7 +244,10 @@ func _place(scene: String, item: Array, way: String) -> void:
 func shoot() -> Texture2D:
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	for i in 3:
-		await RenderingServer.frame_post_draw if DisplayServer.get_name() != "headless" else get_tree().process_frame
+		if DisplayServer.get_name() == "headless":
+			await get_tree().process_frame
+		else:
+			await RenderingServer.frame_post_draw
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var image := get_texture().get_image() if DisplayServer.get_name() != "headless" else null
 	if image == null:

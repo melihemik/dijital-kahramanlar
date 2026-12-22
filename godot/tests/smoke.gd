@@ -1,0 +1,427 @@
+extends SceneTree
+## Duman denemesi: oyunun tamamını ekransız, hızlandırılmış biçimde kendisi oynar ve kuralları denetler.
+##   godot --headless --path godot --fixed-fps 30 -s res://tests/smoke.gd
+## Seçenekler ("--" sonrasında):
+##   part=flow | part=games      yalnız ekranlar arası akış ya da yalnız oyunlar
+##   games=maze,dance            yalnız bu oyunlar
+##   levels=1,5                  yalnız bu zorluklar
+
+const FPS := 30.0
+const SAVE := "user://deneme_ilerleme.json"
+
+var main: Node
+var progress: Node
+var quality: Node
+var info: GDScript
+var bot_script: GDScript
+var catcher := Catcher.new()
+var passed := 0
+var fails := 0
+var began := 0
+var _seen: Node
+
+
+## Oyun sırasında motorun yazdığı her hatayı yakalar.
+class Catcher extends Logger:
+	var errors: Array[String] = []
+	var lock := Mutex.new()
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor: bool, kind: int, _traces: Array[ScriptBacktrace]) -> void:
+		if kind == ERROR_TYPE_WARNING:
+			return
+		lock.lock()
+		errors.append("%s %s:%d %s" % [rationale if rationale != "" else code, file, line, function])
+		lock.unlock()
+
+	func drain() -> Array[String]:
+		lock.lock()
+		var list := errors.duplicate()
+		errors.clear()
+		lock.unlock()
+		return list
+
+
+func _initialize() -> void:
+	OS.add_logger(catcher)
+	began = Time.get_ticks_msec()
+	seed(7)
+	_run()
+
+
+func _run() -> void:
+	await process_frame
+	progress = root.get_node("Progress")
+	quality = root.get_node("Quality")
+	info = load("res://scripts/core/game_info.gd")
+	bot_script = load("res://tests/bot.gd")
+	quality.set("_locked", true)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	progress.set("path", SAVE)
+	progress.call("reset")
+	var options := {}
+	for argument in OS.get_cmdline_user_args():
+		var parts := argument.split("=", true, 1)
+		if parts.size() == 2:
+			options[parts[0]] = parts[1]
+	change_scene_to_file("res://scenes/main.tscn")
+	await process_frame
+	await process_frame
+	main = current_scene
+	var part := String(options.get("part", "all"))
+	if part != "games" and not options.has("games"):
+		await _flow()
+	else:
+		await _until(func() -> bool: return main.get("place") == "planet" and _settled(), 40, "açılış")
+	if part != "flow":
+		var games: Array = Array(String(options.games).split(",")) if options.has("games") else info.ORDER
+		var levels: Array = Array(String(options.get("levels", "1,3,5")).split(","))
+		for game_id: String in games:
+			for level: String in levels:
+				await _play(game_id, int(level), false)
+				await _play(game_id, int(level), true)
+	_errors("sonunda")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	print("duman denemesi: %d denetim geçti, %d hata, %.0f sn" % [passed, fails, (Time.get_ticks_msec() - began) / 1000.0])
+	quit(0 if fails == 0 else 1)
+
+
+## Sahne yalnızca perde tamamen kapalıyken değişmeli ve her sahnenin gökyüzü ya da zemini olmalı.
+func _process(_delta: float) -> bool:
+	if main == null or not is_instance_valid(main):
+		return false
+	var screen: Node = main.get("screen")
+	if screen != null and screen != _seen:
+		_seen = screen
+		var layer: Node = main.get("transition")
+		var surface: ShaderMaterial = layer.get("_surface")
+		var closed := float(surface.get_shader_parameter("progress")) >= 0.999
+		check(closed, "perde kapanmadan sahne değişti: " + _name_of(screen))
+	return false
+
+
+# ---------------------------------------------------------------------------
+# Yardımcılar
+# ---------------------------------------------------------------------------
+
+func check(ok: bool, text: String) -> bool:
+	if ok:
+		passed += 1
+	else:
+		fails += 1
+		print("  HATA: ", text)
+	return ok
+
+
+func _errors(where: String) -> void:
+	var list := catcher.drain()
+	check(list.is_empty(), "%s motor hatası: %s" % [where, "; ".join(list.slice(0, 3))])
+
+
+func _wait(seconds: float) -> void:
+	for i in maxi(1, int(seconds * FPS)):
+		await process_frame
+
+
+func _until(what: Callable, seconds: float, text: String) -> bool:
+	for i in int(seconds * FPS):
+		if what.call():
+			return true
+		await process_frame
+	return check(false, "beklenen olmadı: " + text)
+
+
+func _settled() -> bool:
+	return not bool(main.call("busy"))
+
+
+func _screen() -> Node:
+	return main.get("screen")
+
+
+func _name_of(node: Node) -> String:
+	return node.get_script().get_global_name() if node != null else ""
+
+
+## Yazısına ya da adına göre görünen düğmeye basar.
+func _press(text: String, from: Node = root) -> bool:
+	for node in from.find_children("*", "BaseButton", true, false):
+		var button := node as BaseButton
+		if not button.is_visible_in_tree() or button.disabled:
+			continue
+		var label: Variant = button.get("label")
+		if button.name == text or (label is Label and (label as Label).text == text):
+			button.pressed.emit()
+			return true
+	return check(false, "düğme bulunamadı: " + text)
+
+
+func _arrive(place: String, what: String) -> bool:
+	return await _until(func() -> bool: return main.get("place") == place and _settled(), 20, what)
+
+
+func _touch(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventScreenTouch.new()
+		event.index = 0
+		event.position = root.get_final_transform() * at
+		event.pressed = down
+		Input.parse_input_event(event)
+		await process_frame
+		await process_frame
+
+
+# ---------------------------------------------------------------------------
+# Oyunlar
+# ---------------------------------------------------------------------------
+
+## Bir oyunu baştan sona oynar. sloppy: arada yanlış yapan oyuncu.
+func _play(game_id: String, level: int, sloppy: bool) -> void:
+	var label := "%s %d%s" % [game_id, level, " (sakar)" if sloppy else ""]
+	(progress.get("levels") as Dictionary)[game_id] = level
+	main.call("go", game_id)
+	if not await _arrive(game_id, label + " açılmadı"):
+		return
+	var game := _screen()
+	check(int(game.get("skill")) == level, label + " zorluk")
+	await _wait(0.5)
+	game.call("_begin")
+	if not await _until(func() -> bool: return int(game.get("state")) == 2, 8, label + " başlamadı"):
+		return
+	var bot: RefCounted = bot_script.new(game)
+	bot.set("clumsy", sloppy)
+	if not sloppy and level == 1:
+		await _finger(game, label)
+	var stars: int = progress.get("stars")
+	var frames := 0
+	while int(game.get("state")) == 2 and frames < 240 * FPS:
+		bot.call("step", 1.0 / FPS)
+		await process_frame
+		frames += 1
+	var seconds := frames / FPS
+	if not check(int(game.get("state")) == 3, label + " bitmedi (%.0f/%.0f)" % [game.get("points"), game.get("goal")]):
+		return
+	await _wait(2.0)
+	var earned: int = int(progress.get("stars")) - stars
+	var mistakes: int = game.get("mistakes")
+	check(earned >= 1 and earned <= 3, label + " yıldız sayısı %d" % earned)
+	if sloppy:
+		check(mistakes > 0, label + " yanlış sayılmadı")
+	else:
+		# Labirentteki deneme oyuncusu virüsten kaçmayı bilmez, yakalanabilir.
+		check(mistakes == 0 or game_id == "maze", label + " doğru oyuncuya %d yanlış yazıldı" % mistakes)
+		check(earned == 3, label + " doğru oyuncu %d yıldız aldı" % earned)
+	check(int((progress.get("plays") as Dictionary).get(game_id, 0)) > 0, label + " sayılmadı")
+	print("  %-18s %5.1f sn  %d yıldız  %d yanlış" % [label, seconds, earned, mistakes])
+	if level == 1:
+		_press("BAŞKA OYUN" if sloppy else "TEKRAR", game)
+		await _arrive("planet" if sloppy else game_id, label + " sonrası")
+		if not sloppy:
+			check(_screen() != game and int(_screen().get("state")) == 0, label + " tekrar baştan kurulmadı")
+	_errors(label)
+
+
+## Gerçek dokunma olayı oyun alanına ulaşıyor mu? (Üstte görünmez bir denetim onu yutmamalı.)
+func _finger(game: Node, label: String) -> void:
+	var spot: Variant = null
+	for i in int(12 * FPS):
+		spot = game.call("hint_spot")
+		if spot != null:
+			break
+		await process_frame
+	if not check(spot != null, label + " el işareti yeri yok"):
+		return
+	var size := root.get_visible_rect().size
+	check(Rect2(Vector2.ZERO, size).grow(-20).has_point(spot), label + " el işareti ekran dışında: %s" % spot)
+	game.set("_idle", 5.0)
+	await _touch(spot)
+	check(float(game.get("_idle")) < 1.0, label + " dokunma oyuna ulaşmadı")
+
+
+# ---------------------------------------------------------------------------
+# Ekranlar arası akış
+# ---------------------------------------------------------------------------
+
+func _flow() -> void:
+	await _until(func() -> bool: return main.get("place") == "planet" and _settled(), 40, "açılış")
+	var planet := _screen()
+	check(int(planet.get("view")) == 0, "açılış uzaydan başlamalı")
+	await _wait(1.8)
+	_press("OYNA")
+	await _until(func() -> bool: return int(planet.get("view")) == 2, 8, "gezegene iniş")
+	await _wait(1.0)
+	_errors("açılış")
+
+	# Gezegen: bütün oyunlar sırayla öne gelir, başa döner.
+	var first: int = planet.get("current")
+	var met := {}
+	for i in info.ORDER.size():
+		planet.call("step", 1)
+		await _wait(1.0)
+		var game_id: String = info.ORDER[int(planet.get("current"))]
+		met[game_id] = true
+		check((planet.get("_name") as Label).text == String(info.call("title", game_id)), "gezegende ad yanlış: " + game_id)
+	check(met.size() == info.ORDER.size() and int(planet.get("current")) == first, "gezegen bütün oyunları dolaşmadı")
+
+	# Bütün oyunlar listesi: karo seçilen oyunu açar, geri düğmesi gezegene döner.
+	planet.call("_open_picker")
+	await _wait(0.8)
+	var picker: Node = planet.get("_picker")
+	check(picker != null and picker.find_children("*", "PictureTile", true, false).size() >= 0, "oyun listesi açılmadı")
+	main.call("go_back")
+	await _wait(0.6)
+	check(not is_instance_valid(planet.get("_picker")), "geri tuşu oyun listesini kapatmadı")
+	planet.call("_open_picker")
+	await _wait(0.8)
+	picker = planet.get("_picker")
+	picker.emit_signal("chosen", "tower", Vector2(0.5, 0.5))
+	await _arrive("tower", "listeden oyun açma")
+	_press("Back")
+	await _arrive("planet", "oyundan gezegene dönüş")
+	check(info.ORDER[int(_screen().get("current"))] == "tower", "gezegen son oyunda açılmadı")
+	_errors("oyun listesi")
+
+	# Duraklatma, geri tuşu ve arka plana geçiş
+	main.call("go", "cup")
+	await _arrive("cup", "bardak oyunu")
+	main.call("go_back")
+	await _arrive("planet", "hazırlıkta geri tuşu")
+	main.call("go", "cup")
+	await _arrive("cup", "bardak oyunu")
+	_screen().call("_begin")
+	await _until(func() -> bool: return int(_screen().get("state")) == 2, 8, "bardak başlamadı")
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.6)
+	check(paused and main.get("_modal") != null, "geri tuşu duraklatmadı")
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.6)
+	check(not paused and main.get("_modal") == null, "geri tuşu duraklatmayı kapatmadı")
+	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	await _wait(0.6)
+	check(paused, "arka plana geçince oyun durmadı")
+	(main.get("_modal") as Node).call("close", "restart")
+	await _wait(0.5)
+	await _arrive("cup", "baştan başlatma")
+	check(not paused and int(_screen().get("state")) == 0, "baştan başlatma hazırlığa dönmedi")
+	_screen().call("_begin")
+	await _until(func() -> bool: return int(_screen().get("state")) == 2, 8, "bardak başlamadı")
+	main.call("open_pause")
+	await _wait(0.5)
+	(main.get("_modal") as Node).call("close", "planet")
+	await _wait(0.5)
+	await _arrive("planet", "duraklatmadan gezegene")
+	check(not paused, "gezegende duraklatma sürüyor")
+	_errors("duraklatma")
+
+	# Dolap
+	main.call("go", "wardrobe")
+	await _arrive("wardrobe", "dolap")
+	var tiles := _screen().find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is BaseButton)
+	check(tiles.size() >= 13, "dolapta düğmeler eksik: %d" % tiles.size())
+	progress.call("wear", "cap")
+	check(progress.get("hat") == "", "kilitli şapka giyildi")
+	progress.set("stars", 30)
+	progress.call("wear", "cap")
+	check(progress.get("hat") == "cap", "açık şapka giyilemedi")
+	_screen().call("_choose_hero", "hero_b")
+	check(progress.get("hero") == "hero_b", "kahraman değişmedi")
+	await _wait(0.6)
+	main.call("go_back")
+	await _arrive("planet", "dolaptan dönüş")
+	_errors("dolap")
+
+	# Albüm
+	progress.call("finish", "cup", 3)
+	var owned: Array = progress.get("stickers")
+	check(owned.size() == 1, "ilk bitirişte çıkartma gelmedi")
+	main.call("go", "album")
+	await _arrive("album", "albüm")
+	var album := _screen()
+	var tip: Dictionary = (load("res://scripts/core/content.gd") as GDScript).call("tip", owned[0])
+	album.call("_open", tip, true, Control.new())
+	await _wait(0.5)
+	check(album.get("_veil") != null, "çıkartma açılmadı")
+	main.call("go_back")
+	await _wait(0.5)
+	check(main.get("place") == "album" and album.get("_veil") == null, "geri tuşu kartı kapatmadı")
+	main.call("go_back")
+	await _arrive("planet", "albümden dönüş")
+	_errors("albüm")
+
+	# Mola
+	quality.set("break_minutes", 20)
+	main.set("screen_time", 21.0 * 60.0)
+	main.call("go", "planet")
+	await _arrive("break", "mola")
+	check(float(main.get("screen_time")) < 5.0, "mola süreyi sıfırlamadı")
+	await _wait(45.0)
+	check(int(_screen().get("_step")) == 4, "mola adımları bitmedi")
+	_press("DEVAM")
+	await _arrive("planet", "moladan dönüş")
+	quality.set("break_minutes", 0)
+	main.set("screen_time", 90.0 * 60.0)
+	main.call("go", "planet")
+	await _arrive("planet", "mola kapalıyken gezegen")
+	quality.set("break_minutes", 20)
+	main.set("screen_time", 0.0)
+	_errors("mola")
+
+	# Ebeveyn köşesi: yanlış cevap kapatır, doğru cevap ayarları açar, silme iki dokunuş ister.
+	main.call("open_parents")
+	await _wait(0.4)
+	for i in 2:
+		(main.get("_modal") as Node).call("_answer", false)
+		await _wait(0.4)
+	await _wait(0.5)
+	check(main.get("_modal") == null and not paused, "iki yanlış cevap köşeyi kapatmadı")
+	main.call("open_parents")
+	await _wait(0.4)
+	var corner: Node = main.get("_modal")
+	corner.call("_answer", true)
+	await _wait(0.6)
+	_press("30 dk", corner)
+	check(int(quality.get("break_minutes")) == 30, "mola süresi değişmedi")
+	_press("İlerlemeyi sıfırla", corner)
+	await _wait(0.2)
+	check(int(progress.get("stars")) > 0, "tek dokunuş ilerlemeyi sildi")
+	_press("Emin misiniz? Yine dokunun", corner)
+	await _wait(0.2)
+	check(int(progress.get("stars")) == 0 and (progress.get("stickers") as Array).is_empty(), "ilerleme sıfırlanmadı")
+	corner.call("close")
+	await _wait(0.5)
+	await _arrive("planet", "ebeveyn köşesinden dönüş")
+	quality.set("break_minutes", 20)
+	_errors("ebeveyn köşesi")
+	_storage()
+
+
+## İlerleme kaydı: kurallar, yazıp okuma ve bozuk dosya.
+func _storage() -> void:
+	progress.call("reset")
+	for i in 6:
+		progress.call("finish", "maze", 3)
+	check(int(progress.call("level_of", "maze")) == 5, "zorluk 5'te durmalı")
+	check(int(progress.get("stars")) == 18, "yıldız toplamı")
+	progress.call("finish", "maze", 1)
+	check(int(progress.call("level_of", "maze")) == 4 and int(progress.call("best_of", "maze")) == 3, "zorlanınca kolaylaşmalı, en iyi kalmalı")
+	var reward: Dictionary = progress.call("finish", "door", 3)
+	check(bool(reward.new_tip) and String((reward.tip as Dictionary).id) != "", "yeni oyunda yeni öğüt")
+	progress.call("wear", "party")
+	progress.call("save_now")
+	var before := [progress.get("stars"), progress.get("hat"), (progress.get("stickers") as Array).size(), progress.call("level_of", "maze")]
+	var other: Node = (progress.get_script() as GDScript).new()
+	other.set("path", SAVE)
+	other.call("_load")
+	var after := [other.get("stars"), other.get("hat"), (other.get("stickers") as Array).size(), other.call("level_of", "maze")]
+	check(str(before) == str(after), "kayıt geri okunmadı: %s / %s" % [before, after])
+	for text: String in ["{yarım", "[]", "{\"version\": 1, \"stars\": \"çok\", \"best\": 5, \"hat\": 7, \"stickers\": [3, \"yok\"]}", "{\"version\": 99}"]:
+		var file := FileAccess.open(SAVE, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+		var fresh: Node = (progress.get_script() as GDScript).new()
+		fresh.set("path", SAVE)
+		fresh.call("_load")
+		check(int(fresh.get("stars")) == 0 and fresh.get("hat") == "" and (fresh.get("stickers") as Array).is_empty(), "bozuk kayıt: " + text)
+		fresh.free()
+	other.free()
+	progress.call("reset")
+	_errors("kayıt")

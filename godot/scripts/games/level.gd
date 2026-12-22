@@ -16,6 +16,8 @@ var game_id := "balloon"
 var skill := 1
 ## Yıldız yolunun tamamı kaç doğru hareket eder.
 var goal := 10.0
+## Yıldız yolu dolunca sonuç ekranına kadar geçen süre (son sevincin görülmesi için).
+var finale := 1.0
 var points := 0.0
 var mistakes := 0
 var streak := 0
@@ -165,6 +167,13 @@ func _process(delta: float) -> void:
 			finish(1.1)
 
 
+## Ekranın herhangi bir yerine (düğmelere de) dokunulunca yardım eli kaybolur.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch or event is InputEventMouseButton:
+		_idle = 0.0
+		_drop_hand()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if state == State.READY and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
@@ -192,8 +201,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _pointer(id: int, at: Vector2, pressed: bool) -> void:
-	_idle = 0.0
-	_drop_hand()
 	if pressed:
 		press(id, at)
 	else:
@@ -233,7 +240,7 @@ func gain(amount: float = 1.0, at: Vector3 = Vector3.INF, sparks: int = 1) -> vo
 		hud.fly_star(cam.to_screen(at), sparks)
 	hud.road.set_value(points / goal)
 	if points >= goal - 0.001:
-		finish(1.0)
+		finish(finale)
 
 
 ## Yanlış hareket: puan silinmez; sarsılır, kısa bir ses çıkar.

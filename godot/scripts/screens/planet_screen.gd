@@ -15,8 +15,8 @@ const COUNT := 14
 const STEP := TAU / COUNT
 const SURFACE_EYE := Vector3(0, 2.75, 11.4)
 const SURFACE_LOOK := Vector3(0, 0.95, 0)
-const SPACE_EYE := Vector3(-7.6, -5.2, 40.0)
-const SPACE_LOOK := Vector3(-7.6, -6.9, 0)
+const SPACE_EYE := Vector3(-8.3, -5.2, 40.0)
+const SPACE_LOOK := Vector3(-8.3, -6.9, 0)
 ## Kahramanın yüzeyde durduğu yer: yer işaretinin sol önü.
 const HERO_X := -2.15
 const HERO_Z := 1.75
@@ -54,7 +54,6 @@ var _held := false
 var _press_at := Vector2.ZERO
 var _press_time := 0
 var _moved := 0.0
-var _greeted := false
 var _time := 0.0
 var _wave_in := 4.0
 
@@ -243,7 +242,7 @@ func _paint_sky(weight: float) -> void:
 # ---------------------------------------------------------------------------
 
 func _build_title() -> void:
-	_logo = Decor.put(world, "logo3d", SPACE_EYE + Vector3(-4.0, 1.05, -14.5), 7, 1.12)
+	_logo = Decor.put(world, "logo3d", SPACE_EYE + Vector3(-4.0, 1.05, -14.5), 7, 1.05)
 	_logo.visible = false
 	hero.scale = Vector3.ONE * 2.3
 	hero.position = Vector3(-1.75, _height(1.75), HERO_Z)
@@ -290,14 +289,19 @@ func _show_title() -> void:
 	var letters: Array[Node3D] = []
 	for part in Assets.meshes_in(_logo):
 		letters.append(part)
+	# Harfler okunuş sırasıyla düşer: önce üst satır, soldan sağa.
+	var place := func(letter: Node3D) -> float:
+		var middle := (letter as MeshInstance3D).get_aabb().get_center() + letter.position
+		return middle.x - roundf(middle.y / 1.4) * 100.0
+	letters.sort_custom(func(a: Node3D, b: Node3D) -> bool: return place.call(a) < place.call(b))
 	for i in letters.size():
 		var letter := letters[i]
 		var home := letter.position
 		letter.scale = Vector3.ONE * 0.001
 		letter.position = home + Vector3(0, 1.6, 0)
-		var tween := letter.create_tween().set_parallel(true)
-		tween.tween_property(letter, "scale", Vector3.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.25 + 0.035 * i)
-		tween.tween_property(letter, "position", home, 0.6).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT).set_delay(0.25 + 0.035 * i)
+		var drop := letter.create_tween().set_parallel(true)
+		drop.tween_property(letter, "scale", Vector3.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.25 + 0.035 * i)
+		drop.tween_property(letter, "position", home, 0.6).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT).set_delay(0.25 + 0.035 * i)
 	Decor.bob(_logo, 0.10, 0.8, 2.2)
 	hero.play(&"wave")
 	_buddy.play(&"cheer")
@@ -411,8 +415,8 @@ func _build_ui() -> void:
 	foot.name = "Foot"
 	_hub_ui.add_child(foot)
 	foot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	foot.offset_top = -300
-	foot.offset_bottom = 0
+	foot.offset_top = -312
+	foot.offset_bottom = -12
 	_name = Toy.title("", 104, Color.WHITE, Pal.INK, 0.24)
 	foot.add_child(_name)
 	var row := Toy.hbox(30)

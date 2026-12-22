@@ -51,7 +51,7 @@ func _ready() -> void:
 	hero = Hero.mine()
 	world.add_child(hero)
 	hero.position = Vector3(0, 0, 0.4)
-	cam.place(Vector3(0, 2.4, 9.0), Vector3(0, 1.7, 0), 38)
+	cam.place(Vector3(0, 2.2, 8.6), Vector3(0, 1.22, 0), 38)
 	_build_ui()
 
 

@@ -87,10 +87,21 @@ func _match(_delta: float) -> void:
 			return
 
 
-## Labirentte en yakın veriye (kalkan varken virüse) giden yolu izler.
+## Labirentte en yakın veriye giden yolu izler; sakar oyuncu önce virüsün üstüne yürür.
 func _maze(_delta: float) -> void:
 	var player: Variant = game.get("_player")
 	var dots: Dictionary = game.get("_dots")
+	if clumsy and game.mistakes < 2:
+		dots = {}
+		for virus: Variant in game.get("_viruses"):
+			if not virus.in_den and virus.status == "normal":
+				dots[virus.nearest()] = true
+		if dots.is_empty():
+			# Virüs yuvasından çıkana kadar iki kare arasında gidip gelir.
+			if wait <= 0.0:
+				wait = 0.4
+				game.set("_wish", -player.dir)
+			return
 	if player.moving and (player.t < 0.6 or dots.has(player.next)):
 		return
 	var here: Vector2i = player.next if player.moving else player.cell

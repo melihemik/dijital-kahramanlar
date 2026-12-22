@@ -478,7 +478,9 @@ func key_down(key: Key) -> void:
 
 
 func hint_spot() -> Variant:
-	return cam.to_screen(_place[_target] + Vector3(0, 0.8, 0.5)) if _phase == "guess" else null
+	if _phase != "guess":
+		return null
+	return cam.to_screen(_place[_target] + Vector3(0, 0.8, 0.5))
 
 
 # ---------------------------------------------------------------------------

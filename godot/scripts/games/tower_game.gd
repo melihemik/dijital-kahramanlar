@@ -450,4 +450,6 @@ func ambient(delta: float) -> void:
 
 
 func hint_spot() -> Variant:
-	return cam.to_screen(Vector3(_top_x(), _top() + 1.0, 0)) if _phase == "swing" else null
+	if _phase != "swing":
+		return null
+	return cam.to_screen(Vector3(_top_x(), _top() + 1.0, 0))

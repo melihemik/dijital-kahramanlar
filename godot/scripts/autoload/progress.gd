@@ -8,6 +8,8 @@ const SAVE_PATH := "user://ilerleme.json"
 const VERSION := 1
 const LEVELS := 5
 
+## Denemeler çocuğun kaydına dokunmasın diye değiştirilebilir.
+var path := SAVE_PATH
 var hero := "hero_a"
 var hat := ""
 ## Bugüne kadar toplanan yıldızların toplamı; şapkaları bu açar.
@@ -125,7 +127,7 @@ func touch() -> void:
 
 func save_now() -> void:
 	_dirty = false
-	var draft := SAVE_PATH + ".tmp"
+	var draft := path + ".tmp"
 	var file := FileAccess.open(draft, FileAccess.WRITE)
 	if file == null:
 		return
@@ -135,33 +137,38 @@ func save_now() -> void:
 	}, "\t"))
 	file.close()
 	# Yarım kalan yazma eski kaydı bozmasın.
-	DirAccess.rename_absolute(draft, SAVE_PATH)
+	DirAccess.rename_absolute(draft, path)
 
 
 func _load() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(path):
 		return
 	var reader := JSON.new()
-	if reader.parse(FileAccess.get_file_as_string(SAVE_PATH)) != OK or not reader.data is Dictionary:
+	if reader.parse(FileAccess.get_file_as_string(path)) != OK or not reader.data is Dictionary:
 		return
 	var data: Dictionary = reader.data
-	if int(data.get("version", 0)) != VERSION:
+	if _whole(data.get("version")) != VERSION:
 		return
-	stars = maxi(0, int(data.get("stars", 0)))
-	hero = "hero_b" if data.get("hero") == "hero_b" else "hero_a"
+	stars = maxi(0, _whole(data.get("stars")))
+	hero = "hero_b" if str(data.get("hero")) == "hero_b" else "hero_a"
 	for game_id: String in GameInfo.ORDER:
-		best[game_id] = clampi(int(_part(data, "best").get(game_id, 0)), 0, 3)
-		plays[game_id] = maxi(0, int(_part(data, "plays").get(game_id, 0)))
-		levels[game_id] = clampi(int(_part(data, "levels").get(game_id, 1)), 1, LEVELS)
+		best[game_id] = clampi(_whole(_part(data, "best").get(game_id)), 0, 3)
+		plays[game_id] = maxi(0, _whole(_part(data, "plays").get(game_id)))
+		levels[game_id] = clampi(_whole(_part(data, "levels").get(game_id)), 1, LEVELS)
 	for id: Variant in _list(data, "stickers"):
-		if not Content.tip(String(id)).is_empty() and not stickers.has(String(id)):
-			stickers.append(String(id))
+		if not Content.tip(str(id)).is_empty() and not stickers.has(str(id)):
+			stickers.append(str(id))
 	for key: Variant in _list(data, "fresh"):
-		fresh.append(String(key))
-	if GameInfo.ORDER.has(String(data.get("last_game", ""))):
-		last_game = String(data.last_game)
-	var wanted := String(data.get("hat", ""))
+		fresh.append(str(key))
+	if GameInfo.ORDER.has(str(data.get("last_game"))):
+		last_game = str(data.last_game)
+	var wanted := str(data.get("hat"))
 	hat = wanted if Wardrobe.price(wanted) >= 0 and has_hat(wanted) else ""
+
+
+## Bozuk ya da elle değiştirilmiş kayıtta beklenmeyen türler sıfır sayılır.
+func _whole(value: Variant) -> int:
+	return int(value) if value is float or value is int else 0
 
 
 func _part(data: Dictionary, key: String) -> Dictionary:

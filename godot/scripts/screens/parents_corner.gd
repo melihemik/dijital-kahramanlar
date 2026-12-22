@@ -101,7 +101,7 @@ func _show_settings() -> void:
 	var left := Toy.vbox(12)
 	for item: Array in [["Müzik", "music", "music_volume", "blue"], ["Efektler", "speaker", "sfx_volume", "pink"], ["Anlatıcı", "megaphone", "voice_volume", "green"]]:
 		var slider := ToySlider.create(float(Quality.get(String(item[2]))), String(item[3]))
-		slider.custom_minimum_size.x = 420
+		slider.custom_minimum_size.x = 400
 		slider.value_changed.connect(func(value: float) -> void:
 			Quality.set(String(item[2]), value)
 			Quality.save_options()
@@ -109,14 +109,14 @@ func _show_settings() -> void:
 			if item[2] == "voice_volume":
 				Voice.chirp("praise_1")
 		)
-		left.add_child(_line(String(item[0]), String(item[1]), slider))
+		left.add_child(_line(String(item[0]), String(item[1]), String(item[3]), slider))
 	var buzz := ToySwitch.create(Quality.haptics)
 	buzz.toggled.connect(func(on: bool) -> void:
 		Quality.haptics = on
 		Quality.save_options()
 		Sound.buzz(60)
 	)
-	left.add_child(_line("Titreşim", "phone", buzz))
+	left.add_child(_line("Titreşim", "phone", "purple", buzz))
 	row.add_child(Toy.card(left, "cream", Vector2(44, 16), {"radius": 50.0}))
 	var right := Toy.vbox(10)
 	right.add_child(_heading("Mola hatırlatması", "reminder"))
@@ -156,10 +156,16 @@ func _left(text: String, letters: float, color: Color, bold: bool) -> Label:
 	return line
 
 
-func _line(text: String, icon: String, control: Control) -> Control:
-	var row := Toy.hbox(22, BoxContainer.ALIGNMENT_BEGIN)
-	row.custom_minimum_size.y = 104
-	row.add_child(Toy.icon(icon, 84))
+func _line(text: String, icon: String, paint: String, control: Control) -> Control:
+	var row := Toy.hbox(24, BoxContainer.ALIGNMENT_BEGIN)
+	row.custom_minimum_size.y = 108
+	var disc := ToyPanel.create(paint, {"radius": 50.0, "depth": 6.0, "border": 6.0, "shadow": 6.0})
+	disc.custom_minimum_size = Vector2(96, 102)
+	disc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var picture := Toy.icon(icon, 62)
+	picture.position = Vector2(17, 16)
+	disc.add_child(picture)
+	row.add_child(disc)
 	var words := _left(text, 50, Pal.INK, true)
 	words.custom_minimum_size.x = 230
 	row.add_child(words)
