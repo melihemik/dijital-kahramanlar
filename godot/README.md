@@ -58,8 +58,9 @@ godot --path godot
 
 ## Android
 
-`export_presets.cfg` içindeki **Android** ayarı hazırdır: paket adı `tr.noirlang.dijitalkahramanlar`, arm64, yatay
-tam ekran, yalnızca titreşim izni.
+`export_presets.cfg` içindeki **Android** ayarı hazırdır: paket adı `tr.noirlang.dijitalkahramanlar`, Android 7 ve
+üstü, yatay tam ekran, yalnızca titreşim izni. Eski ve ucuz tabletlerde de çalışsın diye 64 bit (arm64) ile 32 bit
+(armeabi-v7a) birlikte paketlenir; yalnız arm64 bırakılırsa APK yaklaşık 28 MB küçülür.
 
 1. Editörde **Editor → Manage Export Templates → Download and Install** (bir kez).
 2. **Editor → Editor Settings → Export → Android**: Java SDK ve Android SDK yollarını gösterin; ikisi de yoksa editör
