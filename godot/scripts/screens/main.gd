@@ -1,28 +1,29 @@
 extends Node
-## Oyunun kökü. Ekranlar arası akışı yönetir: oturum değiştikçe önce sonuç,
-## sonra geçiş animasyonu, gerekiyorsa dünya haritası ve yeni sahne gelir.
-## Sahne değişimi her zaman geçiş perdesi kapalıyken yapılır.
+## Oyunun kökü: açılış, gezegen, oyunlar, dolap ve albüm arasındaki akış.
+## Sahne her zaman geçiş perdesi kapalıyken değişir; arkada boşluk hiç görünmez.
 
-const TITLE_KEY := "title"
+const PLANET := "planet"
+const WARDROBE := "wardrobe"
+const ALBUM := "album"
+const BREAK := "break"
 
 var transition: TransitionLayer
 var overlay: CanvasLayer
 var overlay_root: Control
 var screen: Node
-var showing_title := true
+## Açık yer: planet, wardrobe, album, break ya da oyunun kimliği.
+var place := ""
+## Son moladan beri ekran başında geçen süre (saniye).
+var screen_time := 0.0
 
-var _screen_key := ""
-var _place := {}
 var _switching := false
-var _pause_menu: PauseMenu
-var _settings: SettingsScreen
-var _dev_nav: DeveloperNav
+var _modal: Control
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().auto_accept_quit = true
-	_apply_window_mode()
+	get_tree().quit_on_go_back = false
 	overlay = CanvasLayer.new()
 	overlay.layer = 40
 	add_child(overlay)
@@ -30,137 +31,70 @@ func _ready() -> void:
 	overlay.add_child(overlay_root)
 	transition = TransitionLayer.new()
 	add_child(transition)
-	Game.session_changed.connect(_refresh)
-	Game.on_title = true
 	_boot()
-
-
-func _apply_window_mode() -> void:
-	if DisplayServer.get_name() == "headless" or OS.get_cmdline_args().has("--windowed") or OS.has_feature("movie"):
-		return
-	if not Quality.fullscreen:
-		get_window().mode = Window.MODE_MAXIMIZED
 
 
 func _boot() -> void:
 	_switching = true
-	var style := _title_style()
+	var style := {"kind": 1, "a": Color.WHITE, "b": Color("#a77bff"), "c": Color("#3b1f8f")}
 	transition.cover_now(style)
-	var loader := LoadingBadge.new()
-	transition.add_child(loader)
+	var splash := SplashScreen.new()
+	transition.add_child(splash)
 	Assets.preload_models(Assets.all_model_names())
 	var started := Time.get_ticks_msec()
-	while Assets.preload_progress() < 1.0 and Time.get_ticks_msec() - started < 15000:
-		loader.set_progress(Assets.preload_progress())
+	while Assets.preload_progress() < 1.0 and Time.get_ticks_msec() - started < 20000:
+		splash.set_progress(Assets.preload_progress())
 		await get_tree().process_frame
-	loader.set_progress(1.0)
-	_put_screen(IntroScreen.new(), TITLE_KEY)
-	await loader.leave()
-	_update_overlay()
+	splash.set_progress(1.0)
+	await splash.done()
+	var planet := PlanetScreen.new()
+	planet.from_space = true
+	_put_screen(planet, PLANET)
+	await splash.leave()
 	_screen_shown()
 	await transition.reveal(style)
 	_switching = false
-	_refresh()
+
+
+func busy() -> bool:
+	return _switching or transition.busy
 
 
 # ---------------------------------------------------------------------------
-# Ekran akışı
+# Yer değiştirme
 # ---------------------------------------------------------------------------
 
-func _current_place() -> Dictionary:
-	var data := Game.data
-	return {
-		"phase": TITLE_KEY if showing_title or data.phase == "intro" else String(data.phase),
-		"index": int(data.activeGameIndex),
-		"group": String(data.activeGroup),
-		"nonce": Game.nonce,
-	}
-
-
-func _key_of(place: Dictionary) -> String:
-	if place.phase == TITLE_KEY:
-		return TITLE_KEY
-	return "%s|%d|%s|%d" % [place.phase, place.index, place.group, place.nonce]
-
-
-func _refresh() -> void:
-	_update_overlay()
-	if not _switching and _key_of(_current_place()) != _screen_key:
-		_switch()
-
-
-func _switch() -> void:
+## target: planet, wardrobe, album ya da oyun kimliği. focus: geçişin açıldığı ekran noktası (0..1).
+func go(target: String, focus: Vector2 = Vector2(0.5, 0.5)) -> void:
+	if _switching:
+		return
 	_switching = true
-	while _key_of(_current_place()) != _screen_key:
-		var from := _place
-		if screen is Level and from.get("nonce") == Game.nonce and not showing_title:
-			await (screen as Level).show_result()
-		var to := _current_place()
-		if to.phase == "intro" or Game.data.phase == "intro":
-			showing_title = true
-			to = _current_place()
-		Game.on_title = to.phase == TITLE_KEY
-		if _wants_map(from, to):
-			await _visit_map(from, to)
-			if _key_of(_current_place()) != _key_of(to):
-				continue
-		var style := _style_for(from, to)
-		await transition.cover(style)
-		to = _current_place()
-		_put_screen(_make_screen(to), _key_of(to))
-		_place = to
-		_update_overlay()
-		_screen_shown()
-		await transition.reveal(style, float(style.get("hold", 0.0)))
-	_switching = false
-	_update_overlay()
-
-
-func _wants_map(from: Dictionary, to: Dictionary) -> bool:
-	if to.phase == TITLE_KEY or not Game.map_trip:
-		return false
-	if from.get("phase", TITLE_KEY) == TITLE_KEY:
-		return to.phase != "winner" and to.group == "A"
-	if from.nonce != to.nonce:
-		return false
-	return to.phase == "winner" or (to.index != from.index and to.phase != "winner")
-
-
-func _visit_map(from: Dictionary, to: Dictionary) -> void:
-	var style := _plain_style()
+	if target == PLANET and _break_due():
+		screen_time = 0.0
+		target = BREAK
+	Voice.stop()
+	var style := _style_for(target, focus)
 	await transition.cover(style)
-	var map := MapScreen.new()
-	map.goal = Game.data.games.size() if to.phase == "winner" else int(to.index)
-	map.start = -1 if from.get("phase", TITLE_KEY) == TITLE_KEY and map.goal == 0 else maxi(0, map.goal - 1)
-	_put_screen(map, "map")
-	_update_overlay()
-	await transition.reveal(style)
-	await map.travel()
+	get_tree().paused = false
+	Sound.duck(false)
+	_put_screen(_make_screen(target), target)
+	_screen_shown()
+	await transition.reveal(style, float(style.get("hold", 0.0)))
+	_switching = false
 
 
-func _make_screen(place: Dictionary) -> Node:
-	match String(place.phase):
-		"playing":
-			match Game.active_game_id():
-				"worm":
-					return WormGame.new()
-				"bridge":
-					return BridgeGame.new()
-				"cup":
-					return CupGame.new()
-				"match":
-					return MatchGame.new()
-				"maze":
-					return MazeGame.new()
-				"puzzle":
-					return PuzzleGame.new()
-				_:
-					return BalloonGame.new()
-		"puzzleSetup":
-			return PuzzleSetupScreen.new()
-		"winner":
-			return WinnerScreen.new()
-	return IntroScreen.new()
+func _make_screen(target: String) -> Node:
+	match target:
+		PLANET:
+			return PlanetScreen.new()
+		WARDROBE:
+			return WardrobeScreen.new()
+		ALBUM:
+			return AlbumScreen.new()
+		BREAK:
+			return BreakScreen.new()
+	Progress.last_game = target
+	return GameInfo.create(target)
 
 
 func _put_screen(next: Node, key: String) -> void:
@@ -168,19 +102,22 @@ func _put_screen(next: Node, key: String) -> void:
 		remove_child(screen)
 		screen.queue_free()
 	screen = next
-	_screen_key = key
+	place = key
 	add_child(screen)
 	move_child(screen, 0)
+	Sound.set_track(String(GameInfo.of(key).track) if GameInfo.INFO.has(key) else ("garden" if key == BREAK else "hub"))
 	if screen is Level:
-		(screen as Level).hud.pause_requested.connect(open_pause)
-	elif screen is IntroScreen:
-		var intro := screen as IntroScreen
-		intro.start_requested.connect(_start_new)
-		intro.continue_requested.connect(_continue)
-		intro.settings_requested.connect(open_settings)
-		intro.quit_requested.connect(quit_game)
-	elif screen.has_signal("pause_requested"):
-		screen.connect("pause_requested", open_pause)
+		var level := screen as Level
+		level.pause_requested.connect(open_pause)
+		level.leave_requested.connect(_on_level_left)
+	elif screen is PlanetScreen:
+		var planet := screen as PlanetScreen
+		planet.game_chosen.connect(go)
+		planet.wardrobe_requested.connect(go.bind(WARDROBE))
+		planet.album_requested.connect(go.bind(ALBUM))
+		planet.parents_requested.connect(open_parents)
+	elif screen.has_signal("back_requested"):
+		screen.connect("back_requested", go.bind(PLANET))
 
 
 func _screen_shown() -> void:
@@ -188,149 +125,130 @@ func _screen_shown() -> void:
 		screen.call("shown")
 
 
-# ---------------------------------------------------------------------------
-# Geçiş biçimleri
-# ---------------------------------------------------------------------------
-
-func _title_style() -> Dictionary:
-	return {"kind": 1, "a": Color.WHITE, "b": Color("#a77bff"), "c": Color("#6a35d8")}
-
-
-func _plain_style() -> Dictionary:
-	return {"kind": 0, "a": Color.WHITE, "b": Color("#ffcf33"), "c": Color("#ff5f8f")}
+func _on_level_left(action: String) -> void:
+	match action:
+		"again":
+			go(place)
+		"wardrobe":
+			go(WARDROBE)
+		_:
+			go(PLANET)
 
 
-func _style_for(from: Dictionary, to: Dictionary) -> Dictionary:
-	if to.phase == "playing":
-		var group_key := String(to.group)
-		var style := {
-			"kind": 0, "a": Color.WHITE, "b": Pal.team(group_key, "light"), "c": Pal.team(group_key),
-			"outline": Pal.team(group_key, "deep"),
+func _style_for(target: String, focus: Vector2) -> Dictionary:
+	if GameInfo.INFO.has(target):
+		var paint: Array = Pal.PAINT[String(GameInfo.of(target).paint)]
+		return {
+			"kind": 1, "a": Color.WHITE, "b": paint[0], "c": paint[1], "focus": focus,
+			"icon": String(GameInfo.of(target).icon), "hold": 0.95,
 		}
-		var same_game: bool = from.get("phase") == "playing" and from.get("index") == to.index and from.get("nonce") == to.nonce
-		if same_game:
-			style.merge({"avatar": "avatar_%s_happy" % group_key.to_lower(), "title": GameInfo.upper(Game.group_name(group_key)), "note": "HAZIR OL, SIRA SENDE!", "hold": 1.35})
-		else:
-			style.merge({"kind": 1})
-		return style
-	if to.phase == "winner":
-		return {"kind": 1, "a": Color.WHITE, "b": Color("#ffe27a"), "c": Color("#ff9d1f")}
-	if to.phase == "puzzleSetup":
-		return {"kind": 1, "a": Color.WHITE, "b": Color("#7df0dc"), "c": Color("#17b8a6")}
-	return _title_style()
+	if target == WARDROBE:
+		return {"kind": 0, "a": Color.WHITE, "b": Color("#ffa8d8"), "c": Color("#e0459b")}
+	if target == ALBUM:
+		return {"kind": 0, "a": Color.WHITE, "b": Color("#ffe27a"), "c": Color("#ff9d1f")}
+	if target == BREAK:
+		return {"kind": 0, "a": Color.WHITE, "b": Color("#b6f08a"), "c": Color("#2fae58")}
+	return {"kind": 0, "a": Color.WHITE, "b": Color("#8fb8ff"), "c": Color("#6a35d8")}
 
 
 # ---------------------------------------------------------------------------
-# Başlık ekranı istekleri
+# Üst katman: duraklatma ve ebeveyn köşesi
 # ---------------------------------------------------------------------------
 
-func _start_new() -> void:
-	if _switching:
-		return
-	showing_title = false
-	Game.start_session()
+func _open(window: Control) -> void:
+	_modal = window
+	get_tree().paused = true
+	Sound.duck(true)
+	overlay_root.add_child(window)
 
 
-func _continue() -> void:
-	if _switching:
-		return
-	showing_title = false
-	_refresh()
-
-
-func quit_game() -> void:
-	if _switching:
-		return
-	_switching = true
-	await transition.cover(_title_style())
-	get_tree().quit()
-
-
-# ---------------------------------------------------------------------------
-# Üst katman: duraklatma, ayarlar, geliştirici
-# ---------------------------------------------------------------------------
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed and not event.echo):
-		return
-	var key := event as InputEventKey
-	if key.keycode == KEY_F11 or (key.keycode == KEY_ENTER and key.alt_pressed):
-		get_viewport().set_input_as_handled()
-		toggle_fullscreen()
-	elif key.keycode == KEY_ESCAPE:
-		get_viewport().set_input_as_handled()
-		if _settings != null:
-			_settings.close()
-		elif _pause_menu != null:
-			_pause_menu.close()
-		elif not _switching:
-			open_pause()
-
-
-func toggle_fullscreen() -> void:
-	var window := get_window()
-	var full := window.mode == Window.MODE_FULLSCREEN or window.mode == Window.MODE_EXCLUSIVE_FULLSCREEN
-	window.mode = Window.MODE_MAXIMIZED if full else Window.MODE_EXCLUSIVE_FULLSCREEN
-	Quality.fullscreen = not full
-	Quality.save_options()
+func _close_modal() -> void:
+	_modal = null
+	get_tree().paused = false
+	Sound.duck(false)
 
 
 func open_pause() -> void:
-	if _pause_menu != null or _settings != null or _switching:
+	if _modal != null or _switching or not screen is Level:
 		return
-	Game.set_paused(true)
-	_pause_menu = PauseMenu.create(screen is IntroScreen)
-	overlay_root.add_child(_pause_menu)
-	_pause_menu.closed.connect(func(action: String) -> void:
-		_pause_menu = null
-		_after_pause(action)
+	var menu := PauseMenu.new()
+	menu.closed.connect(func(action: String) -> void:
+		_close_modal()
+		match action:
+			"restart":
+				go(place)
+			"planet":
+				go(PLANET)
 	)
+	_open(menu)
 
 
-func _after_pause(action: String) -> void:
-	if action == "settings":
-		open_settings()
-		_settings.closed.connect(open_pause, CONNECT_DEFERRED)
+func open_parents() -> void:
+	if _modal != null or _switching:
 		return
-	Game.set_paused(false)
-	match action:
-		"restart":
-			Game.restart_turn()
-		"title":
-			showing_title = true
-			Game.leave_to_title()
-		"quit":
-			quit_game()
-
-
-func open_settings() -> void:
-	if _settings != null:
-		return
-	Game.set_paused(true)
-	_settings = SettingsScreen.new()
-	overlay_root.add_child(_settings)
-	_settings.closed.connect(func() -> void:
-		_settings = null
-		Game.set_paused(false)
-		_update_overlay()
+	var corner := ParentsCorner.new()
+	corner.closed.connect(func(restart: bool) -> void:
+		_close_modal()
+		if restart:
+			go(PLANET)
 	)
-	_update_overlay()
+	_open(corner)
 
 
-func _update_overlay() -> void:
-	var developer := bool(Game.data.settings.get("developerMode", false))
-	if developer and _dev_nav == null:
-		_dev_nav = DeveloperNav.new()
-		overlay_root.add_child(_dev_nav)
-		_dev_nav.jump_requested.connect(_developer_jump)
-		_dev_nav.settings_requested.connect(open_settings)
-	elif not developer and _dev_nav != null:
-		_dev_nav.queue_free()
-		_dev_nav = null
-	if _dev_nav != null:
-		_dev_nav.visible = _settings == null and _pause_menu == null
+## Ebeveynin seçtiği süre dolduysa oyun arasında mola bahçesine uğranır.
+func _break_due() -> bool:
+	return Quality.break_minutes > 0 and screen_time >= Quality.break_minutes * 60.0 and place != BREAK
 
 
-func _developer_jump(key: String) -> void:
-	showing_title = key == "intro"
-	Game.jump_to_scene(key)
+func _process(delta: float) -> void:
+	if _modal == null and place != BREAK:
+		screen_time += delta
+
+
+# ---------------------------------------------------------------------------
+# Telefonun geri tuşu ve arka plana geçiş
+# ---------------------------------------------------------------------------
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			go_back()
+		NOTIFICATION_APPLICATION_PAUSED:
+			Voice.stop()
+			_pause_if_playing()
+		NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			if OS.has_feature("mobile"):
+				_pause_if_playing()
+
+
+func _pause_if_playing() -> void:
+	if screen is Level and (screen as Level).playing():
+		open_pause()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		go_back()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
+		var window := get_window()
+		var full := window.mode == Window.MODE_FULLSCREEN or window.mode == Window.MODE_EXCLUSIVE_FULLSCREEN
+		window.mode = Window.MODE_MAXIMIZED if full else Window.MODE_FULLSCREEN
+
+
+func go_back() -> void:
+	if busy():
+		return
+	if _modal != null:
+		_modal.call("close")
+	elif screen is Level:
+		if (screen as Level).playing():
+			open_pause()
+		else:
+			go(PLANET)
+	elif screen is PlanetScreen:
+		if not (screen as PlanetScreen).back():
+			Progress.save_now()
+			get_tree().quit()
+	elif not (screen.has_method("back") and bool(screen.call("back"))):
+		go(PLANET)

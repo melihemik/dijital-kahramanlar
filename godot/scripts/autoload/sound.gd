@@ -1,93 +1,126 @@
 extends Node
-## Müzik döngüleri (yumuşak geçişli) ve oyunun kendi sentezlenmiş efekt sesleri.
+## Oyunun kendi bestelenmiş müzikleri (yumuşak geçişli) ve sentezlenmiş efekt sesleri.
+## Anlatıcı konuşurken ve duraklatınca müzik kendiliğinden kısılır.
 
 const SFX_DIR := "res://assets/audio/sfx/"
-const TRACKS := {
-	"gameplay": ["res://assets/audio/gameplay-loop.mp3", 0.30],
-	"tension": ["res://assets/audio/tension-loop.mp3", 0.36],
-	"winner": ["res://assets/audio/winner-loop.mp3", 0.34],
-}
-const VOICES := 14
+const MUSIC_DIR := "res://assets/audio/music/"
+const VOICES := 16
 
 var _music := {}
 var _active_track := "none"
 var _streams := {}
 var _players: Array[AudioStreamPlayer] = []
 var _next_player := 0
-var _music_bus := 0
-var _sfx_bus := 0
+var _buses := {}
 var _duck_tween: Tween
+var _paused := false
+var _soft := false
 var _last_played := {}
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_music_bus = _add_bus("Music")
-	_sfx_bus = _add_bus("SFX")
-	for track_name in TRACKS:
-		var stream: AudioStream = load(TRACKS[track_name][0])
-		if stream is AudioStreamMP3:
-			(stream as AudioStreamMP3).loop = true
-		var player := AudioStreamPlayer.new()
-		player.stream = stream
-		player.bus = &"Music"
-		player.volume_db = -60.0
-		add_child(player)
-		_music[track_name] = player
+	for bus_name: String in ["Music", "SFX", "Voice"]:
+		var index := AudioServer.bus_count
+		AudioServer.add_bus(index)
+		AudioServer.set_bus_name(index, bus_name)
+		AudioServer.set_bus_send(index, &"Master")
+		_buses[bus_name] = index
 	for i in VOICES:
 		var player := AudioStreamPlayer.new()
 		player.bus = &"SFX"
 		add_child(player)
 		_players.append(player)
-	_streams["pop_balloon"] = load("res://assets/audio/balloon-pop.mp3")
 	apply_volumes()
 
 
-func _add_bus(bus_name: String) -> int:
-	var index := AudioServer.bus_count
-	AudioServer.add_bus(index)
-	AudioServer.set_bus_name(index, bus_name)
-	AudioServer.set_bus_send(index, &"Master")
-	return index
-
-
 func apply_volumes() -> void:
-	AudioServer.set_bus_volume_db(_music_bus, linear_to_db(maxf(0.0001, Quality.music_volume)))
-	AudioServer.set_bus_mute(_music_bus, Quality.music_volume <= 0.001)
-	AudioServer.set_bus_volume_db(_sfx_bus, linear_to_db(maxf(0.0001, Quality.sfx_volume)))
-	AudioServer.set_bus_mute(_sfx_bus, Quality.sfx_volume <= 0.001)
+	_set_bus("Music", Quality.music_volume, _music_cut())
+	_set_bus("SFX", Quality.sfx_volume)
+	_set_bus("Voice", Quality.voice_volume)
+
+
+func _set_bus(bus_name: String, volume: float, extra_db: float = 0.0) -> void:
+	AudioServer.set_bus_volume_db(_buses[bus_name], linear_to_db(maxf(0.0001, volume)) + extra_db)
+	AudioServer.set_bus_mute(_buses[bus_name], volume <= 0.001)
+
+
+## Müziğin geçici olarak ne kadar kısıldığı (dB).
+func _music_cut() -> float:
+	return (-10.0 if _paused else 0.0) + (-7.5 if _soft else 0.0)
+
+
+func _ease_music(seconds: float) -> void:
+	if _duck_tween != null:
+		_duck_tween.kill()
+	_duck_tween = create_tween()
+	var bus: int = _buses.Music
+	var target := linear_to_db(maxf(0.0001, Quality.music_volume)) + _music_cut()
+	_duck_tween.tween_method(func(value: float) -> void: AudioServer.set_bus_volume_db(bus, value), AudioServer.get_bus_volume_db(bus), target, seconds)
+
+
+## Duraklatma menüsünde müziği kısar.
+func duck(on: bool) -> void:
+	_paused = on
+	_ease_music(0.3)
+
+
+## Anlatıcı konuşurken müziği kısar.
+func soften(on: bool) -> void:
+	if on == _soft:
+		return
+	_soft = on
+	_ease_music(0.18 if on else 0.5)
 
 
 func set_track(track_name: String) -> void:
 	if track_name == _active_track:
 		return
 	if _music.has(_active_track):
-		var old: AudioStreamPlayer = _music[_active_track]
+		var old_name := _active_track
+		var old: AudioStreamPlayer = _music[old_name]
 		var fade_out := create_tween()
 		fade_out.tween_property(old, "volume_db", -50.0, 0.7)
 		fade_out.tween_callback(func() -> void:
-			if _active_track != _music.find_key(old):
+			if _active_track != old_name:
 				old.stop()
 		)
 	_active_track = track_name
-	if _music.has(track_name):
-		var player: AudioStreamPlayer = _music[track_name]
+	var player := _track(track_name)
+	if player != null:
 		player.volume_db = -30.0
 		player.play(0.0)
-		create_tween().tween_property(player, "volume_db", linear_to_db(float(TRACKS[track_name][1])), 0.5)
+		create_tween().tween_property(player, "volume_db", 0.0, 0.5)
 
 
-## Duraklatma menüsünde müziği kısar.
-func duck(on: bool) -> void:
-	if _duck_tween != null:
-		_duck_tween.kill()
-	_duck_tween = create_tween()
-	var target := linear_to_db(maxf(0.0001, Quality.music_volume)) - (11.0 if on else 0.0)
-	_duck_tween.tween_method(func(value: float) -> void: AudioServer.set_bus_volume_db(_music_bus, value), AudioServer.get_bus_volume_db(_music_bus), target, 0.3)
+func _track(track_name: String) -> AudioStreamPlayer:
+	if track_name == "none":
+		return null
+	if not _music.has(track_name):
+		var path := MUSIC_DIR + track_name + ".ogg"
+		if not ResourceLoader.exists(path):
+			return null
+		var stream: AudioStream = load(path)
+		if stream is AudioStreamOggVorbis:
+			(stream as AudioStreamOggVorbis).loop = true
+		var player := AudioStreamPlayer.new()
+		player.stream = stream
+		player.bus = &"Music"
+		add_child(player)
+		_music[track_name] = player
+	return _music[track_name]
+
+
+## Çalan parçanın hoparlörden o an duyulan yeri (dansın vuruşa oturması için).
+func music_time() -> float:
+	if not _music.has(_active_track):
+		return 0.0
+	var player: AudioStreamPlayer = _music[_active_track]
+	return maxf(0.0, player.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency())
 
 
 func play_pop() -> void:
-	play_sfx("pop_balloon", randf_range(0.95, 1.1), -1.0)
+	play_sfx("burst", randf_range(0.95, 1.1), -1.0)
 	play_sfx("pop", randf_range(0.9, 1.15))
 
 
@@ -113,3 +146,9 @@ func play_sfx(sfx_name: String, pitch: float = 1.0, volume_db: float = 0.0) -> v
 	player.pitch_scale = maxf(0.05, pitch)
 	player.volume_db = volume_db
 	player.play()
+
+
+## Kısa titreşim (destekleyen telefonda).
+func buzz(milliseconds: int = 25, strength: float = 0.5) -> void:
+	if Quality.haptics and OS.has_feature("mobile"):
+		Input.vibrate_handheld(milliseconds, strength)

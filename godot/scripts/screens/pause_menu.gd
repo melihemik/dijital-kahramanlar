@@ -1,77 +1,76 @@
 class_name PauseMenu
 extends Control
-## Duraklatma menüsü. closed sinyali seçilen eylemi taşır: resume, restart, settings, title, quit.
+## Duraklatma: arkada oyun buzlu görünür. closed sinyali seçilen eylemi taşır: resume, restart, planet.
 
 signal closed(action: String)
 
-var _on_title := false
-var _box: Control
-var _shade: ColorRect
 var _glass: ShaderMaterial
+var _content: Control
 var _leaving := false
-
-
-static func create(on_title: bool) -> PauseMenu:
-	var menu := PauseMenu.new()
-	menu._on_title = on_title
-	return menu
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Toy.full(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_shade = ColorRect.new()
-	_glass = ShaderMaterial.new()
-	_glass.shader = preload("res://shaders/frost.gdshader")
-	_shade.material = _glass
-	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	Toy.full(_shade)
-	add_child(_shade)
-	create_tween().tween_method(_frost, 0.0, 1.0, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	var center := CenterContainer.new()
-	Toy.full(center)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
-	var column := Toy.vbox(16)
-	var title := PopText.create("ÇIKIYOR MUSUN?" if _on_title else "MOLA!", 92, Color.WHITE, Pal.INK)
+	_glass = Frost.cover(self, 0.28)
+	_content = Toy.vbox(46)
+	add_child(Safe.fit(_content))
+	var title := PopText.create("DURAKLADI", 150, Color.WHITE, Pal.INK)
+	title.wave = true
 	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	column.add_child(title)
-	column.add_child(Toy.spacer(0, 4))
-	var rows: Array = [["DEVAM ET", "green", "play", "resume"], ["TURU YENİLE", "orange", "restart", "restart"], ["AYARLAR", "blue", "gear", "settings"], ["ANA MENÜ", "purple", "home", "title"], ["OYUNDAN ÇIK", "red", "door", "quit"]]
-	if _on_title:
-		rows = [["OYUNA DÖN", "green", "play", "resume"], ["OYUNDAN ÇIK", "red", "door", "quit"]]
-	elif not Game.is_running():
-		rows.remove_at(1)
+	_content.add_child(title)
+	var row := Toy.hbox(70)
+	_content.add_child(row)
 	var delay := 0.08
-	for row: Array in rows:
-		var button := ToyButton.create(row[0], row[1], row[2], 44)
-		button.min_size = Vector2(520, 0)
-		button.pressed.connect(close.bind(String(row[3])))
-		column.add_child(button)
-		Toy.pop_in(button, delay, 0.42)
-		delay += 0.055
-	_box = Toy.card(column, "cream", Vector2(64, 28), {"radius": 60.0, "depth": 16.0, "border": 8.0, "shadow": 34.0, "pattern": 1, "pattern_alpha": 0.35})
-	center.add_child(_box)
-	Toy.pop_in(_box, 0.0, 0.42, 0.5)
+	for item: Array in [["GEZEGEN", "purple", "planet", "planet", 210.0], ["DEVAM", "green", "play", "resume", 290.0], ["BAŞTAN", "orange", "restart", "restart", 210.0]]:
+		var side: float = item[4]
+		var cell := Toy.vbox(10)
+		var button := ToyButton.round_icon(String(item[2]), String(item[1]), side)
+		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		button.pressed.connect(close.bind(String(item[3])))
+		cell.add_child(button)
+		cell.add_child(Toy.title(String(item[0]), 60, Color.WHITE, Pal.INK, 0.22))
+		row.add_child(cell)
+		Toy.pop_in(cell, delay, 0.42)
+		delay += 0.07
+		if item[3] == "resume":
+			button.pulse = true
+	var switches := Toy.hbox(40)
+	_content.add_child(switches)
+	for item: Array in [["music", "blue", "music_volume", 0.8], ["speaker", "pink", "sfx_volume", 1.0]]:
+		var button := ToyButton.round_icon(String(item[0]), String(item[1]), 132)
+		button.pressed.connect(_toggle.bind(button, String(item[2]), float(item[3])))
+		_paint(button, String(item[2]))
+		switches.add_child(button)
+		Toy.pop_in(button, delay, 0.4)
+		delay += 0.06
 	Sound.play_sfx("bubble")
 	await get_tree().process_frame
 	title.pop_in(0.05)
-	(column.get_child(2) as Control).grab_focus()
 
 
-## Arkadaki oyun ne kadar buzlu görünsün (0–1).
-func _frost(value: float) -> void:
-	_glass.set_shader_parameter("amount", value)
+## Müziği ya da efektleri (sesli anlatım açık kalır) tek dokunuşla açıp kapatır.
+func _toggle(button: ToyButton, setting: String, loud: float) -> void:
+	Quality.set(setting, 0.0 if float(Quality.get(setting)) > 0.0 else loud)
+	Quality.save_options()
+	Sound.apply_volumes()
+	_paint(button, setting)
+	Sound.play_sfx("click")
+
+
+func _paint(button: ToyButton, setting: String) -> void:
+	button.modulate = Color.WHITE if float(Quality.get(setting)) > 0.0 else Color(0.72, 0.68, 0.86, 0.62)
 
 
 func close(action: String = "resume") -> void:
 	if _leaving:
 		return
 	_leaving = true
-	var tween := create_tween().set_parallel(true)
-	tween.tween_method(_frost, 1.0, 0.0, 0.22)
-	tween.tween_property(_box, "scale", Vector2(0.001, 0.001), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Frost.clear(self, _glass, 0.2)
+	var tween := create_tween()
+	tween.tween_property(_content, "modulate:a", 0.0, 0.18)
 	await tween.finished
 	closed.emit(action)
 	queue_free()

@@ -1,6 +1,6 @@
 class_name Hero
 extends Node3D
-## Takım kahramanı (Bit / Bayt) ve Dede için parça tabanlı prosedürel animasyon.
+## Kahramanlar (Bit / Bayt) ve Dede için parça tabanlı prosedürel animasyon.
 ## Her hareket zamanın bir fonksiyonu olarak poz üretir; hareketler arası geçiş
 ## son pozdan yenisine yumuşakça harmanlanır, pelerin ve anten yay fiziğiyle peşinden gelir.
 
@@ -46,17 +46,9 @@ var _pose := Pose.new()
 var _from := Pose.new()
 var _parts := {}
 var _rest := {}
-var _face: ShaderMaterial
-var _mood := "normal"
-var _mood_left := -1.0
-var _mood_values := {"happy": 0.0, "sad": 0.0, "wow": 0.0, "dizzy": 0.0}
-var _smile := 0.6
-var _next_blink := 1.6
-var _blink := 0.0
-var _look := Vector2.ZERO
-var _look_target := Vector2.ZERO
-var _next_look := 2.0
-var _talk_left := 0.0
+var _face := FaceScreen.new()
+var _hat: Node3D
+var _rotor: Node3D
 var _once_left := -1.0
 var _once_next := &"idle"
 var _last_position := Vector3.ZERO
@@ -72,8 +64,11 @@ static func create(model_name: String) -> Hero:
 	return hero
 
 
-static func for_group(group_key: String) -> Hero:
-	return create("hero_b" if group_key == "B" else "hero_a")
+## Çocuğun seçtiği kahraman, seçtiği şapkayla.
+static func mine() -> Hero:
+	var hero := create(Progress.hero)
+	hero.ready.connect(func() -> void: hero.wear(Progress.hat))
+	return hero
 
 
 func _ready() -> void:
@@ -88,18 +83,10 @@ func _ready() -> void:
 			_parts[part] = node
 			_rest[part] = node.position
 	if _parts.has("Face"):
-		var face := _parts.Face as MeshInstance3D
-		_face = Assets.material("face").duplicate() as ShaderMaterial
+		var colors := {"screen": Color("#101838"), "glow": Color("#7cf0ff"), "cheek": Color("#ff6f9d")}
 		if kind == "hero_b":
-			_face.set_shader_parameter("screen_color", Color("#28112f"))
-			_face.set_shader_parameter("glow_color", Color("#ffe48a"))
-			_face.set_shader_parameter("cheek_color", Color("#ff7a5c"))
-			_face.set_shader_parameter("eye_round", 1.0)
-		else:
-			_face.set_shader_parameter("screen_color", Color("#101838"))
-			_face.set_shader_parameter("glow_color", Color("#7cf0ff"))
-			_face.set_shader_parameter("cheek_color", Color("#ff6f9d"))
-		face.set_surface_override_material(0, _face)
+			colors = {"screen": Color("#28112f"), "glow": Color("#ffe48a"), "cheek": Color("#ff7a5c"), "round": 1.0}
+		_face = FaceScreen.dress(_parts.Face as MeshInstance3D, colors)
 	if _parts.has("Cape"):
 		var cape := _parts.Cape as MeshInstance3D
 		cape.set_surface_override_material(0, Assets.material("cloth").duplicate())
@@ -133,18 +120,34 @@ func _switch(anim_name: StringName) -> void:
 
 ## normal, happy, sad, wow, dizzy. Süre verilirse sonunda normale döner.
 func mood(mood_name: String, seconds: float = -1.0) -> void:
-	_mood = mood_name
-	_mood_left = seconds
+	_face.mood(mood_name, seconds)
 
 
 func talk(seconds: float) -> void:
-	_talk_left = seconds
+	_face.talk(seconds)
 
 
 ## Yüz ekranındaki bakış yönü (-1..1).
 func look(direction: Vector2) -> void:
-	_look_target = direction.limit_length(1.0)
-	_next_look = 1.6
+	_face.look_to(direction)
+
+
+## Şapka takar ("" çıkarır). Yalnızca Bit ve Bayt'ın kafasına göre ölçülüdür.
+func wear(hat_id: String) -> void:
+	if _hat != null:
+		_hat.queue_free()
+	_hat = null
+	_rotor = null
+	var crest := _parts.get("Crown") as Node3D
+	if crest != null:
+		# Çiçek tacı antenin çevresine oturur; ötekiler anteni saklar.
+		crest.visible = hat_id in ["", "flowers"]
+	if hat_id == "" or not _parts.has("Head") or not Assets.has_model("hat_" + hat_id):
+		return
+	_hat = Assets.model("hat_" + hat_id)
+	(_parts.Head as Node3D).add_child(_hat)
+	_hat.position = Vector3(0, 0.80, 0)
+	_rotor = _hat.find_child("Rotor", true, false) as Node3D
 
 
 ## Hedefe yay çizerek zıplar.
@@ -384,46 +387,13 @@ func _pose_part(part: String, angles: Vector3, offset: Vector3 = Vector3.ZERO) -
 
 
 func _update_face(step: float) -> void:
-	_next_blink -= step
-	if _next_blink <= 0.0:
-		_next_blink = randf_range(1.8, 4.6)
-		_blink = 1.0
-	_blink = maxf(0.0, _blink - step * 7.5)
-	var blink_value := sin(clampf(_blink, 0.0, 1.0) * PI)
-	_next_look -= step
-	if _next_look <= 0.0:
-		_next_look = randf_range(1.4, 3.6)
-		_look_target = Vector2(randf_range(-0.8, 0.8), randf_range(-0.4, 0.5)) if randf() < 0.6 else Vector2.ZERO
-	_look = _look.lerp(_look_target, minf(1.0, step * 9.0))
-	if _mood_left > 0.0:
-		_mood_left -= step
-		if _mood_left <= 0.0:
-			_mood = "normal"
-	var weight := minf(1.0, step * 12.0)
-	for key in _mood_values:
-		_mood_values[key] = lerpf(_mood_values[key], 1.0 if key == _mood else 0.0, weight)
-	var smile_target := 0.6
-	match _mood:
-		"happy":
-			smile_target = 1.0
-		"sad", "dizzy":
-			smile_target = -0.75
-	_smile = lerpf(_smile, smile_target, weight)
-	_talk_left = maxf(0.0, _talk_left - step)
-	var open := absf(sin(_time * 11.0)) * 0.75 + 0.1 if _talk_left > 0.0 else 0.0
-	open = maxf(open, _mood_values.wow * 0.8)
-	open = maxf(open, _mood_values.happy * 0.85)
-	if _face != null:
-		_face.set_shader_parameter("blink", blink_value * (1.0 - _mood_values.happy))
-		_face.set_shader_parameter("look", _look)
-		for key in _mood_values:
-			_face.set_shader_parameter(key, _mood_values[key])
-		_face.set_shader_parameter("smile", _smile)
-		_face.set_shader_parameter("mouth_open", open)
-	elif _parts.has("EyesOpen"):
-		var laughing: bool = _mood_values.happy > 0.5 or _mood == "normal" and fposmod(_time, 7.0) > 4.6
+	_face.update(step)
+	if _rotor != null:
+		_rotor.rotation.y += step * 11.0
+	if _parts.has("EyesOpen"):
+		var laughing: bool = float(_face.values.happy) > 0.5 or _face.current == "normal" and fposmod(_time, 7.0) > 4.6
 		_parts.EyesOpen.visible = not laughing
 		_parts.EyesHappy.visible = laughing
-		_parts.EyesOpen.scale = Vector3(1, maxf(0.08, 1.0 - blink_value), 1)
-		_parts.EyesOpen.position = _rest.EyesOpen + Vector3(_look.x * 0.016, _look.y * 0.012, 0)
-		_parts.Mouth.scale = Vector3(1.0 + 0.12 * open, 0.55 + 0.75 * maxf(open, 0.35 if laughing else 0.12), 1)
+		_parts.EyesOpen.scale = Vector3(1, maxf(0.08, 1.0 - _face.closed()), 1)
+		_parts.EyesOpen.position = _rest.EyesOpen + Vector3(_face.look.x * 0.016, _face.look.y * 0.012, 0)
+		_parts.Mouth.scale = Vector3(1.0 + 0.12 * _face.open, 0.55 + 0.75 * maxf(_face.open, 0.35 if laughing else 0.12), 1)

@@ -1,35 +1,41 @@
 class_name GameInfo
-## Oyunların vitrin bilgileri: simge, renk ve üç adımlık resimli kural.
+## Oyun kataloğu: başlık, simge, renk, müzik ve hazırlık kartındaki iki resimli kural.
+## Sıra yalnızca gezegendeki dizilişi belirler; çocuk istediği oyunu istediği an açar.
+
+const ORDER: Array[String] = [
+	"balloon", "doctor", "maze", "secret", "worm", "door", "tower",
+	"match", "trap", "bridge", "photo", "dance", "cup", "puzzle",
+]
 
 const INFO := {
-	"balloon": {
-		"title": "Balon Oyunu", "icon": "g_balloon", "paint": "pink",
-		"rules": [["question", "Soruyu oku"], ["g_balloon", "Doğru cevabı\ntaşıyan balonu patlat"], ["star", "Doğru +10\nYanlış -10"]],
-	},
-	"worm": {
-		"title": "Solucan Oyunu", "icon": "g_worm", "paint": "green",
-		"rules": [["keys", "Yön tuşlarıyla ya da\nsürükleyerek yönet"], ["strawberry", "Meyveyi ye,\nsoruyu cevapla"], ["star", "Büyük meyve\ndaha çok puan"]],
-	},
-	"bridge": {
-		"title": "Boşluk Doldurma", "icon": "g_bridge", "paint": "blue",
-		"rules": [["pencil", "Boşluğa uygun\nkelimeyi seç"], ["right", "Her doğruda bir\ntaş ileri zıpla"], ["g_bridge", "5 adımda\nhazineye ulaş"]],
-	},
-	"cup": {
-		"title": "Bardak Oyunu", "icon": "g_cup", "paint": "purple",
-		"rules": [["shield", "Nesnenin yerini\naklında tut"], ["g_cup", "Karışan bardağı\ngözünle takip et"], ["hand", "Doğru bardağı\nseç"]],
-	},
-	"match": {
-		"title": "Eşleştirme", "icon": "g_match", "paint": "orange",
-		"rules": [["g_match", "İki kart çevir"], ["heart", "Aynı olanları\neşleştir"], ["star", "Her çift +5"]],
-	},
-	"maze": {
-		"title": "Virüs Avı", "icon": "g_maze", "paint": "red",
-		"rules": [["keys", "Kahramanı\nşehirde yönet"], ["coin", "Veri parçalarını\ntopla"], ["shield", "Kalkanı al,\nvirüsleri yakala"]],
-	},
-	"puzzle": {
-		"title": "Puzzle Oyunu", "icon": "g_puzzle", "paint": "teal",
-		"rules": [["picture", "Resme iyi bak"], ["hand", "Parçayı yerine\nsürükle"], ["star", "Her parça +10"]],
-	},
+	"balloon": {"title": "Nazik Balonlar", "icon": "g_balloon", "paint": "pink", "track": "party",
+		"rules": [["tease", "Kötü sözü\npatlat"], ["love", "Güzel sözü\nuçur"]]},
+	"worm": {"title": "Dengeli Solucan", "icon": "g_worm", "paint": "green", "track": "garden",
+		"rules": [["tablet", "Az ekran"], ["activity", "Çok oyun"]]},
+	"bridge": {"title": "Hazine Yolu", "icon": "g_bridge", "paint": "blue", "track": "sea",
+		"rules": [["ask", "Soruyu\ndinle"], ["tap", "Doğru taşa\nbas"]]},
+	"cup": {"title": "Anahtar Nerede?", "icon": "g_cup", "paint": "purple", "track": "sneaky",
+		"rules": [["keyring", "Anahtara\niyi bak"], ["g_cup", "Bardağı\ntakip et"]]},
+	"match": {"title": "Hafıza Kartları", "icon": "g_match", "paint": "orange", "track": "care",
+		"rules": [["g_match", "İki kart\nçevir"], ["heart", "Aynı olanları\nbul"]]},
+	"maze": {"title": "Virüs Avı", "icon": "g_maze", "paint": "red", "track": "action",
+		"rules": [["coin", "Verileri\ntopla"], ["shield", "Kalkanla\nyakala"]]},
+	"puzzle": {"title": "Yapboz", "icon": "g_puzzle", "paint": "teal", "track": "garden",
+		"rules": [["photo", "Bir resim\nseç"], ["g_puzzle", "Parçayı\nsürükle"]]},
+	"doctor": {"title": "Tablet Doktoru", "icon": "g_doctor", "paint": "teal", "track": "care",
+		"rules": [["cloth", "Doğru aleti\nseç"], ["heart", "Cihazı\niyileştir"]]},
+	"trap": {"title": "Tuzak Kapanı", "icon": "g_trap", "paint": "red", "track": "action",
+		"rules": [["phishing", "Tuzağı\nkapat"], ["love", "Dosta\ndokunma"]]},
+	"secret": {"title": "Sır Kasası", "icon": "g_secret", "paint": "yellow", "track": "sneaky",
+		"rules": [["g_secret", "Sırrı\nkasaya at"], ["megaphone", "Ötekini\npanoya at"]]},
+	"tower": {"title": "Şifre Kulesi", "icon": "g_tower", "paint": "blue", "track": "party",
+		"rules": [["tap", "Dokun,\nbloğu bırak"], ["g_tower", "Kuleyi\nyükselt"]]},
+	"door": {"title": "Kapıdaki Kim?", "icon": "g_door", "paint": "orange", "track": "sneaky",
+		"rules": [["multiplayer", "Arkadaşına\naç"], ["mask", "Yabancıya\naçma"]]},
+	"dance": {"title": "Mola Dansı", "icon": "g_dance", "paint": "purple", "track": "dance",
+		"rules": [["eye", "Hareketi\nizle"], ["shoe", "Aynısını\nyap"]]},
+	"photo": {"title": "Foto Dedektifi", "icon": "g_photo", "paint": "green", "track": "sneaky",
+		"rules": [["magnifier", "İki resme\niyi bak"], ["tap", "Farkı bul,\ndokun"]]},
 }
 
 
@@ -37,9 +43,48 @@ static func of(game_id: String) -> Dictionary:
 	return INFO.get(game_id, INFO.balloon)
 
 
-static func title(game: Dictionary) -> String:
-	var info := of(String(game.get("id", "")))
-	return String(game.get("title", info.title))
+static func title(game_id: String) -> String:
+	return String(of(game_id).title)
+
+
+static func color(game_id: String, shade: int = 1) -> Color:
+	return Pal.PAINT[String(of(game_id).paint)][shade]
+
+
+static func create(game_id: String) -> Level:
+	var level: Level
+	match game_id:
+		"worm":
+			level = WormGame.new()
+		"bridge":
+			level = BridgeGame.new()
+		"cup":
+			level = CupGame.new()
+		"match":
+			level = MatchGame.new()
+		"maze":
+			level = MazeGame.new()
+		"puzzle":
+			level = PuzzleGame.new()
+		"doctor":
+			level = DoctorGame.new()
+		"trap":
+			level = TrapGame.new()
+		"secret":
+			level = SecretGame.new()
+		"tower":
+			level = TowerGame.new()
+		"door":
+			level = DoorGame.new()
+		"dance":
+			level = DanceGame.new()
+		"photo":
+			level = PhotoGame.new()
+		_:
+			level = BalloonGame.new()
+			game_id = "balloon"
+	level.game_id = game_id
+	return level
 
 
 ## Türkçe büyük harf (i -> İ, ı -> I).

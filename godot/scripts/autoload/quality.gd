@@ -1,5 +1,6 @@
 extends Node
-## Görüntü kalitesi. "auto" iken kare hızını ölçer, akıcı değilse kademe düşürür.
+## Cihaz ayarları: görüntü kalitesi, ses düzeyleri, titreşim, mola süresi.
+## Kalite "auto" iken kare hızını ölçer, akıcı değilse kademe düşürür.
 
 signal changed(level: int)
 
@@ -8,9 +9,12 @@ const LEVELS := ["low", "medium", "high"]
 
 var mode := "auto"
 var level := 2
-var music_volume := 1.0
+var music_volume := 0.8
 var sfx_volume := 1.0
-var fullscreen := true
+var voice_volume := 1.0
+var haptics := true
+## Kaç dakika oyundan sonra mola önerilir (0: kapalı).
+var break_minutes := 20
 
 var _worlds: Array[WorldEnvironment] = []
 var _suns: Array[DirectionalLight3D] = []
@@ -25,6 +29,9 @@ var _locked := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Engine.max_fps = 60
+	if OS.has_feature("mobile"):
+		level = 1
 	load_options()
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("quality="):
@@ -40,11 +47,13 @@ func load_options() -> void:
 	if config.load(OPTIONS_PATH) != OK:
 		return
 	mode = String(config.get_value("video", "quality", "auto"))
-	level = clampi(int(config.get_value("video", "auto_level", 2)), 0, 2)
+	level = clampi(int(config.get_value("video", "auto_level", level)), 0, 2)
 	_lean = mode == "auto" and bool(config.get_value("video", "auto_lean", false))
-	fullscreen = bool(config.get_value("video", "fullscreen", true))
-	music_volume = clampf(float(config.get_value("audio", "music", 1.0)), 0.0, 1.0)
+	music_volume = clampf(float(config.get_value("audio", "music", 0.8)), 0.0, 1.0)
 	sfx_volume = clampf(float(config.get_value("audio", "sfx", 1.0)), 0.0, 1.0)
+	voice_volume = clampf(float(config.get_value("audio", "voice", 1.0)), 0.0, 1.0)
+	haptics = bool(config.get_value("play", "haptics", true))
+	break_minutes = clampi(int(config.get_value("play", "break_minutes", 20)), 0, 120)
 
 
 func save_options() -> void:
@@ -54,9 +63,11 @@ func save_options() -> void:
 	config.set_value("video", "quality", mode)
 	config.set_value("video", "auto_level", level)
 	config.set_value("video", "auto_lean", _lean)
-	config.set_value("video", "fullscreen", fullscreen)
 	config.set_value("audio", "music", music_volume)
 	config.set_value("audio", "sfx", sfx_volume)
+	config.set_value("audio", "voice", voice_volume)
+	config.set_value("play", "haptics", haptics)
+	config.set_value("play", "break_minutes", break_minutes)
 	config.save(OPTIONS_PATH)
 
 
@@ -66,7 +77,7 @@ func set_mode(value: String) -> void:
 	if LEVELS.has(value):
 		level = LEVELS.find(value)
 	else:
-		level = 2
+		level = 1 if OS.has_feature("mobile") else 2
 		restart_measuring()
 	apply()
 	save_options()

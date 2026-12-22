@@ -15,6 +15,8 @@ uniform float wow : hint_range(0.0, 1.0) = 0.0;
 uniform float dizzy : hint_range(0.0, 1.0) = 0.0;
 uniform float smile : hint_range(-1.0, 1.0) = 0.6;
 uniform float mouth_open : hint_range(0.0, 1.0) = 0.0;
+// Yüzün en/boy oranı (dar ekranda yüz küçülür)
+uniform vec2 frame = vec2(1.455, 1.0);
 uniform float eye_round : hint_range(0.0, 1.0) = 0.0;
 
 float sd_capsule_box(vec2 p, vec2 b, float r) {
@@ -62,7 +64,7 @@ float eye(vec2 p, float side) {
 }
 
 void fragment() {
-	vec2 p = (UV - 0.5) * vec2(1.455, 1.0);
+	vec2 p = (UV - 0.5) * frame;
 	p.y = -p.y;
 	float soft = max(fwidth(p.x) * 0.9, 0.0035);
 	vec2 q = p - look * vec2(0.055, 0.045);

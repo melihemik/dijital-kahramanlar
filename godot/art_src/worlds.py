@@ -829,22 +829,19 @@ def toy_rocket():
 # ---------------------------------------------------------------------------
 
 MAZE = [
-    "1111111111111111111",
-    "1o.......1.......o1",
-    "1.11.111.1.111.11.1",
-    "1.................1",
-    "1.11.1.11111.1.11.1",
-    "1....1...1...1....1",
-    "1111.111   111.1111",
-    "    ...11-11...    ",
-    "1111.1.1GGG1.1.1111",
-    "1....1.11111.1....1",
-    "1.11.1.......1.11.1",
-    "1..1...11111...1..1",
-    "11.1.1...1...1.1.11",
-    "1o...111.3.111...o1",
-    "1111111111111111111",
+    "111111111111111",
+    "1o.....1.....o1",
+    "1.11.1.1.1.11.1",
+    "1.............1",
+    "1.11.11-11.11.1",
+    " ....1GGG1.... ",
+    "1.11.11111.11.1",
+    "1.............1",
+    "1.11.1.1.1.11.1",
+    "1o.....3.....o1",
+    "111111111111111",
 ]
+MAZE_X, MAZE_Y = (len(MAZE[0]) - 1) / 2, (len(MAZE) - 1) / 2
 
 
 def _wall_components():
@@ -876,7 +873,7 @@ def _edges(cells, wall):
     """Hücre birleşiminin sınırı: [(başlangıç, bitiş, komşu_duvar_mı)] çevrimleri (saat yönünün tersine, y yukarı)."""
     nxt = {}
     for x, y in cells:
-        cx, cy = x - 9.0, -(y - 7.0)
+        cx, cy = x - MAZE_X, -(y - MAZE_Y)
         a, b, c, d = (cx - .5, cy - .5), (cx + .5, cy - .5), (cx + .5, cy + .5), (cx - .5, cy + .5)
         for p, q, nb in ((a, b, (x, y + 1)), (b, c, (x + 1, y)), (c, d, (x, y - 1)), (d, a, (x - 1, y))):
             if nb not in cells:
@@ -994,7 +991,7 @@ def city_blocks():
     parts, windows, extras = [], [], []
     houses = []
     for comp in _wall_components():
-        den = (7, 8) in comp
+        den = (7, 6) in comp
         groups = [list(comp)] if den or len(comp) <= 6 else _buildings(comp, rng)
         houses += [(set(g), den) for g in groups]
     colour, height = {}, {}
@@ -1035,7 +1032,7 @@ def city_blocks():
         spots = sorted(cells)
         rng.shuffle(spots)
         for c in spots[: 1 if len(cells) <= 2 else len(cells) // 2 + (0 if den else 1)]:
-            x, y, z = c[0] - 9.0, -(c[1] - 7.0), H + 0.04
+            x, y, z = c[0] - MAZE_X, -(c[1] - MAZE_Y), H + 0.04
             kind = rng.randrange(6)
             if den:
                 extras.append(sphere(0.12, 12, 8).move(x, y, z + 0.10).col("#ff7ad9").mat("emit"))

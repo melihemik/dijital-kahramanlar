@@ -107,18 +107,3 @@ static func picture(texture: Texture2D, cols: int, rows: int, side: float, depth
 			node.scale = Vector3(0.985, 0.985, 1.0)
 			root.add_child(node)
 	return root
-
-
-## Oyuncu resimleri: res:// ya da kullanıcının eklediği dosya.
-static func load_picture(group_key: String) -> Texture2D:
-	var pool := Game.puzzle_image_pool(group_key)
-	var path := String(pool[randi() % pool.size()]) if not pool.is_empty() else String(QuestionBank.PUZZLE_IMAGE_POOLS.A[0])
-	var texture: Texture2D = null
-	if path.begins_with("res://"):
-		texture = load(path)
-	else:
-		var image := Image.load_from_file(path)
-		if image != null and not image.is_empty():
-			image.generate_mipmaps()
-			texture = ImageTexture.create_from_image(image)
-	return texture if texture != null else load(QuestionBank.PUZZLE_IMAGE_POOLS.A[0])

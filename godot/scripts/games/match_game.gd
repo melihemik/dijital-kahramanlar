@@ -1,48 +1,49 @@
 class_name MatchGame
 extends Level
-## Eşleştirme, oyun odasında: kartlar panoya uçar, iki saniye açılır, sonra kapanır.
-## Aynı iki kartı bulunca çift panoda parlar ve çerçevede bir yıldız yanar.
+## Hafıza Kartları: önce küçük, sonra daha büyük bir pano. Bulunan her çiftte kartın adı ve
+## kısa öğüdü okunur ("Şifre! Kimseye söyleme.").
 
-const COLUMNS := 5
-const PITCH := Vector2(1.66, 1.31)
 const LEAN := 12.0
 const BOARD_AT := Vector3(0, 3.55, 0)
+const ROOM := Vector2(8.35, 5.28)
 const PASTELS := [Color("#ffa9c9"), Color("#8fcbff"), Color("#9be58c"), Color("#ffd24d"), Color("#c3a2ff"), Color("#ffb27d"), Color("#7fe3d6")]
 const FLIP := 0.34
+## Zorluğa göre iki panonun çift sayısı ve çift sayısına göre sütunlar.
+const PLAN := [[3, 4], [4, 6], [6, 8], [8, 10], [10, 10]]
+const COLUMNS := {3: 3, 4: 4, 6: 4, 8: 4, 10: 5}
 
 class Tile:
 	var root: Node3D
 	var spin: Node3D
-	var model: Node3D
 	var panel: MeshInstance3D
 	var body: Array[MeshInstance3D] = []
-	var data: Dictionary = {}
+	var id := ""
 	var home := Vector3.ZERO
 	var index := 0
 	## 180: arkası görünür, 0: yüzü görünür.
 	var angle := 180.0
 	var raised := 0.0
 	var tilt := 0.0
-	var hover := 0.0
 	var landed := false
 	var open := false
 	var matched := false
 
 
-var _pairs := 10
-var _preview := 2.0
-var _points := 5
+static var _seen: Array = []
+
+var _board_no := 0
+var _pairs := 3
+var _size := 1.0
 var _phase := "idle"
 var _board: Node3D
 var _tiles: Array[Tile] = []
 var _open: Array[Tile] = []
 var _found := 0
+var _total := 0
+var _misses := 0
 var _busy := false
-var _hovered: Tile
 var _stars: Array[Node3D] = []
 var _prompt: Prompt
-var _counter: Label
-var _counter_card: Control
 var _time := 0.0
 var _stand := Vector3(-5.35, 0.92, 1.0)
 
@@ -50,16 +51,18 @@ static var _face_mesh: ArrayMesh
 static var _picture_mesh: QuadMesh
 
 
+func setup() -> void:
+	var plan: Array = PLAN[skill - 1]
+	goal = float(plan[0] + plan[1])
+
+
 func build_world() -> void:
-	_pairs = clampi(int(QuestionBank.as_number(game.get("pairCount"), 10)), 1, 10)
-	_preview = maxf(1.0, QuestionBank.as_number(game.get("previewSeconds"), 2.0))
-	_points = int(QuestionBank.as_number(game.get("pointsPerCorrect"), 5))
 	Look.apply(world, "room", {"shadow_distance": 26.0})
 	Playroom.build(world)
 	Playroom.furnish(world)
 	Decor.put(world, "book_stack", Vector3(_stand.x, 0, _stand.z), 12, 1.45)
 	Decor.put(world, "book_stack", Vector3(5.4, 0, 1.0), -14, 1.35)
-	Decor.bob(Decor.put(world, "toy_ball", Vector3(5.4, 0.86, 1.0), 20, 1.05), 0.0, 0.0, 0.0)
+	Decor.put(world, "toy_ball", Vector3(5.4, 0.86, 1.0), 20, 1.05)
 	Decor.put(world, "toy_train", Vector3(-7.6, 0, 2.4), 52, 1.3)
 	Decor.put(world, "crayons", Vector3(4.3, 0.12, 4.0), 20, 1.1)
 	Fx.ambient(world, Vector3(0, 4, 2.4), Vector3(8, 3.4, 1.4), 26, 0.07, Color("#fff6d0"))
@@ -72,10 +75,9 @@ func build_world() -> void:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var star := Decor.put(_board, "star", Vector3(4.565 * side, -1.96 + 0.98 * floorf(i / 2.0), 0.34), 0, 0.30)
 		Assets.tint_model(star, Color("#8a76d8"))
-		star.visible = i < _pairs
 		_stars.append(star)
-	_deal_cards()
-	hero = Hero.for_group(group_key)
+	_lay_out()
+	hero = Hero.mine()
 	world.add_child(hero)
 	hero.scale = Vector3.ONE * 1.5
 	hero.position = Vector3(-3.7, 0.06, 4.2)
@@ -84,32 +86,41 @@ func build_world() -> void:
 	cam.sway = 0.08
 
 
-func _deal_cards() -> void:
-	var cards := QuestionBank.create_matching_cards(group_key, _pairs)
-	var rows := ceili(float(cards.size()) / COLUMNS)
-	var kinds := {}
-	for i in cards.size():
+## Sıradaki panonun kartlarını seçer; son oyunlarda çıkan kartlar en sona kalır.
+func _lay_out() -> void:
+	_pairs = PLAN[skill - 1][_board_no]
+	_tiles.clear()
+	_found = 0
+	var cards := Content.shuffled(Content.words("cards"))
+	cards.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _seen.find(a.id) < _seen.find(b.id))
+	var chosen := cards.slice(0, _pairs)
+	for card: Dictionary in chosen:
+		_seen.erase(card.id)
+		_seen.append(card.id)
+	var deck := Content.shuffled(chosen + chosen)
+	var columns: int = COLUMNS[_pairs]
+	var rows := ceili(float(deck.size()) / columns)
+	_size = minf(ROOM.x / (columns * 1.66), ROOM.y / (rows * 1.31))
+	for i in deck.size():
 		var tile := Tile.new()
-		tile.data = cards[i]
 		tile.index = i
-		if not kinds.has(tile.data.iconId):
-			kinds[tile.data.iconId] = kinds.size()
-		var column := i % COLUMNS
-		var row := int(float(i) / COLUMNS)
-		var in_row := mini(COLUMNS, cards.size() - row * COLUMNS)
-		tile.home = Vector3((column - (in_row - 1) * 0.5) * PITCH.x, ((rows - 1) * 0.5 - row) * PITCH.y, 0.09)
-		_build_tile(tile, PASTELS[int(kinds[tile.data.iconId]) % PASTELS.size()])
+		tile.id = deck[i].id
+		var row := int(float(i) / columns)
+		tile.home = Vector3((i % columns - (columns - 1) * 0.5) * ROOM.x / columns, ((rows - 1) * 0.5 - row) * 1.31 * _size, 0.09)
+		_build_tile(tile, deck[i], PASTELS[chosen.find(deck[i]) % PASTELS.size()])
 		_tiles.append(tile)
+	for i in _stars.size():
+		_stars[i].visible = i < _pairs
+		Assets.tint_model(_stars[i], Color("#8a76d8"))
 
 
-func _build_tile(tile: Tile, tint: Color) -> void:
+func _build_tile(tile: Tile, card: Dictionary, tint: Color) -> void:
 	tile.root = Node3D.new()
 	_board.add_child(tile.root)
 	tile.root.visible = false
 	tile.spin = Node3D.new()
 	tile.root.add_child(tile.spin)
-	tile.model = Decor.put(tile.spin, "card", Vector3.ZERO)
-	for part in Assets.meshes_in(tile.model):
+	for part in Assets.meshes_in(Decor.put(tile.spin, "card", Vector3.ZERO)):
 		if part.name != "Back" and part.get_parent().name != "Back":
 			tile.body.append(part)
 	if _face_mesh == null:
@@ -121,27 +132,18 @@ func _build_tile(tile: Tile, tint: Color) -> void:
 	var picture := StandardMaterial3D.new()
 	picture.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	picture.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	picture.albedo_texture = load(String(tile.data.iconPath))
+	picture.albedo_texture = Toy.icon_texture(tile.id)
 	picture.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	picture.render_priority = 1
 	Shapes.instance(tile.spin, _picture_mesh, picture, Vector3(0, 0.13, 0.070)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var words := String(tile.data.label)
-	var label := Label3D.new()
-	label.text = words
-	label.font = Toy.BOLD
-	label.font_size = 64
-	label.outline_size = 0
-	label.pixel_size = minf(0.235, 1.36 / maxf(1.0, Toy.widest_line(words, 64) / 64.0)) / 64.0
-	label.modulate = Pal.INK
-	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var words := String(card.label)
+	var label := TextBoard.written(words, minf(0.235, 1.36 / maxf(1.0, Toy.widest_line(words, 72) / 72.0)), Pal.INK)
 	label.position = Vector3(0, -0.402, 0.058)
-	label.render_priority = 2
-	label.double_sided = false
 	tile.spin.add_child(label)
 
 
 # ---------------------------------------------------------------------------
-# Tur
+# Akış
 # ---------------------------------------------------------------------------
 
 func go_to_play_view(seconds: float) -> void:
@@ -159,24 +161,29 @@ func go_to_play_view(seconds: float) -> void:
 		Sound.play_sfx("land", 1.0, -4.0)
 		hero.face_direction(Vector3(0.45, 0, 1))
 	)
+	_deal_all(0.35)
+
+
+func _deal_all(delay: float) -> void:
 	for tile in _tiles:
-		after(0.35 + 0.07 * tile.index, _deal.bind(tile))
+		after(delay + 0.07 * tile.index, _deal.bind(tile))
 
 
-## Kart, kahramanın yanındaki desteden kavis çizerek yerine uçar.
+## Kart, kavis çizerek panodaki yerine uçar.
 func _deal(tile: Tile) -> void:
 	tile.root.visible = true
 	var from := Vector3(5.6, -4.2, 3.4)
 	var bend := Vector3(tile.home.x * 0.5 + 2.4, tile.home.y + 1.6, 2.8)
 	if tile.index % 2 == 0:
 		Sound.play_sfx("deal", 0.94 + 0.012 * tile.index, -5.0)
+	var size := _size
 	var tween := create_tween()
 	tween.tween_method(func(t: float) -> void:
 		var a := from.lerp(bend, t)
 		var b := bend.lerp(tile.home, t)
 		tile.root.position = a.lerp(b, t)
 		tile.root.rotation.z = (1.0 - t) * 3.2
-		tile.root.scale = Vector3.ONE * lerpf(0.7, 1.0, t)
+		tile.root.scale = Vector3.ONE * lerpf(0.7, 1.0, t) * size
 	, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.tween_callback(func() -> void:
 		tile.landed = true
@@ -186,37 +193,32 @@ func _deal(tile: Tile) -> void:
 
 
 func start_play() -> void:
-	# Yönlendirme altta durur; üst sıradaki kartları kapatmaz.
 	_prompt = Prompt.new()
-	_prompt.top = 986.0
+	_prompt.top = 952.0
 	play_ui.add_child(_prompt)
-	var row := Toy.hbox(10)
-	row.add_child(Toy.icon("g_match", 74))
-	_counter = Toy.title("0/%d" % _pairs, 46, Color.WHITE, Pal.INK, 0.22)
-	row.add_child(_counter)
-	_counter_card = Toy.card(row, "purple", Vector2(20, -8), {"radius": 40.0, "depth": 9.0, "border": 5.0})
-	play_ui.add_child(_counter_card)
-	_counter_card.size = _counter_card.get_combined_minimum_size()
-	_counter_card.position = Vector2(play_ui.size.x - _counter_card.size.x - 26, 158)
-	Toy.pop_in(_counter_card, 0.1)
+	_preview()
+
+
+## Kartlar kısa süre açılır, sonra kapanır.
+func _preview() -> void:
+	var look := 1.6 + 0.16 * _pairs
 	_phase = "preview"
-	_prompt.say("Kartları ezberle!", "yellow", "", 46)
-	for tile in _tiles:
-		var wave := 0.035 * (tile.index % COLUMNS + int(float(tile.index) / COLUMNS))
-		after(wave, _flip.bind(tile, true, true))
-		after(_preview + 0.25 + wave, func() -> void:
-			if not tile.matched:
-				_flip(tile, false, true)
-		)
+	_busy = false
+	_open.clear()
+	_prompt.say("Kartlara iyi bak!", "yellow", "eye")
 	Sound.play_sfx("flip")
-	after(_preview + 0.25, func() -> void: Sound.play_sfx("flip", 0.85))
-	after(_preview + 0.75, func() -> void:
+	for tile in _tiles:
+		var wave := 0.05 * tile.index
+		after(wave, _flip.bind(tile, true, true))
+		after(look + wave, _flip.bind(tile, false, true))
+	after(look, func() -> void: Sound.play_sfx("flip", 0.85))
+	after(look + 0.05 * _tiles.size() + 0.3, func() -> void:
 		if state != State.PLAYING:
 			return
 		_phase = "play"
-		_prompt.say("Aynı iki kartı bul!", "cream", "", 46)
-		after(1.9, func() -> void:
-			if _phase != "over":
+		_prompt.say("Aynı olanları bul!", "cream", "tap")
+		after(2.2, func() -> void:
+			if _phase == "play":
 				_prompt.say("")
 		)
 	)
@@ -224,59 +226,48 @@ func start_play() -> void:
 
 func stop_play() -> void:
 	_phase = "over"
-	_set_hover(null)
 	_prompt.say("")
-	Toy.pop_out(_counter_card)
-	for tile in _tiles:
-		if not tile.open:
-			after(0.03 * tile.index, _flip.bind(tile, true, true))
 	frame_hero(0.0, 0.10)
 
 
 ## Kart kalkar, döner ve yerine oturur.
 func _flip(tile: Tile, open: bool, silent: bool = false) -> void:
-	if tile.open == open:
+	if tile.open == open or tile.matched:
 		return
 	tile.open = open
 	if not silent:
 		Sound.play_sfx("flip", randf_range(0.96, 1.08))
-	var goal := 0.0 if open else 180.0
+	var target := 0.0 if open else 180.0
 	var from := tile.angle
-	var tween := create_tween()
-	tween.tween_method(func(t: float) -> void:
-		tile.angle = lerpf(from, goal, t)
-	, 0.0, 1.0, FLIP).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var lift := create_tween()
-	lift.tween_method(func(t: float) -> void: tile.raised = sin(t * PI) * 0.95, 0.0, 1.0, FLIP)
+	create_tween().tween_method(func(t: float) -> void: tile.angle = lerpf(from, target, t), 0.0, 1.0, FLIP).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	create_tween().tween_method(func(t: float) -> void: tile.raised = sin(t * PI) * 0.95, 0.0, 1.0, FLIP)
 
 
-func _pick(tile: Tile) -> void:
+func pick(tile: Tile) -> void:
 	if tile == null or not playing() or _phase != "play" or _busy or tile.open or tile.matched:
 		return
 	_flip(tile, true)
+	Sound.buzz(15)
 	_open.append(tile)
 	if _open.size() < 2:
 		return
 	_busy = true
-	_set_hover(null)
 	var first := _open[0]
 	var second := _open[1]
-	if first.data.iconId == second.data.iconId:
+	if first.id == second.id:
 		after(FLIP, _celebrate.bind(first, second))
 	else:
-		after(FLIP + 0.05, _mismatch.bind(first, second))
+		after(FLIP + 0.25, _mismatch.bind(first, second))
 
 
 func _celebrate(first: Tile, second: Tile) -> void:
-	if state != State.PLAYING:
+	if not playing():
 		return
-	var before := Game.group_score(group_key)
-	Game.add_score(_points)
 	_found += 1
-	_counter.text = "%d/%d" % [_found, _pairs]
-	Toy.bump(_counter_card, 1.2, 0.45)
+	_total += 1
+	last_line = "card_" + first.id
+	Voice.say(last_line)
 	Sound.play_sfx("match", 1.0 + 0.03 * _found)
-	pop_points(Game.group_score(group_key) - before, second.root.global_position + Vector3(0, 0.3, 0.6))
 	hero.play_once(&"cheer", 1.0)
 	hero.mood("happy", 1.6)
 	for tile: Tile in [first, second]:
@@ -286,20 +277,68 @@ func _celebrate(first: Tile, second: Tile) -> void:
 			part.material_override = Assets.glowing("gloss", Color("#ffd23f"), 0.25)
 		var at := tile.root.global_position + Vector3(0, 0, 0.6)
 		Fx.stars(world, at, 12, 4.4, 0.26)
-		Fx.ring(world, at, 1.5, Color("#fff0a0"), 0.5)
+		Fx.ring(world, at, 1.5 * _size, Color("#fff0a0"), 0.5)
 		var spin := create_tween()
 		spin.tween_method(func(t: float) -> void:
 			tile.angle = 360.0 * t
 			tile.raised = sin(t * PI) * 1.5
 		, 0.0, 1.0, 0.62).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		spin.tween_callback(func() -> void: tile.angle = 0.0)
-	_light_star(_found - 1, first.root.global_position.lerp(second.root.global_position, 0.5))
+	var middle := first.root.global_position.lerp(second.root.global_position, 0.5)
+	_light_star(_found - 1, middle)
 	_open.clear()
+	# İlk yanlışlar bedavadır; çok deneme yıldız yolunu biraz yavaşlatır.
+	var worth := clampf(1.0 - 0.10 * maxi(0, _misses - 1), 0.5, 1.0)
+	_misses = 0
 	if _found >= _pairs:
 		_phase = "complete"
-		after(0.75, _finish)
+		_board_done()
 	else:
-		after(0.2, func() -> void: _busy = false)
+		_busy = false
+	gain(worth, middle + Vector3(0, 0.3, 0.6))
+
+
+func _board_done() -> void:
+	var again := _board_no == 0
+	after(0.9, func() -> void:
+		Sound.play_sfx("tada" if not again else "sparkle")
+		hero.play_once(&"dance", 2.4)
+		Fx.confetti(world, _board.to_global(Vector3(-2.5, 0.5, 1.6)), 60, 8.0, 0.2)
+		Fx.confetti(world, _board.to_global(Vector3(2.5, 0.5, 1.6)), 60, 8.0, 0.2)
+		for tile in _tiles:
+			after(0.05 * tile.index, func() -> void:
+				create_tween().tween_method(func(t: float) -> void: tile.raised = sin(t * PI) * 0.9, 0.0, 1.0, 0.45)
+			)
+	)
+	if not again:
+		finish(2.6)
+		return
+	after(maxf(2.2, Voice.seconds(last_line) + 0.4), _next_board)
+
+
+## Biten panonun kartları uçar, daha büyük pano dağıtılır.
+func _next_board() -> void:
+	if not playing():
+		return
+	Sound.play_sfx("whoosh")
+	for tile in _tiles:
+		var root := tile.root
+		tile.landed = false
+		var from := root.position
+		var fly := root.create_tween()
+		fly.tween_interval(0.04 * tile.index)
+		fly.tween_method(func(t: float) -> void:
+			root.position = from.lerp(Vector3(-7.5, 5.5, 4.0), t) + Vector3(0, 0, 2.4 * sin(t * PI))
+			root.rotation.z = t * 4.0
+			root.scale = Vector3.ONE * _size * (1.0 - 0.7 * t)
+		, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		fly.tween_callback(root.queue_free)
+	after(0.95, func() -> void:
+		_board_no = 1
+		_lay_out()
+		_deal_all(0.05)
+		after(0.75 + 0.07 * _tiles.size(), _preview)
+	)
 
 
 ## Çiftin arasından bir yıldız çerçevedeki yuvasına uçar ve orada yanar.
@@ -310,17 +349,17 @@ func _light_star(index: int, from: Vector3) -> void:
 	var flying := Decor.put(world, "star", from + Vector3(0, 0, 0.8), 0, 0.5)
 	Assets.glow_model(flying, Color("#ffd93b"), 0.7)
 	var start := flying.position
-	var goal := lamp.global_position
+	var end := lamp.global_position
 	var tween := flying.create_tween()
 	tween.tween_method(func(t: float) -> void:
-		flying.position = start.lerp(goal, t) + Vector3(0, 0.9 * sin(t * PI), 1.2 * sin(t * PI))
+		flying.position = start.lerp(end, t) + Vector3(0, 0.9 * sin(t * PI), 1.2 * sin(t * PI))
 		flying.rotation.y = t * TAU * 2.0
 		flying.scale = Vector3.ONE * lerpf(0.55, 0.32, t)
 	, 0.0, 1.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func() -> void:
 		flying.queue_free()
 		Assets.glow_model(lamp, Color("#ffd93b"), 0.8)
-		Fx.stars(world, goal + Vector3(0, 0, 0.3), 8, 2.6, 0.18)
+		Fx.stars(world, end + Vector3(0, 0, 0.3), 8, 2.6, 0.18)
 		Sound.play_sfx("star", 1.0 + 0.04 * index, -3.0)
 		var pop := lamp.create_tween()
 		pop.tween_property(lamp, "scale", Vector3.ONE * 0.46, 0.12)
@@ -331,98 +370,59 @@ func _light_star(index: int, from: Vector3) -> void:
 func _mismatch(first: Tile, second: Tile) -> void:
 	if state != State.PLAYING:
 		return
-	Sound.play_feedback(false)
-	hero.mood("sad", 0.9)
+	_misses += 1
+	mistakes += 1
+	streak = 0
+	Sound.play_sfx("aww", 1.2, -8.0)
 	hero.play_once(&"think", 0.8)
 	for tile: Tile in [first, second]:
-		var shake := create_tween()
-		shake.tween_method(func(t: float) -> void: tile.tilt = 0.14 * sin(t * 26.0) * (1.0 - t), 0.0, 1.0, 0.42)
-	after(0.52, func() -> void:
+		create_tween().tween_method(func(t: float) -> void: tile.tilt = 0.14 * sin(t * 26.0) * (1.0 - t), 0.0, 1.0, 0.42)
+	after(0.75, func() -> void:
 		_flip(first, false)
 		_flip(second, false, true)
 		_open.clear()
+		_busy = false
 	)
-	after(0.68, func() -> void: _busy = false)
-
-
-func _finish() -> void:
-	if state != State.PLAYING:
-		return
-	_prompt.say("Tüm çiftler bulundu!", "green", "check", 46)
-	Sound.play_sfx("tada")
-	hero.play(&"dance")
-	Fx.confetti(world, _board.to_global(Vector3(-2.5, 0.5, 1.6)), 70, 8.0, 0.2)
-	Fx.confetti(world, _board.to_global(Vector3(2.5, 0.5, 1.6)), 70, 8.0, 0.2)
-	for tile in _tiles:
-		after(0.045 * (tile.index % COLUMNS + int(float(tile.index) / COLUMNS)), func() -> void:
-			create_tween().tween_method(func(t: float) -> void: tile.raised = sin(t * PI) * 0.9, 0.0, 1.0, 0.45)
-		)
-	after(1.5, complete_turn)
 
 
 # ---------------------------------------------------------------------------
-# Giriş ve canlılık
+# Dokunma ve canlılık
 # ---------------------------------------------------------------------------
 
-func _tile_at(point: Vector2) -> Tile:
-	var from := cam.project_ray_origin(point)
-	var hit: Variant = Plane(_board.global_basis.z, _board.to_global(Vector3(0, 0, 0.12))).intersects_ray(from, cam.project_ray_normal(point))
+func press(_id: int, at: Vector2) -> void:
+	var hit: Variant = Plane(_board.global_basis.z, _board.to_global(Vector3(0, 0, 0.12))).intersects_ray(cam.project_ray_origin(at), cam.project_ray_normal(at))
 	if hit == null:
-		return null
+		return
 	var local := _board.to_local(hit)
 	for tile in _tiles:
-		if absf(local.x - tile.home.x) < PITCH.x * 0.49 and absf(local.y - tile.home.y) < PITCH.y * 0.49:
-			return tile
+		if absf(local.x - tile.home.x) < 0.83 * _size and absf(local.y - tile.home.y) < 0.655 * _size:
+			pick(tile)
+			return
+
+
+## Takılan çocuğa, açık karta eş olan (yoksa kapalı bir) kart gösterilir.
+func hint_spot() -> Variant:
+	if _phase != "play" or _busy:
+		return null
+	for tile in _tiles:
+		if not tile.open and not tile.matched and (_open.is_empty() or tile.id == _open[0].id):
+			return cam.to_screen(tile.root.global_position)
 	return null
-
-
-func play_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
-		var tile := _tile_at(event.position) if _phase == "play" and not _busy else null
-		_set_hover(tile if tile != null and not tile.open else null)
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_pick(_tile_at(event.position))
-
-
-func _set_hover(tile: Tile) -> void:
-	if tile == _hovered:
-		return
-	_hovered = tile
-	if tile != null:
-		Sound.play_sfx("hover")
-	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if tile != null else Input.CURSOR_ARROW)
-
-
-func _exit_tree() -> void:
-	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
 
 func ambient(delta: float) -> void:
 	_time += delta
 	for tile in _tiles:
-		if not tile.landed:
-			tile.spin.rotation_degrees.y = tile.angle
+		if not is_instance_valid(tile.root):
 			continue
-		tile.hover = move_toward(tile.hover, 1.0 if tile == _hovered else 0.0, delta * 8.0)
+		tile.spin.rotation_degrees.y = tile.angle
+		if not tile.landed:
+			continue
 		if not tile.matched and tile.raised < 0.02:
 			tile.tilt = lerpf(tile.tilt, 0.0, 1.0 - exp(-delta * 7.0))
 		var glow := 0.02 * sin(_time * 2.4 + tile.index * 0.7) if tile.matched else 0.0
-		tile.root.position = tile.home + Vector3(0, 0, tile.raised + 0.28 * tile.hover + glow)
-		tile.root.rotation = Vector3(-0.10 * tile.hover, 0, tile.tilt)
-		tile.root.scale = Vector3.ONE * (1.0 + 0.05 * tile.hover)
-		tile.spin.rotation_degrees.y = tile.angle
+		tile.root.position = tile.home + Vector3(0, 0, tile.raised + glow)
+		tile.root.rotation = Vector3(0, 0, tile.tilt)
+		tile.root.scale = Vector3.ONE * _size
 	for i in _stars.size():
 		_stars[i].rotation.z = 0.12 * sin(_time * 2.0 + i)
-
-
-## Deneme aracı: eş ya da eş olmayan iki kart açar.
-func test_answer(good: bool) -> void:
-	var rest := _tiles.filter(func(t: Tile) -> bool: return not t.matched and not t.open)
-	if rest.size() < 2:
-		return
-	var first: Tile = rest[0]
-	for tile: Tile in rest.slice(1):
-		if (tile.data.iconId == first.data.iconId) == good:
-			_pick(first)
-			_pick(tile)
-			return

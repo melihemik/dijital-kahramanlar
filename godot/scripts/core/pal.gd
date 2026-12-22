@@ -13,12 +13,6 @@ const GREEN_DARK := Color("#12803c")
 const RED := Color("#ff4a5f")
 const RED_DARK := Color("#b01439")
 
-## Takım renkleri: ana, açık, koyu, en koyu.
-const TEAM := {
-	"A": {"main": Color("#2f7dff"), "light": Color("#7cc4ff"), "dark": Color("#1c4fcf"), "deep": Color("#14307f")},
-	"B": {"main": Color("#ff7d1f"), "light": Color("#ffc25c"), "dark": Color("#d64a10"), "deep": Color("#7c2609")},
-}
-
 ## Panel/düğme boyaları: üst, alt, yan kalınlık, çerçeve, yazı, yazı konturu.
 const PAINT := {
 	"green": [Color("#6be36b"), Color("#22b14c"), Color("#0f7a35"), Color("#ffffff"), Color("#ffffff"), Color("#0c5c2a")],
@@ -41,12 +35,11 @@ const CONFETTI := [
 ]
 
 
-static func team(group_key: String, shade: String = "main") -> Color:
-	return TEAM["B" if group_key == "B" else "A"][shade]
-
-
-static func team_paint(group_key: String) -> String:
-	return "orange" if group_key == "B" else "blue"
+## Bu boyanın üstündeki beyaz yazı için koyu kontur.
+static func outline(paint: String) -> Color:
+	if paint in ["white", "cream", "grey"]:
+		return INK
+	return (PAINT[paint][2] as Color).darkened(0.42)
 
 
 static func with_alpha(color: Color, alpha: float) -> Color:

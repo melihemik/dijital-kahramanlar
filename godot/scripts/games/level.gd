@@ -1,16 +1,27 @@
 class_name Level
 extends Node
-## Bütün oyunların ortak iskeleti. Dünya tek kez kurulur ve tur boyunca yaşar:
-## hazırlık (tanıtım kartı) -> geri sayım -> oyun -> sonuç. Aralarda sahne kesilmez,
-## yalnızca kamera süzülür ve arayüz değişir.
+## Bütün oyunların ortak iskeleti. Dünya tek kez kurulur ve oyun boyunca yaşar:
+## hazırlık (sesli tanıtım) -> oyun -> sonuç. Aralarda sahne kesilmez, yalnızca kamera süzülür.
+## Kaybetme ve eksi puan yoktur: doğru her hareket yıldız yolunu doldurur.
+
+signal pause_requested
+## "again" (tekrar), "planet" (gezegen) ya da "wardrobe" (dolap)
+signal leave_requested(action: String)
 
 enum State { READY, COUNTDOWN, PLAYING, RESULT }
 
 var state := State.READY
-var group_key := "A"
-var game: Dictionary = {}
-var game_id := ""
-var serial := 0
+var game_id := "balloon"
+## Zorluk 1..5; çocuk üç yıldız aldıkça artar.
+var skill := 1
+## Yıldız yolunun tamamı kaç doğru hareket eder.
+var goal := 10.0
+var points := 0.0
+var mistakes := 0
+var streak := 0
+## 0 ise süre yoktur; oyun bitirilince sona erer.
+var time_limit := 0.0
+var time_left := 0.0
 var world: Node3D
 var cam: CameraRig
 var ui_layer: CanvasLayer
@@ -18,18 +29,22 @@ var ui: Control
 var play_ui: Control
 var hud: Hud
 var hero: Hero
-var result: Dictionary = {}
+## "Tekrar dinle" düğmesinin okuyacağı son yönerge.
+var last_line := ""
 
 var _card: Control
 var _start_button: ToyButton
-var _skip_result := false
+var _ending := false
+var _idle := 0.0
+var _hand: TextureRect
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
-	group_key = Game.active_group()
-	game = Game.active_game()
-	game_id = Game.active_game_id()
+	skill = Progress.level_of(game_id)
+	last_line = game_id + "_intro"
+	setup()
+	time_left = time_limit
 	world = Node3D.new()
 	add_child(world)
 	cam = CameraRig.new()
@@ -43,9 +58,12 @@ func _ready() -> void:
 	play_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Toy.full(play_ui)
 	ui.add_child(play_ui)
-	hud = Hud.create(group_key)
+	hud = Hud.create(time_limit > 0.0)
+	hud.pause_requested.connect(func() -> void: pause_requested.emit())
+	hud.hint_requested.connect(repeat_line)
 	ui.add_child(hud)
-	Game.turn_ended.connect(_on_turn_ended)
+	hud.dial.show_time(time_left, time_limit)
+	Voice.started.connect(_on_voice)
 	build_world()
 	_build_card()
 
@@ -54,22 +72,27 @@ func _ready() -> void:
 # Alt sınıfların doldurduğu kısımlar
 # ---------------------------------------------------------------------------
 
-## Dünyayı, kahramanı ve kamerayı kurar.
+## Zorluğa göre goal, time_limit gibi değerleri belirler (dünya kurulmadan önce).
+func setup() -> void:
+	pass
+
+
+## Dünyayı, kahramanı ve kamerayı kurar. Hazırlık görünümünde kahraman solda durur.
 func build_world() -> void:
 	pass
 
 
-## "BAŞLA" sonrası kamerayı oyun konumuna götürür (geri sayım süresince).
+## "OYNA" sonrası kamerayı oyun konumuna götürür.
 func go_to_play_view(_seconds: float) -> void:
 	pass
 
 
-## Süre işlemeye başladığı an.
+## Oyunun başladığı an.
 func start_play() -> void:
 	pass
 
 
-## Tur bitti; girişler kapanır, sahne sonuç için hazırlanır.
+## Oyun bitti; girişler kapanır, sahne sonuç için hazırlanır.
 func stop_play() -> void:
 	pass
 
@@ -84,30 +107,62 @@ func ambient(_delta: float) -> void:
 	pass
 
 
+## Oyun alanına dokunma, sürükleme ve bırakma. id parmağın sırasıdır (fare: 0).
+func press(_id: int, _at: Vector2) -> void:
+	pass
+
+
+func drag(_id: int, _at: Vector2) -> void:
+	pass
+
+
+func release(_id: int, _at: Vector2) -> void:
+	pass
+
+
+## Klavye (masaüstünde deneme ve erişilebilirlik için).
+func key_down(_key: Key) -> void:
+	pass
+
+
+## Çocuk bir süre dokunmazsa el işaretinin göstereceği ekran noktası (yoksa null).
+func hint_spot() -> Variant:
+	return null
+
+
 # ---------------------------------------------------------------------------
 # Akış
 # ---------------------------------------------------------------------------
 
 func playing() -> bool:
-	return state == State.PLAYING and Game.turn_serial == serial and Game.is_running()
-
-
-func complete_turn() -> void:
-	if state == State.PLAYING:
-		Game.finish_turn_if(serial)
+	return state == State.PLAYING and not _ending
 
 
 ## Sahne görünmeye başlayınca Main çağırır.
 func shown() -> void:
-	hud.slide_in(0.1)
 	_show_card()
 	Quality.restart_measuring()
+	after(0.7, func() -> void:
+		if state == State.READY:
+			Voice.say(game_id + "_intro")
+	)
 
 
 func _process(delta: float) -> void:
 	ambient(delta)
-	if state == State.PLAYING:
-		tick(delta)
+	if not playing():
+		_drop_hand()
+		return
+	tick(delta)
+	_offer_hand(delta)
+	if time_limit > 0.0 and playing():
+		time_left = maxf(0.0, time_left - delta)
+		hud.dial.show_time(time_left, time_limit, true)
+		if time_left <= 0.0:
+			_flash_word("SÜRE BİTTİ!", 180, 1.0, Pal.GOLD)
+			Sound.play_sfx("alarm", 1.0, -6.0)
+			Voice.say("time_up")
+			finish(1.1)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -116,95 +171,177 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_begin()
 			return
-	if state == State.RESULT and (event is InputEventMouseButton or event is InputEventKey) and event.pressed:
-		_skip_result = true
-	if state == State.PLAYING:
-		play_input(event)
+	if not playing():
+		return
+	# Telefonda her parmak ayrı gelir; parmaktan türetilen fare olayları ikinci kez sayılmaz.
+	if event is InputEventScreenTouch:
+		_pointer(event.index, event.position, event.pressed)
+	elif event is InputEventScreenDrag:
+		drag(event.index, event.position)
+	elif event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	elif event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			_pointer(0, event.position, event.pressed)
+	elif event is InputEventMouseMotion:
+		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			drag(0, event.position)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		_idle = 0.0
+		key_down(event.keycode if event.keycode != KEY_NONE else event.physical_keycode)
 
 
-## Oyun sırasında arayüzün yakalamadığı girişler.
-func play_input(_event: InputEvent) -> void:
-	pass
+func _pointer(id: int, at: Vector2, pressed: bool) -> void:
+	_idle = 0.0
+	_drop_hand()
+	if pressed:
+		press(id, at)
+	else:
+		release(id, at)
 
+
+## Yedi saniye dokunulmazsa ne yapılacağını bir el gösterir.
+func _offer_hand(delta: float) -> void:
+	_idle += delta
+	if _idle < 7.0:
+		return
+	var spot: Variant = hint_spot()
+	if spot == null:
+		_drop_hand()
+		return
+	if _hand == null:
+		_hand = Toy.icon("tap", 190)
+		_hand.pivot_offset = Vector2(82, 48)
+		play_ui.add_child(_hand)
+		Toy.pop_in(_hand, 0.0, 0.3)
+	_hand.position = (spot as Vector2) - Vector2(82, 40) + Vector2(0, 16.0 + 16.0 * sin(_idle * 6.0))
+
+
+func _drop_hand() -> void:
+	if _hand != null:
+		_hand.queue_free()
+		_hand = null
+
+
+## Doğru hareket: yıldız yolu ilerler, parıltı uçar. Yol dolunca oyun biter.
+func gain(amount: float = 1.0, at: Vector3 = Vector3.INF, sparks: int = 1) -> void:
+	if not playing():
+		return
+	points = minf(goal, points + amount)
+	streak += 1
+	if at != Vector3.INF:
+		hud.fly_star(cam.to_screen(at), sparks)
+	hud.road.set_value(points / goal)
+	if points >= goal - 0.001:
+		finish(1.0)
+
+
+## Yanlış hareket: puan silinmez; sarsılır, kısa bir ses çıkar.
+func miss() -> void:
+	mistakes += 1
+	streak = 0
+	Sound.play_sfx("wrong")
+	Sound.buzz(60, 0.7)
+	cam.shake(0.16, 0.25)
+
+
+func stars_earned() -> int:
+	return maxi(1, StarRoad.stars_for(points / goal))
+
+
+## Oyunu bitirir; delay, son hareketin görülmesi için beklenen süredir.
+func finish(delay: float = 0.6) -> void:
+	if not playing():
+		return
+	_ending = true
+	after(delay, func() -> void:
+		state = State.RESULT
+		stop_play()
+		hud.slide_out()
+		_show_result()
+	)
+
+
+## "Tekrar dinle" düğmesi.
+func repeat_line() -> void:
+	Voice.say(last_line)
+
+
+## Yönergeyi okur ve tekrar dinlenebilsin diye aklında tutar.
+func tell(key: String) -> float:
+	last_line = key
+	return Voice.say(key)
+
+
+func _on_voice(_key: String, seconds: float) -> void:
+	if is_instance_valid(hero):
+		hero.talk(seconds)
+
+
+# ---------------------------------------------------------------------------
+# Hazırlık kartı
+# ---------------------------------------------------------------------------
 
 func _build_card() -> void:
 	var info := GameInfo.of(game_id)
 	_card = Control.new()
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	Toy.full(_card)
-	ui.add_child(_card)
-
-	var top := Toy.vbox(0)
-	_card.add_child(top)
-	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	top.offset_top = 158
-	top.name = "Top"
-	var title_row := Toy.hbox(26)
-	top.add_child(title_row)
-	var badge := Toy.icon(String(info.icon), 138)
-	title_row.add_child(badge)
-	var title := PopText.create(GameInfo.upper(GameInfo.title(game)), 108, Color.WHITE, Pal.INK)
+	ui.add_child(Safe.fit(_card))
+	var column := Toy.vbox(34)
+	column.name = "Column"
+	_card.add_child(column)
+	# Kahraman solda durur; başlık ve kurallar ekranın sağ üçte ikisindedir.
+	column.anchor_left = 0.33
+	column.anchor_right = 1.0
+	column.anchor_bottom = 1.0
+	var room := ui.get_viewport().get_visible_rect().size.x * 0.64
+	var name_text := GameInfo.upper(String(info.title))
+	var letters := minf(136.0, 136.0 * room / maxf(1.0, Toy.widest_line(name_text, 144)))
+	var title := PopText.create(name_text, letters, Color.WHITE, Pal.INK)
 	title.wave = true
 	title.name = "Title"
-	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	title_row.add_child(title)
-	var turn_text := Toy.label("SIRA %sNDA" % GameInfo.upper(_genitive(Game.group_name(group_key))), 40, Color.WHITE)
-	turn_text.label_settings.outline_color = Pal.team(group_key, "deep")
-	turn_text.label_settings.outline_size = 10
-	var ribbon := Toy.card(turn_text, Pal.team_paint(group_key), Vector2(46, -2), {"radius": 34.0, "depth": 8.0, "border": 5.0, "shadow": 14.0})
-	ribbon.name = "Ribbon"
-	ribbon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	top.add_child(ribbon)
-
-	var bottom := Toy.vbox(22, BoxContainer.ALIGNMENT_END)
-	_card.add_child(bottom)
-	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.offset_top = -420
-	bottom.offset_bottom = -34
-	bottom.name = "Bottom"
-	var rules := Toy.hbox(20)
-	var index := 0
-	for rule: Array in info.rules:
-		if index > 0:
-			var arrow := Toy.icon("right", 40)
-			arrow.modulate = Pal.team(group_key)
-			arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			rules.add_child(arrow)
-		var step := Toy.hbox(16)
-		step.add_child(_rule_icon(String(rule[0])))
-		var words := Toy.label(String(rule[1]), 30, Pal.INK, true)
-		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		words.label_settings.line_spacing = -14
-		step.add_child(words)
-		rules.add_child(step)
-		index += 1
-	var rules_card := Toy.card(rules, "cream", Vector2(38, 8), {"radius": 44.0, "depth": 10.0})
-	rules_card.name = "Rules"
-	rules_card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	bottom.add_child(rules_card)
-	_start_button = ToyButton.create("BAŞLA", "green", "play", 62)
-	_start_button.padding = Vector2(76, 14)
+	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(title)
+	var rules := rules_view(info.rules)
+	rules.name = "Rules"
+	column.add_child(rules)
+	_start_button = ToyButton.create("OYNA", "green", "play", 92)
+	_start_button.padding = Vector2(104, 20)
 	_start_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_start_button.pressed.connect(_begin)
-	bottom.add_child(_start_button)
+	column.add_child(_start_button)
+	# Vazgeçen çocuk gezegene dönebilsin.
+	var back := ToyButton.round_icon("left", "purple", 124)
+	back.name = "Back"
+	back.focus_mode = Control.FOCUS_NONE
+	back.pressed.connect(func() -> void: leave_requested.emit("planet"))
+	_card.add_child(back)
+	back.size = back.get_combined_minimum_size()
+	var listen := ToyButton.round_icon("speaker", "blue", 124)
+	listen.name = "Listen"
+	listen.focus_mode = Control.FOCUS_NONE
+	listen.pressed.connect(repeat_line)
+	_card.add_child(listen)
+	listen.size = listen.get_combined_minimum_size()
+	listen.position = Vector2(0, 152)
 	_card.visible = false
 
 
-## Kural simgesi: beyaz olanlar renkli bir düğmeye oturur.
-func _rule_icon(icon_name: String) -> Control:
-	if not icon_name in ["question", "right", "play"]:
-		return Toy.icon(icon_name, 92)
-	var holder := ToyPanel.create(String(GameInfo.of(game_id).paint), {"radius": 26.0, "depth": 7.0, "border": 5.0, "shadow": 6.0})
-	holder.custom_minimum_size = Vector2(84, 90)
-	holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var picture := Toy.icon(icon_name, 52)
-	picture.position = Vector2(16, 14)
-	holder.add_child(picture)
-	return holder
-
-
-func _genitive(team_name: String) -> String:
-	return team_name if team_name.ends_with("Grubu") else team_name + " Grubu"
+## Başlığın altındaki bölüm: iki resimli kural (Yapboz burada resim seçtirir).
+func rules_view(rules: Array) -> Control:
+	var row := Toy.hbox(40)
+	for rule: Array in rules:
+		var step := Toy.vbox(-2)
+		var picture := Toy.icon(String(rule[0]), 176)
+		picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		step.add_child(picture)
+		var words := Toy.label(String(rule[1]), 46, Pal.INK)
+		words.label_settings.line_spacing = -20
+		step.add_child(words)
+		var tile := Toy.card(step, "cream", Vector2(28, 14), {"radius": 52.0, "depth": 12.0})
+		tile.custom_minimum_size.x = 352
+		row.add_child(tile)
+	return row
 
 
 func _show_card() -> void:
@@ -216,14 +353,15 @@ func _show_card() -> void:
 		return
 	_card.modulate.a = 1.0
 	(_card.find_child("Title", true, false) as PopText).pop_in(0.15)
-	Toy.pop_in(_card.get_node("Top").get_child(0).get_child(0), 0.1)
-	Toy.pop_in(_card.find_child("Ribbon", true, false), 0.45)
-	Toy.pop_in(_card.find_child("Rules", true, false), 0.6)
+	var tiles := _card.find_child("Rules", true, false).get_children()
+	for i in tiles.size():
+		Toy.pop_in(tiles[i], 0.45 + 0.14 * i)
 	Toy.pop_in(_start_button, 0.8)
+	Toy.pop_in(_card.get_node("Back"), 0.3)
+	Toy.pop_in(_card.get_node("Listen"), 0.4)
 	await get_tree().create_timer(1.3, false).timeout
 	if is_instance_valid(_start_button) and state == State.READY:
 		_start_button.pulse = true
-		_start_button.grab_focus()
 
 
 func _begin() -> void:
@@ -232,20 +370,19 @@ func _begin() -> void:
 	state = State.COUNTDOWN
 	_start_button.pulse = false
 	_start_button.disabled = true
-	(_card.find_child("Title", true, false) as PopText).pop_out(0.012)
-	for node: Control in [_card.get_node("Top").get_child(0).get_child(0), _card.find_child("Ribbon", true, false), _card.find_child("Rules", true, false), _start_button]:
-		Toy.pop_out(node, 0.24)
-	go_to_play_view(1.5)
-	await get_tree().create_timer(0.45, false).timeout
+	Voice.stop()
+	(_card.find_child("Title", true, false) as PopText).pop_out(0.01)
+	for node: Control in _card.find_child("Rules", true, false).get_children() + [_start_button, _card.get_node("Back"), _card.get_node("Listen")]:
+		Toy.pop_out(node, 0.22)
+	go_to_play_view(1.3)
+	hud.slide_in(0.35)
+	await get_tree().create_timer(0.4, false).timeout
 	_card.queue_free()
-	for word: String in ["3", "2", "1"]:
-		_flash_word(word, 330, 0.62, Pal.CONFETTI[int(word)])
-		Sound.play_sfx("count", 0.8 + 0.12 * (3 - int(word)))
-		await get_tree().create_timer(0.62, false).timeout
-	_flash_word("BAŞLA!", 230, 0.8, Pal.GOLD)
+	_flash_word("HAZIR?", 250, 0.75, Pal.CONFETTI[3])
+	Sound.play_sfx("count", 0.9)
+	await get_tree().create_timer(0.8, false).timeout
+	_flash_word("BAŞLA!", 270, 0.8, Pal.GOLD)
 	Sound.play_sfx("go")
-	Game.start_turn()
-	serial = Game.turn_serial
 	state = State.PLAYING
 	start_play()
 
@@ -254,7 +391,7 @@ func _begin() -> void:
 func _flash_word(word: String, font_size: float, seconds: float, color: Color = Color.WHITE) -> void:
 	var text := Toy.title(word, font_size, color.lightened(0.15), Pal.INK, 0.2)
 	ui.add_child(text)
-	text.size = Vector2(1400, font_size * 1.6)
+	text.size = Vector2(1500, font_size * 1.6)
 	text.pivot_offset = text.size * 0.5
 	text.position = ui.size * 0.5 - text.size * 0.5
 	text.scale = Vector2(0.2, 0.2)
@@ -268,17 +405,9 @@ func _flash_word(word: String, font_size: float, seconds: float, color: Color = 
 	tween.tween_callback(text.queue_free)
 
 
-func _on_turn_ended(info: Dictionary) -> void:
-	if state != State.PLAYING:
-		return
-	state = State.RESULT
-	result = info
-	if info.get("reason") == "time":
-		_flash_word("SÜRE DOLDU!", 170, 1.0, Pal.GOLD)
-		hud.dial.show_time(0.0, 1.0)
-		Sound.play_sfx("alarm", 1.0, -4.0)
-	stop_play()
-
+# ---------------------------------------------------------------------------
+# Sonuç
+# ---------------------------------------------------------------------------
 
 ## Sonuç düzeni: kahraman solda yakın planda, yazılar sağda.
 ## angle: kameranın kahramanın çevresindeki yönü (derece), rise: ne kadar yukarıdan baktığı.
@@ -292,63 +421,26 @@ func frame_hero(angle: float = 0.0, rise: float = 0.16, seconds: float = 1.1, ne
 	hero.face_direction(toward + right * 0.22, 0.3)
 
 
-## Sonuç balonu; bittiğinde Main sonraki sahneye geçer.
-func show_result() -> void:
-	if result.is_empty():
-		return
-	var earned := int(result.get("earned", 0))
-	var word := "MUHTEŞEM!" if earned >= 60 else ("HARİKA!" if earned > 0 else "İYİ DENEMEYDİ!")
-	# Süre bittiyse önce "SÜRE DOLDU!" yazısı ekrandan geçer.
-	await get_tree().create_timer(1.0 if result.get("reason") == "time" else 0.35, false).timeout
-	if hero != null and is_instance_valid(hero):
-		hero.play(&"cheer" if earned > 0 else &"idle")
-		hero.mood("happy", 6.0)
-	var box := Toy.vbox(0)
-	ui.add_child(box)
-	# Kahraman solda durur; kutu ekranın sağ üçte ikisine ortalanır.
-	box.anchor_left = 0.36
-	box.anchor_right = 0.99
-	box.anchor_bottom = 1.0
-	box.offset_top = 10
-	var room := ui.size.x * 0.61
-	var banner := PopText.rainbow(word, minf(158.0, 158.0 * room / maxf(1.0, Toy.widest_line(word, 168))))
-	banner.wave = true
-	banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(banner)
-	var stars := Toy.hbox(8)
-	box.add_child(stars)
-	var lit := 0 if earned <= 0 else (1 if earned < 30 else (2 if earned < 60 else 3))
-	for i in 3:
-		var star := Toy.icon("star" if i < lit else "star_off", 176 if i == 1 else 146)
-		star.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		stars.add_child(star)
-		Toy.pop_in(star, 0.55 + 0.16 * i)
-	var row := Toy.hbox(18)
-	row.add_child(Toy.icon("avatar_%s%s" % [group_key.to_lower(), "_happy" if earned > 0 else ""], 116))
-	var line := Toy.title(("+%d PUAN" % earned) if earned > 0 else "%d PUAN" % earned, 82, Pal.GOLD.lightened(0.3), Pal.team(group_key, "deep"), 0.2)
-	row.add_child(line)
-	var card := Toy.card(row, Pal.team_paint(group_key), Vector2(48, 0), {"radius": 50.0})
-	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(card)
-	Toy.conceal(card)
-	await get_tree().process_frame
-	banner.pop_in(0.0)
-	card.modulate.a = 1.0
-	Toy.pop_in(card, 0.35)
-	if earned > 0:
+func _show_result() -> void:
+	var earned := stars_earned()
+	var reward := Progress.finish(game_id, earned)
+	if is_instance_valid(hero):
+		hero.play(&"cheer")
+		hero.mood("happy", 8.0)
+	var panel := ResultPanel.create(earned, reward, play_note())
+	ui.add_child(panel)
+	panel.chosen.connect(func(action: String) -> void: leave_requested.emit(action))
+	var w := ui.size
+	after(0.35, func() -> void:
 		Sound.play_sfx("tada")
 		Sound.play_sfx("cheer", 1.0, -4.0)
-		var w := ui.size
 		Confetti.burst(ui, [[Vector2(0, w.y), Vector2(0.55, -1)], [Vector2(w.x, w.y), Vector2(-0.55, -1)]], 130, 1700)
-		for i in lit:
-			get_tree().create_timer(0.6 + 0.16 * i, false).timeout.connect(Sound.play_sfx.bind("star", 1.0 + 0.12 * i))
-	else:
-		Sound.play_sfx("aww", 1.0, -5.0)
-	_skip_result = false
-	var waited := 0.0
-	while waited < 2.9 and not (_skip_result and waited > 0.8):
-		await get_tree().process_frame
-		waited += get_process_delta_time()
+	)
+
+
+## Sonuç kartında gösterilecek oyuna özel kısa not (ör. kurulan şifre). Boş olabilir.
+func play_note() -> String:
+	return ""
 
 
 ## Sahneye bağlı gecikmeli çağrı; duraklatınca bekler, sahne silinince iptal olur.
@@ -356,8 +448,3 @@ func after(seconds: float, callback: Callable) -> void:
 	var tween := create_tween()
 	tween.tween_interval(maxf(0.001, seconds))
 	tween.tween_callback(callback)
-
-
-## Puan değişimini dünyadaki bir noktadan uçurur.
-func pop_points(amount: int, at: Vector3) -> void:
-	hud.fly_points(amount, cam.to_screen(at))

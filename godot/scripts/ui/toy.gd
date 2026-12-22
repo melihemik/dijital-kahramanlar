@@ -41,7 +41,7 @@ static func _sheet(color: Color, border: Color, thickness: int = 4, radius: int 
 ## Yazı alanı, seçim kutusu, kaydırma çubuğu gibi hazır denetimlerin oyuncak görünümü.
 static func _dress_forms(target: Theme) -> void:
 	var quiet := _sheet(Color.WHITE, Color("#cbbfe8"))
-	var active := _sheet(Color.WHITE, Pal.TEAM.A.main)
+	var active := _sheet(Color.WHITE, Color("#2f7dff"))
 	for type: String in ["LineEdit", "TextEdit"]:
 		target.set_stylebox("normal", type, quiet)
 		target.set_stylebox("focus", type, active)
@@ -51,7 +51,7 @@ static func _dress_forms(target: Theme) -> void:
 		target.set_color("selection_color", type, Color("#bfe0ff"))
 		target.set_font_size("font_size", type, 26)
 	target.set_constant("line_spacing", "TextEdit", -10)
-	var held := _sheet(Color("#f1ebff"), Pal.TEAM.A.main)
+	var held := _sheet(Color("#f1ebff"), Color("#2f7dff"))
 	target.set_stylebox("normal", "OptionButton", quiet)
 	target.set_stylebox("hover", "OptionButton", held)
 	target.set_stylebox("pressed", "OptionButton", held)

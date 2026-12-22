@@ -13,6 +13,8 @@ var shadow := 22.0
 var pattern := 0
 var pattern_alpha := 0.10
 var surface: ShaderMaterial
+## Elle verilen renkler; yeniden çizimde boya adının renkleriyle ezilmez.
+var _colors: Array[Color] = []
 
 
 static func create(paint_name: String = "cream", options: Dictionary = {}) -> ToyPanel:
@@ -35,7 +37,8 @@ func _ready() -> void:
 
 
 func refresh() -> void:
-	set_paint(paint)
+	if _colors.is_empty():
+		set_paint(paint)
 	surface.set_shader_parameter("radius", radius)
 	surface.set_shader_parameter("depth", depth)
 	surface.set_shader_parameter("border", border)
@@ -52,9 +55,11 @@ func set_paint(paint_name: String) -> void:
 	paint = paint_name
 	var colors: Array = Pal.PAINT.get(paint_name, Pal.PAINT.cream)
 	set_colors(colors[0], colors[1], colors[2], colors[3])
+	_colors.clear()
 
 
 func set_colors(top: Color, bottom: Color, edge: Color, frame: Color) -> void:
+	_colors = [top, bottom, edge, frame]
 	surface.set_shader_parameter("top_color", top)
 	surface.set_shader_parameter("bottom_color", bottom)
 	surface.set_shader_parameter("edge_color", edge)

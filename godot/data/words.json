@@ -1,0 +1,251 @@
+{
+	"cards": [
+		{
+			"id": "antivirus",
+			"label": "Antivirüs",
+			"say": "Antivirüs! Cihazını korur."
+		},
+		{
+			"id": "browser",
+			"label": "Tarayıcı",
+			"say": "Tarayıcı! İnternette gezdirir."
+		},
+		{
+			"id": "clock",
+			"label": "Saat",
+			"say": "Saat! Ekran süreni gösterir."
+		},
+		{
+			"id": "firewall",
+			"label": "Güvenlik Duvarı",
+			"say": "Güvenlik duvarı! Kötüleri içeri almaz."
+		},
+		{
+			"id": "glasses",
+			"label": "Gözlük",
+			"say": "Gözlük! Gözlerine iyi bak."
+		},
+		{
+			"id": "headphones",
+			"label": "Kulaklık",
+			"say": "Kulaklık! Sesi çok açma."
+		},
+		{
+			"id": "insult",
+			"label": "Kötü Söz",
+			"say": "Kötü söz görürsen büyüğüne göster."
+		},
+		{
+			"id": "internet",
+			"label": "İnternet",
+			"say": "İnternet! Bütün dünyayı bağlar."
+		},
+		{
+			"id": "keyboard",
+			"label": "Klavye",
+			"say": "Klavye! Onunla yazı yazarız."
+		},
+		{
+			"id": "like",
+			"label": "Beğeni",
+			"say": "Beğeni! Güzel şeyleri beğen."
+		},
+		{
+			"id": "mouse",
+			"label": "Fare",
+			"say": "Fare! Merak etme, bu fare ısırmaz."
+		},
+		{
+			"id": "network",
+			"label": "Ağ",
+			"say": "Ağ! Cihazları birbirine bağlar."
+		},
+		{
+			"id": "parent",
+			"label": "Aile",
+			"say": "Aile! Sana hep yardım eder."
+		},
+		{
+			"id": "password",
+			"label": "Şifre",
+			"say": "Şifre! Kimseye söyleme."
+		},
+		{
+			"id": "phishing",
+			"label": "Tuzak Mesaj",
+			"say": "Tuzak mesaj! Sakın tıklama."
+		},
+		{
+			"id": "phone",
+			"label": "Telefon",
+			"say": "Telefon! Arada mola ver."
+		},
+		{
+			"id": "photo",
+			"label": "Fotoğraf",
+			"say": "Fotoğraf! Paylaşmadan önce sor."
+		},
+		{
+			"id": "player",
+			"label": "Oyuncu",
+			"say": "Oyuncu! Oynarken nazik ol."
+		},
+		{
+			"id": "profile",
+			"label": "Profil",
+			"say": "Profil! Gerçek adını yazma."
+		},
+		{
+			"id": "reminder",
+			"label": "Hatırlatıcı",
+			"say": "Hatırlatıcı! Mola zamanını söyler."
+		},
+		{
+			"id": "screen",
+			"label": "Ekran",
+			"say": "Ekran! Uzaktan bak."
+		},
+		{
+			"id": "secure",
+			"label": "Güvenli",
+			"say": "Güvenli! Yeşil kalkan iyidir."
+		},
+		{
+			"id": "url",
+			"label": "Bağlantı",
+			"say": "Bağlantı! Tanımıyorsan tıklama."
+		},
+		{
+			"id": "virus",
+			"label": "Virüs",
+			"say": "Virüs! Cihazını hasta eder."
+		},
+		{
+			"id": "wifi",
+			"label": "Kablosuz Ağ",
+			"say": "Kablosuz ağ! İnternet havadan gelir."
+		},
+		{
+			"id": "threat",
+			"label": "Tehlike",
+			"say": "Tehlike işareti! Dur ve sor."
+		}
+	],
+	"private": [
+		{
+			"id": "address",
+			"label": "Ev Adresin",
+			"say": "Ev adresin"
+		},
+		{
+			"id": "phone",
+			"label": "Telefon Numaran",
+			"say": "Telefon numaran"
+		},
+		{
+			"id": "password",
+			"label": "Şifren",
+			"say": "Şifren"
+		},
+		{
+			"id": "school",
+			"label": "Okulunun Adı",
+			"say": "Okulunun adı"
+		},
+		{
+			"id": "birthday",
+			"label": "Doğum Tarihin",
+			"say": "Doğum tarihin"
+		},
+		{
+			"id": "pin",
+			"label": "Bulunduğun Yer",
+			"say": "Bulunduğun yer"
+		},
+		{
+			"id": "profile",
+			"label": "Adın Soyadın",
+			"say": "Adın ve soyadın"
+		},
+		{
+			"id": "family",
+			"label": "Aile Fotoğrafın",
+			"say": "Aile fotoğrafın"
+		}
+	],
+	"public": [
+		{
+			"id": "palette",
+			"label": "Sevdiğin Renk",
+			"say": "En sevdiğin renk"
+		},
+		{
+			"id": "cat",
+			"label": "Sevdiğin Hayvan",
+			"say": "En sevdiğin hayvan hangisi"
+		},
+		{
+			"id": "drawing",
+			"label": "Çizdiğin Resim",
+			"say": "Çizdiğin güzel resim"
+		},
+		{
+			"id": "icecream",
+			"label": "Sevdiğin Yemek",
+			"say": "En sevdiğin yemek"
+		},
+		{
+			"id": "song",
+			"label": "Sevdiğin Şarkı",
+			"say": "En sevdiğin şarkı"
+		},
+		{
+			"id": "joke",
+			"label": "Komik Bir Fıkra",
+			"say": "Komik bir fıkra"
+		},
+		{
+			"id": "weather",
+			"label": "Hava Durumu",
+			"say": "Hava durumu"
+		},
+		{
+			"id": "activity",
+			"label": "Sevdiğin Spor",
+			"say": "En sevdiğin spor"
+		},
+		{
+			"id": "book",
+			"label": "Sevdiğin Kitap",
+			"say": "En sevdiğin kitap"
+		}
+	],
+	"kind": [
+		"Harikasın!",
+		"Teşekkürler!",
+		"Birlikte oynayalım!",
+		"Özür dilerim",
+		"Seni seviyorum",
+		"Aferin sana!",
+		"Yardım edeyim mi?",
+		"Çok güzel olmuş!",
+		"Geçmiş olsun",
+		"İyi ki varsın!",
+		"Hoş geldin!",
+		"Günaydın!"
+	],
+	"mean": [
+		"Çok kötüsün!",
+		"Git buradan!",
+		"Seninle oynamam!",
+		"Ne çirkin!",
+		"Beceriksiz!",
+		"Sen sus!",
+		"Seni sevmiyorum!",
+		"Hiç komik değil!",
+		"Bebek gibisin!",
+		"Çok kötü olmuş!",
+		"Seni istemiyoruz!",
+		"Sen anlamazsın!"
+	]
+}

@@ -201,12 +201,67 @@ def build(name):
         p = glyph(round_poly([(-0.14, 0.40), (0.14, 0.40), (0.14, 0.02), (0.36, 0.02), (0, -0.42), (-0.36, 0.02), (-0.14, 0.02)], 0.05, 5), color=YELLOW)
     elif name == "lock":
         p = [rbox(0.62, 0.30, 0.50, 0.12, 4, 0.08).move(0, 0, -0.14).grad("#ffab1a", "#ffdf5c"), tube([(-0.19, 0, 0.08), (-0.19, 0, 0.30), (0, 0, 0.46), (0.19, 0, 0.30), (0.19, 0, 0.08)], 0.060, 14, 6).col("#c3cce4"), sphere(0.065, 14, 10, 1, 0.5, 1).move(0, -0.155, -0.10).col(NAVY), rbox(0.055, 0.06, 0.16, 0.02, 2).move(0, -0.150, -0.19).col(NAVY)]
+    elif name.startswith("hat_"):
+        import hats
+        t = getattr(hats, name)()
+        t.name = "ui_" + name
+        return t, 24, 12, 0.92
+    elif name in ("g_doctor", "g_trap", "g_secret", "g_dance", "g_photo", "g_door"):
+        import gadgets
+        import icons_more
+        if name == "g_doctor":
+            t = icons_more.ic_tablet()
+            t.nodes = t.nodes[:1]
+            z = 0.86
+            t.node("Scr", [plate(rrect2(1.20, 0.86, 0.10, 7), 0.05, 0.018, "#0d2b36", -0.115, "gloss").move(0, 0, z), tube([(-0.24, -0.16, z + 0.10), (-0.14, -0.16, z + 0.16), (-0.04, -0.16, z + 0.10)], 0.032, 10, 5).col("#8dfbe4").mat("emit"),
+                           tube([(0.04 + 0.16, -0.16, z + 0.10), (0.14 + 0.16, -0.16, z + 0.16), (0.24 + 0.16, -0.16, z + 0.10)], 0.032, 10, 5).col("#8dfbe4").mat("emit"), tube([(-0.06, -0.16, z - 0.08), (0.08, -0.16, z - 0.16), (0.22, -0.16, z - 0.08)], 0.032, 10, 5).col("#8dfbe4").mat("emit")])
+            t.node("Aid", [gadgets.tool_bandage().nodes[0]["geo"].scale(0.62).move(-0.52, -0.16, z + 0.40), plus3(0.50, 0.36, 0.16, RED).move(0.62, -0.14, z - 0.36)])
+        elif name == "g_trap":
+            t = gadgets.popup_bad()
+        elif name == "g_secret":
+            t = gadgets.vault()
+        elif name == "g_dance":
+            t = gadgets.boombox()
+        elif name == "g_photo":
+            t = icons_more.ic_camera()
+        else:
+            t = Model("ui_door")
+            t.node("Door", [rbox(1.24, 0.30, 1.86, 0.10, 3, 0.3).move(0, 0.06, 0.93).col(WHITE), rbox(0.98, 0.16, 1.64, 0.06, 3, 0.3).move(0, -0.12, 0.86).grad("#2f9dff", "#5fc4ff"), cyl(0.29, 0.06, bev=0.02, seg=32).rot(90, 0, 0).move(0, -0.20, 1.24).col(WHITE), cyl(0.23, 0.05, bev=0.012, seg=32).rot(90, 0, 0).move(0, -0.235, 1.24).col("#bfe9ff").mat("gloss"),
+                            sphere(0.075, 14, 10).move(-0.36, -0.25, 0.72).col("#ffb01f").mat("metal"), _puffy(heart2(0.26, 30), 0.08).move(0.02, -0.24, 0.62).col(RED).mat("gloss"), rbox(1.5, 0.56, 0.12, 0.05, 3).move(0, -0.06, 0.02).col("#ffd98f")])
+        t.name = "ui_" + name
+        return t, (22 if name != "g_door" else 26), 10, 0.92
+    elif name == "g_tower":
+        from icons import _cube
+        p = [_cube("A", RED, 0.03, 0.22, 0), _cube("7", BLUE, -0.04, 0.665, 0), _cube("?", GREEN, 0.05, 1.11, 0)]
+    elif name == "planet":
+        g = globe(0.42)
+        g = g if isinstance(g, list) else [g]
+        ring = torus(0.62, 0.050, 60, 10, sz=0.45).rot(18, 14, 0).move(*tuple(join(g).v.mean(axis=0))).grad("#ffb01f", "#ffe46b")
+        p = g + [ring]
+    elif name == "grid":
+        p = [pillow(0.36, 0.36, 0.16, 0.11, 0.05, n=7, rings=4).move(0.21 * sx, 0, 0.21 * sz).col(c).mat("gloss") for sx, sz, c in ((-1, 1, "#ff5f8f"), (1, 1, "#ffd23f"), (-1, -1, "#37c95a"), (1, -1, "#2fa8ff"))]
+    elif name == "album":
+        p = [rbox(0.92, 0.16, 0.80, 0.05, 3, 0.2).move(0, 0.05, 0).col("#ff8a2c"), rbox(0.86, 0.15, 0.74, 0.03, 2, 0.2).move(0, 0.0, 0).col("#fffaf0"), rbox(0.05, 0.17, 0.76, 0.02, 2, 0.2).move(0, -0.01, 0).col("#e9d8bf"),
+             _puffy(star2(0.17, 0.085, 5, 90, 0.028), 0.07).move(-0.22, -0.09, 0.13).col(YELLOW).mat("gloss"), _puffy(heart2(0.26, 30), 0.07).move(0.22, -0.09, 0.14).col(RED).mat("gloss"), sphere(0.11, 18, 10, 1, 0.35, 1).move(-0.22, -0.09, -0.19).col("#2fa8ff").mat("gloss"), _puffy(round_poly([(-0.13, -0.11), (0.13, -0.11), (0, 0.13)], 0.03), 0.07).move(0.22, -0.09, -0.18).col("#37c95a").mat("gloss")]
+    elif name == "gift":
+        p = [rbox(0.80, 0.72, 0.58, 0.08, 4, 0.15).move(0, 0, -0.14).grad("#7a3df0", "#a873ff"), rbox(0.90, 0.82, 0.20, 0.07, 4, 0.15).move(0, 0, 0.23).grad("#8f55ff", "#c39bff"), rbox(0.17, 0.84, 0.21, 0.05, 2).move(0, 0, 0.23).col(YELLOW), rbox(0.92, 0.17, 0.205, 0.05, 2).move(0, 0, 0.23).col(YELLOW),
+             rbox(0.17, 0.74, 0.56, 0.04, 2).move(0, 0, -0.14).col(YELLOW), rbox(0.82, 0.17, 0.56, 0.04, 2).move(0, 0, -0.14).col(YELLOW)]
+        p += [torus(0.155, 0.062, 28, 12).rot(90, 0, 0).scale(1.15, 1, 0.8).rot(0, -28 * s, 0).move(0.20 * s, -0.02, 0.45).col("#ff5f8f").mat("gloss") for s in (1, -1)] + [sphere(0.095, 16, 12).move(0, -0.03, 0.37).col("#ff5f8f").mat("gloss")]
+    elif name == "dice":
+        def pip(x, z):
+            return sphere(0.068, 14, 10, 1, 0.35, 1).move(x, -0.355, z).col(RED).mat("gloss")
+        d = [rbox(0.72, 0.72, 0.72, 0.13, 5, 0.12).grad("#f3ecff", WHITE)] + [pip(0.19 * sx, 0.19 * sz) for sx in (1, -1) for sz in (1, -1)] + [pip(0, 0)]
+        d += [sphere(0.068, 14, 10, 0.35, 1, 1).move(-0.355, 0.17 * k, 0.17 * k).col(BLUE).mat("gloss") for k in (-1, 0, 1)] + [sphere(0.075, 14, 10, 1, 1, 0.35).move(0, 0, 0.355).col(GREEN).mat("gloss")]
+        p = [join(d).rot(0, 12, 0)]
+        yaw, pitch = 34, 24
     else:
         raise KeyError(name)
     m.node("Icon", p)
     return m, yaw, pitch, margin
 
 
-NAMES = ["pause", "play", "restart", "home", "gear", "close", "check", "left", "right", "speaker", "speaker_off", "music", "plus", "question", "door", "screen", "trash", "wrench", "picture", "pencil",
-         "clock", "star", "star_off", "heart", "heart_off", "bulb", "coin", "shield", "crown", "trophy", "hand", "keys", "lock", "arrow_down", "apple", "blueberry", "strawberry",
-         "g_balloon", "g_worm", "g_bridge", "g_cup", "g_match", "g_maze", "g_puzzle"]
+NAMES = ["pause", "play", "restart", "home", "gear", "close", "check", "left", "right", "speaker", "speaker_off", "music", "plus", "question", "door", "trash", "wrench", "picture", "pencil",
+         "star", "star_off", "heart", "heart_off", "bulb", "coin", "shield", "crown", "trophy", "hand", "keys", "lock", "arrow_down", "apple", "blueberry", "strawberry",
+         "g_balloon", "g_worm", "g_bridge", "g_cup", "g_match", "g_maze", "g_puzzle",
+         "g_doctor", "g_trap", "g_secret", "g_tower", "g_door", "g_dance", "g_photo", "planet", "grid", "album", "gift", "dice",
+         "hat_party", "hat_cap", "hat_flowers", "hat_chef", "hat_bunny", "hat_pirate", "hat_wizard", "hat_propeller", "hat_cowboy", "hat_dino", "hat_crown"]

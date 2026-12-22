@@ -1,0 +1,296 @@
+[
+	{
+		"id": "balloon_1",
+		"game": "balloon",
+		"icon": "love",
+		"title": "Güzel Söz",
+		"text": "İnternette de güzel sözler söyle. Güzel söz herkesi mutlu eder."
+	},
+	{
+		"id": "balloon_2",
+		"game": "balloon",
+		"icon": "insult",
+		"title": "Kötü Mesaj",
+		"text": "Biri sana kötü söz yazarsa cevap verme. Hemen bir büyüğüne göster."
+	},
+	{
+		"id": "balloon_3",
+		"game": "balloon",
+		"icon": "like",
+		"title": "Alay Yok",
+		"text": "Arkadaşınla alay eden mesajları kimseye gönderme. Onun yanında ol."
+	},
+	{
+		"id": "worm_1",
+		"game": "worm",
+		"icon": "glasses",
+		"title": "Göz Molası",
+		"text": "Ekrana uzun süre bakma. Ara ver, uzağa bak, gözlerin dinlensin."
+	},
+	{
+		"id": "worm_2",
+		"game": "worm",
+		"icon": "activity",
+		"title": "Denge",
+		"text": "Biraz ekran, bol bol oyun! Koşmayı ve zıplamayı unutma."
+	},
+	{
+		"id": "worm_3",
+		"game": "worm",
+		"icon": "moon",
+		"title": "İyi Uykular",
+		"text": "Uyumadan önce ekranları kapat. Onlar da uyusun, sen de."
+	},
+	{
+		"id": "bridge_1",
+		"game": "bridge",
+		"icon": "parent",
+		"title": "Büyüğüne Sor",
+		"text": "Emin olmadığın her şeyi bir büyüğüne sor. Sormak çok akıllıca!"
+	},
+	{
+		"id": "bridge_2",
+		"game": "bridge",
+		"icon": "threat",
+		"title": "Dur ve Düşün",
+		"text": "Tuhaf bir şey görürsen dur, düşün ve bir büyüğüne anlat."
+	},
+	{
+		"id": "bridge_3",
+		"game": "bridge",
+		"icon": "secure",
+		"title": "Güvenli İnternet",
+		"text": "İnternet koca bir deniz gibidir. Kurallara uyarsan güvenle yüzersin."
+	},
+	{
+		"id": "cup_1",
+		"game": "cup",
+		"icon": "password",
+		"title": "Şifre",
+		"text": "Şifren evinin anahtarı gibidir. Onu kimseye verme."
+	},
+	{
+		"id": "cup_2",
+		"game": "cup",
+		"icon": "lock",
+		"title": "Aile Sırrı",
+		"text": "Şifreni yalnızca annen ve baban bilebilir. En yakın arkadaşın bile bilmesin."
+	},
+	{
+		"id": "cup_3",
+		"game": "cup",
+		"icon": "keyboard",
+		"title": "Gizli Yaz",
+		"text": "Şifreni yazarken etrafına bak. Kimse görmesin."
+	},
+	{
+		"id": "match_1",
+		"game": "match",
+		"icon": "software",
+		"title": "Öğren",
+		"text": "Bilmediğin bir dijital kelime duyarsan sor. Öğrendikçe güçlenirsin."
+	},
+	{
+		"id": "match_2",
+		"game": "match",
+		"icon": "wifi",
+		"title": "Kablosuz Ağ",
+		"text": "Bilmediğin kablosuz ağlara bağlanma. Önce büyüğüne sor."
+	},
+	{
+		"id": "match_3",
+		"game": "match",
+		"icon": "internet",
+		"title": "İnternet",
+		"text": "İnternet bütün dünyayı birbirine bağlar. Yazdıklarını herkes görebilir."
+	},
+	{
+		"id": "maze_1",
+		"game": "maze",
+		"icon": "antivirus",
+		"title": "Kalkan",
+		"text": "Antivirüs programı kalkan gibidir. Cihazını virüslerden korur."
+	},
+	{
+		"id": "maze_2",
+		"game": "maze",
+		"icon": "virus",
+		"title": "Bilinmeyen Dosya",
+		"text": "Bilmediğin dosyayı açma. İçine virüs saklanmış olabilir."
+	},
+	{
+		"id": "maze_3",
+		"game": "maze",
+		"icon": "phone",
+		"title": "Güvenli İndir",
+		"text": "Yeni oyunları büyüğünle birlikte, uygulama mağazasından indir."
+	},
+	{
+		"id": "puzzle_1",
+		"game": "puzzle",
+		"icon": "tablet",
+		"title": "Birlikte",
+		"text": "İnternette ailenle birlikte gezmek daha güvenli ve daha eğlenceli."
+	},
+	{
+		"id": "puzzle_2",
+		"game": "puzzle",
+		"icon": "photo",
+		"title": "Fotoğraf",
+		"text": "Fotoğraf paylaşmadan önce annene ya da babana sor."
+	},
+	{
+		"id": "puzzle_3",
+		"game": "puzzle",
+		"icon": "camera",
+		"title": "İzin İste",
+		"text": "Arkadaşının fotoğrafını ondan izin almadan paylaşma."
+	},
+	{
+		"id": "doctor_1",
+		"game": "doctor",
+		"icon": "cloth",
+		"title": "Temiz Cihaz",
+		"text": "Cihazını temiz ve kuru tut. Islak ellerle dokunma."
+	},
+	{
+		"id": "doctor_2",
+		"game": "doctor",
+		"icon": "fan",
+		"title": "Cihaz Molası",
+		"text": "Cihazın ısındıysa ona mola ver. O da dinlensin."
+	},
+	{
+		"id": "doctor_3",
+		"game": "doctor",
+		"icon": "gear_color",
+		"title": "Güncelleme",
+		"text": "Güncellemeler cihazını güçlendirir. Büyüğünle birlikte yükle."
+	},
+	{
+		"id": "trap_1",
+		"game": "trap",
+		"icon": "phishing",
+		"title": "Sahte Ödül",
+		"text": "Bedava ödül kazandın diyen pencereler tuzaktır. Dokunma, kapat."
+	},
+	{
+		"id": "trap_2",
+		"game": "trap",
+		"icon": "url",
+		"title": "Bağlantı",
+		"text": "Tanımadığın bağlantıya tıklama. Önce bir büyüğüne sor."
+	},
+	{
+		"id": "trap_3",
+		"game": "trap",
+		"icon": "coin",
+		"title": "Satın Alma",
+		"text": "Oyunlarda bir şey satın almadan önce mutlaka büyüğüne sor."
+	},
+	{
+		"id": "secret_1",
+		"game": "secret",
+		"icon": "address",
+		"title": "Kişisel Bilgi",
+		"text": "Adresin, telefonun ve okulun sırdır. İnternette kimseye söyleme."
+	},
+	{
+		"id": "secret_2",
+		"game": "secret",
+		"icon": "profile",
+		"title": "Takma Ad",
+		"text": "Oyunlarda gerçek adın yerine takma ad kullan."
+	},
+	{
+		"id": "secret_3",
+		"game": "secret",
+		"icon": "pin",
+		"title": "Konum",
+		"text": "Nerede olduğunu internette paylaşma. Yalnız ailen bilsin."
+	},
+	{
+		"id": "tower_1",
+		"game": "tower",
+		"icon": "symbol",
+		"title": "Güçlü Şifre",
+		"text": "Güçlü şifre uzundur. İçinde harf, sayı ve işaret vardır."
+	},
+	{
+		"id": "tower_2",
+		"game": "tower",
+		"icon": "number",
+		"title": "Zayıf Şifre",
+		"text": "Adını ya da bir iki üç dördü şifre yapma. Kolayca bulunur."
+	},
+	{
+		"id": "tower_3",
+		"game": "tower",
+		"icon": "keyring",
+		"title": "Farklı Şifreler",
+		"text": "Her hesabın şifresi farklı olsun. Tıpkı farklı kapıların anahtarları gibi."
+	},
+	{
+		"id": "door_1",
+		"game": "door",
+		"icon": "mask",
+		"title": "Sahte Profil",
+		"text": "İnternette herkes göründüğü kişi olmayabilir. Dikkatli ol."
+	},
+	{
+		"id": "door_2",
+		"game": "door",
+		"icon": "multiplayer",
+		"title": "Arkadaşlık İsteği",
+		"text": "Tanımadığın kişilerin arkadaşlık isteğini kabul etme."
+	},
+	{
+		"id": "door_3",
+		"game": "door",
+		"icon": "stop",
+		"title": "Buluşma Yok",
+		"text": "İnternette tanıştığın biriyle asla buluşma. Hemen büyüğüne söyle."
+	},
+	{
+		"id": "dance_1",
+		"game": "dance",
+		"icon": "shoe",
+		"title": "Hareket Et",
+		"text": "Uzun süre oturma. Kalk, zıpla, dans et!"
+	},
+	{
+		"id": "dance_2",
+		"game": "dance",
+		"icon": "child",
+		"title": "Dik Otur",
+		"text": "Ekran başında dik otur. Sırtın sana teşekkür eder."
+	},
+	{
+		"id": "dance_3",
+		"game": "dance",
+		"icon": "tree",
+		"title": "Dışarı Çık",
+		"text": "Güneş, rüzgâr ve ağaçlar seni bekliyor. Her gün dışarıda oyna."
+	},
+	{
+		"id": "photo_1",
+		"game": "photo",
+		"icon": "magnifier",
+		"title": "Sahte Fotoğraf",
+		"text": "Her gördüğün fotoğraf gerçek olmayabilir. Bilgisayarla değiştirilmiş olabilir."
+	},
+	{
+		"id": "photo_2",
+		"game": "photo",
+		"icon": "robot",
+		"title": "Yapay Zekâ",
+		"text": "Yapay zekâ gerçek gibi görünen resimler yapabilir. Dedektif gibi bak."
+	},
+	{
+		"id": "photo_3",
+		"game": "photo",
+		"icon": "browser",
+		"title": "Doğru mu?",
+		"text": "Garip bir haber görürsen hemen inanma. Önce büyüğüne sor."
+	}
+]

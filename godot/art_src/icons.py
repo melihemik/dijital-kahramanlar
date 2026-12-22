@@ -577,3 +577,9 @@ ICON_IDS = ["computer-bridge", "url", "phishing", "secure", "worm", "antivirus",
 
 # Oyunda gerçek 3B nesne olarak da kullanılanlar (bardak oyunu).
 ALL = [ic_wifi, ic_internet, ic_screen]
+
+# Mobil sürümün ek simgeleri
+import icons_more  # noqa: E402
+from icons_more import *  # noqa: E402,F401,F403
+
+ICON_IDS += icons_more.IDS
