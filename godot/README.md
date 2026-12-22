@@ -52,6 +52,7 @@ godot --path godot
 - Oyun sonunda en az bir yıldız kazanılır. Üç yıldız o oyunun zorluğunu bir artırır, bir yıldız bir azaltır (1–5).
 - Yıldızlar **11 şapka** açar (`scripts/core/wardrobe.gd`). Her oyun ayrıca üç öğüt **çıkartması** verir (toplam 42).
 - Çocuk bir süre dokunmazsa el işareti ne yapacağını gösterir. Sağ üstteki hoparlör son yönergeyi tekrar okur.
+- Telefonun geri hareketi oyunda duraklatır, gezegende "Çıkıyor musun?" diye sorar; oyun yanlışlıkla kapanmaz.
 - **Ebeveyn köşesi** (gezegendeki dişli, çarpma sorusuyla açılır): ses düzeyleri, titreşim, görüntü kalitesi, mola
   süresi ve ilerlemeyi sıfırlama. Seçilen süre dolunca oyun bölünmez; oyun bittiğinde mola ekranı açılır.
 

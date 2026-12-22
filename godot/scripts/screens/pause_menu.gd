@@ -1,12 +1,27 @@
 class_name PauseMenu
 extends Control
 ## Duraklatma: arkada oyun buzlu görünür. closed sinyali seçilen eylemi taşır: resume, restart, planet.
+## leaving() ile gezegendeki çıkış sorusu olur (eylem: leave ya da resume).
 
 signal closed(action: String)
 
+var _title := "DURAKLADI"
+## Yazı, renk, simge, eylem, boy
+var _choices: Array[Array] = [
+	["GEZEGEN", "purple", "planet", "planet", 210.0], ["DEVAM", "green", "play", "resume", 290.0], ["BAŞTAN", "orange", "restart", "restart", 210.0],
+]
+var _with_sound := true
 var _glass: ShaderMaterial
 var _content: Control
 var _leaving := false
+
+
+static func leaving() -> PauseMenu:
+	var menu := PauseMenu.new()
+	menu._title = "ÇIKIYOR MUSUN?"
+	menu._choices = [["ÇIK", "purple", "door", "leave", 240.0], ["KAL", "green", "play", "resume", 290.0]]
+	menu._with_sound = false
+	return menu
 
 
 func _ready() -> void:
@@ -16,14 +31,14 @@ func _ready() -> void:
 	_glass = Frost.cover(self, 0.28)
 	_content = Toy.vbox(46)
 	add_child(Safe.fit(_content))
-	var title := PopText.create("DURAKLADI", 150, Color.WHITE, Pal.INK)
+	var title := PopText.create(_title, 150, Color.WHITE, Pal.INK)
 	title.wave = true
 	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_content.add_child(title)
 	var row := Toy.hbox(70)
 	_content.add_child(row)
 	var delay := 0.08
-	for item: Array in [["GEZEGEN", "purple", "planet", "planet", 210.0], ["DEVAM", "green", "play", "resume", 290.0], ["BAŞTAN", "orange", "restart", "restart", 210.0]]:
+	for item in _choices:
 		var side: float = item[4]
 		var cell := Toy.vbox(10)
 		var button := ToyButton.round_icon(String(item[2]), String(item[1]), side)
@@ -36,6 +51,14 @@ func _ready() -> void:
 		delay += 0.07
 		if item[3] == "resume":
 			button.pulse = true
+	if _with_sound:
+		_add_switches(delay)
+	Sound.play_sfx("bubble")
+	await get_tree().process_frame
+	title.pop_in(0.05)
+
+
+func _add_switches(delay: float) -> void:
 	var switches := Toy.hbox(40)
 	_content.add_child(switches)
 	for item: Array in [["music", "blue", "music_volume", 0.8], ["speaker", "pink", "sfx_volume", 1.0]]:
@@ -45,9 +68,6 @@ func _ready() -> void:
 		switches.add_child(button)
 		Toy.pop_in(button, delay, 0.4)
 		delay += 0.06
-	Sound.play_sfx("bubble")
-	await get_tree().process_frame
-	title.pop_in(0.05)
 
 
 ## Müziği ya da efektleri (sesli anlatım açık kalır) tek dokunuşla açıp kapatır.

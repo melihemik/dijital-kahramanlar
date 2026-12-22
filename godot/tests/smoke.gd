@@ -313,6 +313,15 @@ func _flow() -> void:
 	await _wait(0.5)
 	await _arrive("planet", "duraklatmadan gezegene")
 	check(not paused, "gezegende duraklatma sürüyor")
+
+	# Gezegende geri hareketi oyunu kapatmaz, önce sorar.
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.7)
+	check(paused and main.get("_modal") != null, "geri hareketi çıkış sorusunu açmadı")
+	check(bool(root.get_node("Voice").call("talking")), "çıkış sorusu okunmadı")
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.6)
+	check(not paused and main.get("_modal") == null and String(main.get("place")) == "planet", "çıkış sorusu kapanmadı")
 	_errors("duraklatma")
 
 	# Dolap

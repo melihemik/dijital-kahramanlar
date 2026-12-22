@@ -185,6 +185,25 @@ func open_pause() -> void:
 	_open(menu)
 
 
+## Gezegende geri hareketi oyunu hemen kapatmaz; çocuk kenardan kaydırırken yanlışlıkla çıkmasın.
+func open_leave() -> void:
+	if _modal != null or _switching:
+		return
+	var menu := PauseMenu.leaving()
+	menu.closed.connect(func(action: String) -> void:
+		Voice.stop()
+		Voice.process_mode = Node.PROCESS_MODE_PAUSABLE
+		_close_modal()
+		if action == "leave":
+			Progress.save_now()
+			get_tree().quit()
+	)
+	_open(menu)
+	# Oyun dururken anlatıcı da susar; bu soru yine de duyulsun.
+	Voice.process_mode = Node.PROCESS_MODE_ALWAYS
+	Voice.say("leave")
+
+
 func open_parents() -> void:
 	if _modal != null or _switching:
 		return
@@ -263,7 +282,6 @@ func go_back() -> void:
 			go(PLANET)
 	elif screen is PlanetScreen:
 		if not (screen as PlanetScreen).back():
-			Progress.save_now()
-			get_tree().quit()
+			open_leave()
 	elif not (screen.has_method("back") and bool(screen.call("back"))):
 		go(PLANET)
