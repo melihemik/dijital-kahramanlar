@@ -37,11 +37,9 @@ func _build(width: float, is_new: bool) -> void:
 	row.add_child(words)
 	_face = Toy.card(row, "cream", Vector2(44, 18), {"radius": 52.0})
 	add_child(_face)
-	var side := _face.get_combined_minimum_size()
-	side.x = maxf(side.x, width)
-	custom_minimum_size = side
-	size = side
-	pivot_offset = side * 0.5
+	_fit(width)
+	# Satırlara bölünen yazının boyu ancak yerleşince bilinir; kart ona göre uzar.
+	_face.minimum_size_changed.connect(_fit.bind(width))
 	Toy.full(_face)
 	if is_new:
 		var flag := Toy.card(Toy.title("YENİ!", 40, Color.WHITE, Color("#850c2b"), 0.24), "red", Vector2(26, -8), {"radius": 30.0, "depth": 6.0, "border": 5.0, "shadow": 8.0})
@@ -57,6 +55,16 @@ func _build(width: float, is_new: bool) -> void:
 	Toy.full(touch)
 	touch.pressed.connect(read)
 	add_child(touch)
+
+
+func _fit(width: float) -> void:
+	var side := _face.get_combined_minimum_size()
+	side.x = maxf(side.x, width)
+	if side.is_equal_approx(custom_minimum_size):
+		return
+	custom_minimum_size = side
+	size = side
+	pivot_offset = side * 0.5
 
 
 func read() -> void:

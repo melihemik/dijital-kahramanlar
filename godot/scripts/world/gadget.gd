@@ -48,6 +48,14 @@ func hop() -> void:
 	_hop = 1.0
 
 
+## Fotoğraf için donar.
+func pose(motion: String, moment: float = 0.4) -> void:
+	anim = motion
+	_time = moment
+	_process(0.0)
+	set_process(false)
+
+
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return

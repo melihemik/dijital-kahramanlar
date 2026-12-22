@@ -95,7 +95,7 @@ func _gift_row() -> Control:
 	if next.is_empty():
 		return null
 	var row := Toy.hbox(18)
-	row.add_child(Toy.icon("gift", 78))
+	row.add_child(Toy.icon("gift", 74))
 	var left := int(next.stars) - Progress.stars
 	var text := Toy.title("Yeni şapkaya %d yıldız!" % left, 44, Color.WHITE, Pal.INK, 0.24)
 	row.add_child(text)

@@ -87,7 +87,7 @@ def pal_console():
     for x, zz, c in ((-0.66, 0.0, RED), (-0.82, 0.0, BLUE), (-0.74, 0.085, YELLOW), (-0.74, -0.085, GREEN)):
         body.append(sphere(0.055, 14, 10, 1, 0.7, 1).move(x, -0.135, z + 0.02 + zz).col(c).mat("gloss"))
     m.node("Body", body, (0, 0, 0.28))
-    _face(m, 0.96, 0.72, z, "#33200a", y=-0.115)
+    _face(m, 0.96, 0.72, z, "#33200a", y=-0.135)
     _limbs(m, "#ff9a2c", 0.94, 0.70, 0.36)
     return m
 
@@ -100,7 +100,7 @@ def pal_watch():
             plate(rrect2(1.18, 1.18, 0.36, 10), 0.24, 0.085, "#1f7ae6").move(0, 0, z), plate(rrect2(1.03, 1.03, 0.30, 10), 0.05, 0.02, WHITE, -0.115).move(0, 0, z), cyl(0.09, 0.10, bev=0.03, seg=18).rot(0, 90, 0).move(0.57, 0, z + 0.15).col(YELLOW)]
     body += [rbox(0.12, 0.08, 0.035, 0.014, 2).move(0, -0.03, z + 0.86 + k * 0.10).col("#1f7ae6") for k in range(2)]
     m.node("Body", body, (0, 0, 0.28))
-    _face(m, 0.90, 0.90, z, "#0c1c44", r=0.24, y=-0.115)
+    _face(m, 0.90, 0.90, z, "#0c1c44", r=0.24, y=-0.135)
     _limbs(m, "#1f7ae6", 0.60, 0.86, 0.24)
     return m
 

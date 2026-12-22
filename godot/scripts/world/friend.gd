@@ -63,6 +63,15 @@ func bounce() -> void:
 	_squash = 1.0
 
 
+## Fotoğraf için donar: hareketin verilen anındaki duruşta kalır (sahne ağacındayken çağrılır).
+func pose(motion: String, moment: float = 0.4) -> void:
+	anim = motion
+	_time = 0.0
+	_squash = 0.0
+	_process(moment)
+	set_process(false)
+
+
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return

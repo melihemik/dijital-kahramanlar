@@ -148,7 +148,29 @@ def build():
     s["dig"] = place(0.22, (0, band(noise(0.18), 250, 1700) * np.exp(-t_(.18) * 16), .8))
     s["alarm"] = room(place(0.5, (0, mallet(hz("E5"), .2, 1.3), .7), (0.16, mallet(hz("E5"), .25, 1.3), .7)), .1)
     s["unlock"] = room(place(0.7, *[(0.09 * i, mallet(hz(n), .4, 1.2), .6) for i, n in enumerate(("G5", "B5", "D6"))], (0.27, bell(hz("G6"), .4), .4)), .2)
+    # Mobil oyunların yeni sesleri
+    for i, n in enumerate(("C5", "E5", "G5", "C6")):
+        s["pad%d" % i] = room(place(0.8, (0, mallet(hz(n), 0.6, 1.2), .9), (0, bell(hz(n), 0.7, .5), .35)), .15)
+    s["burst"] = room(place(1.5, (0, sweep(900, 110, .35, .5) * np.exp(-t_(.35) * 9), .8), (0, band(noise(0.6), 150, 6000) * np.exp(-t_(.6) * 8), .7), (0.02, sweep(140, 48, .3) * np.exp(-t_(.3) * 9), .9), *[(0.18 + 0.055 * i, bell(hz(n), 0.6, .8), .30) for i, n in enumerate(("C6", "E6", "G6", "C7", "E7", "G7"))]), .25)
+    s["trash"] = place(0.5, *[(0.03 * i, band(noise(0.05), 900, 5200) * np.exp(-t_(.05) * 60), .3 + .1 * (i % 3)) for i in range(7)], (0.30, sweep(210, 90, .12) * np.exp(-t_(.12) * 22), .9))
+    s["doorbell"] = room(place(1.4, (0, bell(hz("E6"), 0.8, .6), .7), (0.34, bell(hz("C6"), 1.0, .6), .7)), .2)
+    s["knock"] = room(place(0.62, *[(0.16 * i, band(noise(0.05), 220, 2100) * np.exp(-t_(.05) * 75) + .8 * sweep(260, 170, .05) * np.exp(-t_(.05) * 55), .9) for i in range(3)]), .15)
+    s["creak"] = place(0.5, (0, _creak(0.42), .7), (0.40, sweep(160, 90, .08) * np.exp(-t_(.08) * 30), .5))
+    s["shutter"] = place(0.3, (0, band(noise(0.02), 1500, 8000) * np.exp(-t_(.02) * 140), .9), (0.075, band(noise(0.03), 900, 6000) * np.exp(-t_(.03) * 100), .8), (0.02, mallet(hz("E6"), .1, 1.4), .3))
+    s["giggle"] = place(0.75, *[(0.115 * i, sweep(620 + 70 * (i % 2), 880 - 60 * i, .09, .7) * env(int(.09 * SR), .008, .04) * (1 + .4 * np.sin(TAU * 42 * t_(.09))), .8 - .06 * i) for i in range(6)])
+    s["noirlang"] = _jingle()
     return s
+
+
+def _jingle():
+    """Noirlang açılış imzası: yumuşak akor, yükselen marimba, tepede iki çan."""
+    d = 2.7
+    t = t_(d)
+    pad = sum(np.sin(TAU * hz(n) * t * (1 + .0009 * k)) + .35 * np.sin(TAU * hz(n) * 2 * t) for k, n in enumerate(("F3", "C4", "A4", "E5")))
+    pad *= np.clip(t / .5, 0, 1) * np.clip((d - t) / 1.3, 0, 1) ** 1.5
+    tune = [(0.18, "C5"), (0.34, "F5"), (0.50, "A5"), (0.66, "C6"), (0.98, "E6")]
+    y = place(d, (0, pad, .10), *[(at, mallet(hz(n), .9, 1.1), .62) for at, n in tune], *[(at + .004, bell(hz(n) * 2, .8, .4), .10) for at, n in tune], (1.14, bell(hz("A6"), 1.3, .6), .34), (1.30, bell(hz("E7"), 1.2, .5), .20))
+    return room(y, .28)
 
 
 def _brass(f, d):
@@ -183,7 +205,7 @@ def _crowd(d, sad=False):
     return y * np.sin(np.pi * np.linspace(0, 1, n) ** 0.6) ** 0.9
 
 
-GAIN = {"hover": .25, "swish": .45, "deal": .4, "slide": .4, "dot0": .4, "dot1": .4, "dot2": .4, "dot3": .4, "dot4": .4, "tick": .45, "cheer": .55, "aww": .4, "whoosh": .5, "whoosh_out": .5, "drumroll": .7, "click": .55, "pick": .5, "hop": .5, "land": .6, "swap": .55}
+GAIN = {"hover": .25, "swish": .45, "deal": .4, "slide": .4, "dot0": .4, "dot1": .4, "dot2": .4, "dot3": .4, "dot4": .4, "tick": .45, "cheer": .55, "aww": .4, "whoosh": .5, "whoosh_out": .5, "drumroll": .7, "click": .55, "pick": .5, "hop": .5, "land": .6, "swap": .55, "creak": .4, "giggle": .5, "noirlang": .8}
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

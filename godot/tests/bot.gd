@@ -6,6 +6,8 @@ var game: Level
 var clumsy := false
 var wait := 0.0
 var turn := 0
+var spin := 0.0
+var _slipping := false
 
 
 func _init(level: Level) -> void:
@@ -124,3 +126,123 @@ func _puzzle(_delta: float) -> void:
 		game.drag(0, game.cam.to_screen(Vector3(spot.x, 0.85, spot.z) - offset))
 		game.release(0, from)
 		return
+
+
+## Tablet Doktoru: doğru aleti seçer, sonra o aletin hareketini yapar.
+func _doctor(delta: float) -> void:
+	var phase: String = game.get("_phase")
+	if phase == "choose":
+		if wait > 0.0:
+			return
+		wait = 0.9
+		var good := not _slip(3)
+		for tool: Variant in game.get("_tools"):
+			if (tool.id == game.CARES[game.get("_care")].tool) == good:
+				game.press(0, game.cam.to_screen(tool.home))
+				game.release(0, Vector2.ZERO)
+				wait = 0.7
+				return
+	if phase != "act" or wait > 0.0:
+		return
+	var middle: Vector2 = game.cam.to_screen(game.get("_patient").middle())
+	spin += delta * 9.0
+	match game.get("_care"):
+		"dirt", "crack":
+			for spot: Variant in game.get("_spots"):
+				if spot.left > 0.0:
+					var at: Vector2 = game.cam.to_screen(spot.node.global_position)
+					if game.get("_care") == "crack":
+						game.press(0, at)
+						wait = 0.3
+					else:
+						game.drag(0, at + Vector2(45.0 * sin(spin * 2.0), 0))
+					return
+		"virus":
+			for germ: Variant in game.get("_germs"):
+				if not germ.gone:
+					game.press(0, game.cam.to_screen(germ.node.position + Vector3(0, 0.2, 0)))
+					wait = 0.25
+					return
+		"heat":
+			if not game.get("_holding"):
+				game.press(0, middle)
+		"power":
+			game.drag(0, game.cam.to_screen(game.call("_socket")))
+		"update":
+			game.drag(0, middle + Vector2.from_angle(spin) * 160.0)
+
+
+## Tuzak Kapanı: tuzakları kapatır, dostlara dokunmaz, dev reklama hızlı hızlı basar.
+func _trap(_delta: float) -> void:
+	if wait > 0.0:
+		return
+	if game.get("_phase") == "boss":
+		wait = 0.12
+		game.press(0, game.cam.to_screen(game.get("_boss").position))
+		return
+	for window: Variant in game.get("_windows"):
+		if not window.gone and window.age > 0.4 and (window.trap or _slip(6)):
+			wait = 0.45
+			game.press(0, game.cam.to_screen(window.node.position))
+			return
+
+
+## Sır Kasası: kartı doğru yere sürükler (sakar oyuncu arada yanlış yere bırakır).
+func _secret(_delta: float) -> void:
+	if wait > 0.0 or game.get("_phase") != "choose":
+		return
+	wait = 0.4
+	var secret: bool = game.get("_cards")[game.get("_index")].secret
+	var left := secret != _slip(3)
+	var from: Vector2 = game.cam.to_screen(game.get("_item").position + Vector3(0, 1.0, 0))
+	var to := from + Vector2(-620 if left else 620, -60)
+	game.press(0, from)
+	game.drag(0, from.lerp(to, 0.5))
+	game.drag(0, to)
+	game.release(0, to)
+
+
+## Şifre Kulesi: blok kulenin üstüne gelince bırakır.
+func _tower(_delta: float) -> void:
+	if game.get("_phase") != "swing":
+		return
+	var off: float = absf(game.get("_claw").position.x - float(game.call("_top_x")))
+	if (off > 1.6) if _slipping else (off < 0.16):
+		_slipping = _slip(5)
+		game.press(0, Vector2.ZERO)
+
+
+## Kapıdaki Kim?: tanıdığa açar, tanımadığa açmaz.
+func _door(_delta: float) -> void:
+	if wait > 0.0 or game.get("_phase") != "ask":
+		return
+	wait = 0.7
+	var known: bool = game.get("_known")
+	game.call("answer", known != _slip(3))
+
+
+## Mola Dansı: gösterilen sırayı tekrarlar.
+func _dance(_delta: float) -> void:
+	if wait > 0.0 or game.get("_phase") != "turn":
+		return
+	wait = 0.45
+	var steps: Array = game.get("_steps")
+	var move: int = steps[game.get("_at")]
+	if _slip(7):
+		move = (move + 1) % 4
+	game.press(0, game.cam.to_screen(game.PADS[move] + Vector3(0, 0.3, 0)))
+
+
+## Foto Dedektifi: sıradaki farka dokunur; sakar oyuncu arada boş yere basar.
+func _photo(_delta: float) -> void:
+	if wait > 0.0 or game.get("_phase") != "look":
+		return
+	wait = 0.7
+	var found: Array = game.get("_found")
+	if not found.has(false):
+		return
+	var at: Vector2 = game.get("_spots")[found.find(false)].at
+	if _slip(3):
+		at = Vector2(fposmod(at.x + 0.4, 0.9) + 0.05, fposmod(at.y + 0.4, 0.9) + 0.05)
+	game.press(0, game.cam.to_screen(game.call("_on_paper", turn % 2, at)))
+	turn += 1

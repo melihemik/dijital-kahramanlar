@@ -100,3 +100,10 @@ func to_screen(point: Vector3) -> Vector2:
 ## Ekrandaki noktadan çıkan ışının yatay düzlemle kesişimi (yoksa null).
 func on_ground(screen_point: Vector2, height: float = 0.0) -> Variant:
 	return Plane(Vector3.UP, height).intersects_ray(project_ray_origin(screen_point), project_ray_normal(screen_point))
+
+
+## Ekrandaki noktadan çıkan ışının, kameraya bakan dik düzlemle (z = depth) kesişimi.
+func on_wall(screen_point: Vector2, depth: float = 0.0) -> Vector3:
+	var from := project_ray_origin(screen_point)
+	var way := project_ray_normal(screen_point)
+	return from + way * ((depth - from.z) / way.z)

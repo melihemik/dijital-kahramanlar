@@ -1,0 +1,37 @@
+shader_type spatial;
+render_mode diffuse_lambert_wrap, specular_schlick_ggx;
+// Foto Dedektifi: nesnenin renklerini renk çemberinde döndürür (kırmızı çatı mavi olur).
+
+uniform float turn = 0.4;
+uniform float rough = 0.5;
+uniform vec4 tint : source_color = vec4(1.0);
+
+vec3 to_hsv(vec3 c) {
+	vec4 k = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+	vec4 p = mix(vec4(c.bg, k.wz), vec4(c.gb, k.xy), step(c.b, c.g));
+	vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+	float d = q.x - min(q.w, q.y);
+	return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-6)), d / (q.x + 1e-6), q.x);
+}
+
+vec3 to_rgb(vec3 c) {
+	vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+	return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+}
+
+void vertex() {
+	// Köşe renkleri sRGB yazılıdır; StandardMaterial3D'nin yaptığı gibi gerekirse doğrusala çevrilir.
+	if (!OUTPUT_IS_SRGB) {
+		COLOR.rgb = mix(pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), COLOR.rgb / 12.92, lessThan(COLOR.rgb, vec3(0.04045)));
+	}
+}
+
+void fragment() {
+	vec3 hsv = to_hsv(COLOR.rgb * tint.rgb);
+	hsv.x = fract(hsv.x + turn);
+	ALBEDO = to_rgb(hsv);
+	ROUGHNESS = rough;
+	SPECULAR = 0.45;
+	RIM = 0.28;
+	RIM_TINT = 0.65;
+}
