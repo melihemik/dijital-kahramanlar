@@ -1,12 +1,8 @@
 extends SceneTree
-## Takım rozetlerindeki kahraman yüzlerini oyunun kendi motoruyla saydam zemine işler.
+## Dolaptaki kahraman seçiminin kahraman yüzlerini oyunun kendi motoruyla saydam zemine işler.
 ##   godot --path godot -s godot/art_src/render_avatars.gd
 
-const SHOTS := [
-	["avatar_a", "hero_a", "normal"], ["avatar_a_happy", "hero_a", "happy"], ["avatar_a_sad", "hero_a", "sad"],
-	["avatar_b", "hero_b", "normal"], ["avatar_b_happy", "hero_b", "happy"], ["avatar_b_sad", "hero_b", "sad"],
-	["avatar_dede", "dede", "normal"],
-]
+const SHOTS := [["avatar_a", "hero_a", "normal"], ["avatar_b", "hero_b", "normal"]]
 
 
 func _initialize() -> void:
@@ -46,7 +42,7 @@ func _run() -> void:
 		view.add_child(hero)
 		hero.rotation_degrees.y = 9.0
 		hero.mood(shot[2])
-		var tall: float = 1.52 if shot[1] == "dede" else 1.33
+		var tall := 1.33
 		cam.position = Vector3(0, tall + 0.30, 3.75)
 		cam.look_at(Vector3(0, tall + 0.16, 0))
 		for i in 24:

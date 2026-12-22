@@ -139,7 +139,7 @@ def build(name):
         p = [soft([shape(pts, 0.24, 0.004, 1)], YELLOW).mat("gloss"), rbox(0.88, 0.28, 0.13, 0.05, 4, 0.1).move(0, 0, -0.27).col("#ffab1a")]
         p += [sphere(0.062, 14, 10).move(x, 0, z).col(RED).mat("gloss") for x, z in ((-0.49, 0.28), (0, 0.41), (0.49, 0.28))] + [sphere(0.05, 12, 8).move(x, -0.135, -0.27).col(c).mat("gloss") for x, c in ((-0.24, SKY), (0, RED), (0.24, SKY))]
         yaw = 0
-    elif name in ("trophy", "podium"):
+    elif name == "trophy":
         import props
         t = getattr(props, name)()
         t.name = "ui_" + name

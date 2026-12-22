@@ -467,12 +467,6 @@ def island_geo(R, H, seed, grass=("#58bf45", "#a6e85a"), edge="#3fa348", rock=("
 
 
 @opts(bake=dict(rays=28, strength=0.9), pitch=20)
-def island_s():
-    m = Model("island_s")
-    m.node("Island", island_geo(1.7, 1.7, 3, seg=48, drip=0.20))
-    return m
-
-
 @opts(bake=dict(rays=28, strength=0.9), pitch=20)
 def island_m():
     m = Model("island_m")
@@ -558,15 +552,6 @@ def fence_wood():
 
 
 @opts(bake=dict(ground=0.0))
-def sign_post():
-    m = Model("sign_post")
-    post = cyl(0.07, 1.25, 0.06, 0.03, 12).grad(WOOD_LO, WOOD_HI)
-    board = shape(round_poly([(-0.52, -0.19), (0.40, -0.19), (0.62, 0.0), (0.40, 0.19), (-0.52, 0.19)], 0.05), 0.10, 0.03).move(0, -0.09, 0.98).grad("#c98a4f", "#efbd7c")
-    nails = [sphere(0.026, 10, 6).move(x, -0.145, 0.98).col("#6b4a3a").mat("gloss") for x in (-0.42, 0.34)]
-    m.node("Sign", [post.mat("matte"), board.mat("matte")] + nails)
-    return m
-
-
 @opts(ao=False)
 def balloon():
     """Beyaz-gri pişmiş gövde; oyunda takım/cevap rengiyle boyanır."""
@@ -811,20 +796,6 @@ def trophy():
 
 
 @opts(bake=dict(ground=0.0, rays=28))
-def podium():
-    m = Model("podium")
-    parts = []
-    for x, h, c1, c2, num in ((0, 1.15, "#ff9d1f", "#ffd34a", "1"), (-1.62, 0.80, "#2f6fe8", "#69b4ff", "2"), (1.62, 0.80, "#e8532c", "#ff9d5c", "2")):
-        parts.append(rbox(1.58, 1.5, h, 0.10, 4, 0.22).move(x, 0, h / 2).grad(c1, c2))
-        parts.append(rbox(1.66, 1.58, 0.13, 0.06, 3, 0.3).move(x, 0, h).col("#ffffff"))
-        parts.append(cyl(0.34, 0.07, bev=0.025, seg=28).rot(90, 0, 0).move(x, -0.735, h * 0.50).col("#ffffff"))
-        parts.append(text(num, 0.56, 0.07, 0.015).move(x, -0.825, h * 0.50).col(c1))
-        for sx in (-0.62, 0.62):
-            parts.append(sphere(0.055, 12, 8).move(x + sx, -0.745, h * 0.5).col("#fff3b0").mat("emit"))
-    m.node("Podium", parts)
-    return m
-
-
 @opts(bake=dict(rays=28))
 def buoy():
     """Kelime tabelasını taşıyan can simidi (su yüzeyi z=0)."""
@@ -850,5 +821,5 @@ def wand():
 
 
 ALL = [tree_a, tree_b, tree_pink, tree_apple, pine, bush_a, bush_b, palm_a, palm_b, grass_tuft, flower_a, flower_b, flower_c, sunflower,
-       mushroom, rock_a, rock_b, rock_moss, cloud_a, cloud_b, cloud_c, island_s, island_m, island_l, island_sand, fence, fence_wood,
-       sign_post, balloon, hot_air_balloon, tent_a, tent_b, bunting, rainbow, ferris_wheel, gift, lamp_post, star, heart, coin, trophy, podium, buoy, wand]
+       mushroom, rock_a, rock_b, rock_moss, cloud_a, cloud_b, cloud_c, island_m, island_l, island_sand, fence, fence_wood,
+       balloon, hot_air_balloon, tent_a, tent_b, bunting, rainbow, ferris_wheel, gift, lamp_post, star, heart, coin, trophy, buoy, wand]

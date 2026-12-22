@@ -1,46 +1,27 @@
 extends SceneTree
-## Uygulama simgesini (icon.png) ve açılış görselini (assets/images/splash.png)
-## oyunun kendi modelleriyle işler.
-##   godot --path godot -s godot/art_src/render_brand.gd
+## Uygulama simgelerini, açılış görselini ve ek yapboz resimlerini oyunun kendi modelleriyle işler.
+##   godot --path godot -s godot/art_src/render_brand.gd [-- icon splash puzzles]
 
-const ICON := 512
+const BRAND := "res://assets/images/brand/"
+const INNER := Color("#5fd0ff")
+const OUTER := Color("#6a35e8")
 
 
 func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _stage(size: Vector2i) -> SubViewport:
-	var view := SubViewport.new()
-	view.size = size
-	view.own_world_3d = true
-	view.transparent_bg = true
-	view.msaa_3d = Viewport.MSAA_8X
-	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	root.add_child(view)
-	var env := Environment.new()
-	env.background_mode = Environment.BG_CLEAR_COLOR
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#dfe9ff")
-	env.ambient_light_energy = 0.62
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	var world := WorldEnvironment.new()
-	world.environment = env
-	view.add_child(world)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-42, -32, 0)
-	sun.light_color = Color("#fff2d6")
-	view.add_child(sun)
-	return view
-
-
-func _camera(view: SubViewport, eye: Vector3, target: Vector3, fov: float) -> void:
-	var cam := Camera3D.new()
-	cam.fov = fov
-	view.add_child(cam)
-	cam.position = eye
-	cam.look_at(target)
-	cam.current = true
+func _run() -> void:
+	await process_frame
+	var jobs := OS.get_cmdline_user_args()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(BRAND))
+	if jobs.is_empty() or jobs.has("icon"):
+		await _icons()
+	if jobs.is_empty() or jobs.has("splash"):
+		await _splash()
+	if jobs.is_empty() or jobs.has("puzzles"):
+		await _puzzles()
+	quit()
 
 
 func _shoot(view: SubViewport, frames: int) -> Image:
@@ -53,55 +34,132 @@ func _shoot(view: SubViewport, frames: int) -> Image:
 	return image
 
 
-func _run() -> void:
-	await process_frame
-	var hero_script: GDScript = load("res://scripts/world/hero.gd")
-	var view := _stage(Vector2i(1024, 1024))
-	for i in 2:
-		var hero: Node3D = hero_script.create("hero_b" if i else "hero_a")
-		view.add_child(hero)
-		hero.position = Vector3(0.60 if i else -0.56, -0.10 if i else 0.0, -0.45 if i else 0.2)
-		hero.rotation_degrees.y = -16 if i else 18
-		hero.mood("happy")
-	_camera(view, Vector3(0, 1.55, 5.05), Vector3(0, 1.32, 0), 30.0)
-	_write_icon(await _shoot(view, 24))
+# ---------------------------------------------------------------------------
+# Simgeler
+# ---------------------------------------------------------------------------
 
-	view = _stage(Vector2i(1500, 640))
-	var logo: Node3D = (load("res://scripts/autoload/assets.gd") as GDScript).new().model("logo3d")
-	view.add_child(logo)
-	var box := AABB()
-	for node: MeshInstance3D in logo.find_children("*", "MeshInstance3D", true, false):
-		var part: AABB = node.global_transform * node.get_aabb()
-		box = part if box.size == Vector3.ZERO else box.merge(part)
-	var middle := box.get_center()
-	_camera(view, middle + Vector3(0, 0.5, 13.0), middle, rad_to_deg(2.0 * atan(maxf(box.size.y * 0.56, box.size.x * 0.54 * 640.0 / 1500.0) / 13.0)))
-	var splash := await _shoot(view, 4)
-	splash.save_png("res://assets/images/splash.png")
-	print("simge ve açılış görseli yazıldı")
-	quit()
+## Kahramanın gülen portresi (saydam zemin).
+func _portrait(side: int, zoom: float, lift: float) -> Image:
+	var view := SubViewport.new()
+	view.size = Vector2i(side, side)
+	view.own_world_3d = true
+	view.transparent_bg = true
+	view.msaa_3d = Viewport.MSAA_8X
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#e6ecff")
+	env.ambient_light_energy = 0.92
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.18
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	var world := WorldEnvironment.new()
+	world.environment = env
+	view.add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-40, -34, 0)
+	sun.light_color = Color("#fff2d6")
+	sun.light_energy = 0.46 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.0
+	view.add_child(sun)
+	var hero: Node3D = (load("res://scripts/world/hero.gd") as GDScript).create("hero_a")
+	view.add_child(hero)
+	hero.rotation_degrees = Vector3(0, 14, 3)
+	hero.mood("happy")
+	var cam := Camera3D.new()
+	cam.fov = 26.0
+	view.add_child(cam)
+	cam.position = Vector3(0, lift + 0.12, zoom)
+	cam.look_at(Vector3(0, lift, 0))
+	cam.current = true
+	return await _shoot(view, 26)
 
 
-## Yuvarlak köşeli, ışınlı zemin + iki kahraman.
-func _write_icon(heroes: Image) -> void:
-	heroes.resize(ICON, ICON, Image.INTERPOLATE_LANCZOS)
-	var result := Image.create_empty(ICON, ICON, false, Image.FORMAT_RGBA8)
-	var middle := Vector2(ICON, ICON) * 0.5
+## Ortadan dönen yumuşak ışınlar.
+func _rays(p: Vector2, reach: float) -> Color:
+	var from := p - Vector2(0, reach * 0.12)
+	var ray := smoothstep(-0.16, 0.16, sin(from.angle() * 9.0 + 0.4))
+	var color := INNER.lerp(OUTER, smoothstep(0.0, 1.0, from.length() / reach))
+	return color.lerp(Color.WHITE, 0.13 * ray)
+
+
+func _icons() -> void:
+	# Kare tam zemin: iOS ve mağaza simgesi (saydamlık yok)
+	var big := await _portrait(1024, 3.95, 1.42)
+	var store := Image.create_empty(1024, 1024, false, Image.FORMAT_RGB8)
+	for y in 1024:
+		for x in 1024:
+			var over := big.get_pixel(x, y)
+			var color := _rays(Vector2(x - 512.0, y - 512.0), 720.0)
+			store.set_pixel(x, y, color.lerp(Color(over.r, over.g, over.b), over.a))
+	store.save_png(BRAND + "store_1024.png")
+	# Masaüstü ve proje simgesi: yuvarlak köşeli oyuncak karo
+	var base := store.duplicate() as Image
+	base.resize(512, 512, Image.INTERPOLATE_LANCZOS)
+	var tile := Image.create_empty(512, 512, false, Image.FORMAT_RGBA8)
 	var corner := 118.0
-	for y in ICON:
-		for x in ICON:
-			var p := Vector2(x + 0.5, y + 0.5) - middle
-			var q := p.abs() - (middle - Vector2(corner, corner) - Vector2(6, 6))
+	for y in 512:
+		for x in 512:
+			var q := (Vector2(x - 255.5, y - 255.5)).abs() - Vector2.ONE * (250.0 - corner)
 			var away := Vector2(maxf(q.x, 0), maxf(q.y, 0)).length() + minf(maxf(q.x, q.y), 0.0) - corner
 			var inside := clampf(0.5 - away, 0.0, 1.0)
-			if inside <= 0.0:
-				continue
-			var from := p - Vector2(0, 30)
-			var ray := smoothstep(-0.12, 0.12, sin(from.angle() * 9.0))
-			var color := Color("#ffd23f").lerp(Color("#ff7ab8"), clampf(from.length() / 330.0, 0.0, 1.0))
-			color = color.lerp(Color.WHITE, 0.16 * ray)
-			var over := heroes.get_pixel(x, clampi(y - 22, 0, ICON - 1)) if y >= 22 else Color.TRANSPARENT
-			color = Color(color.r, color.g, color.b).lerp(Color(over.r, over.g, over.b), over.a)
-			# Beyaz oyuncak çerçeve
-			color = color.lerp(Color.WHITE, clampf(away + 18.5, 0.0, 1.0))
-			result.set_pixel(x, y, Color(color.r, color.g, color.b, inside))
-	result.save_png("res://icon.png")
+			if inside > 0.0:
+				var color := base.get_pixel(x, y).lerp(Color.WHITE, clampf(away + 16.5, 0.0, 1.0))
+				tile.set_pixel(x, y, Color(color.r, color.g, color.b, inside))
+	tile.save_png("res://icon.png")
+	var launcher := tile.duplicate() as Image
+	launcher.resize(192, 192, Image.INTERPOLATE_LANCZOS)
+	launcher.save_png(BRAND + "android_192.png")
+	# Android uyarlanır simge: ön katman (güvenli alan ortadaki 2/3), arka katman, tek renk
+	var front := await _portrait(1296, 6.2, 1.36)
+	front.resize(432, 432, Image.INTERPOLATE_LANCZOS)
+	front.save_png(BRAND + "android_front.png")
+	var back := Image.create_empty(432, 432, false, Image.FORMAT_RGB8)
+	var mono := Image.create_empty(432, 432, false, Image.FORMAT_RGBA8)
+	for y in 432:
+		for x in 432:
+			back.set_pixel(x, y, _rays(Vector2(x - 216.0, y - 216.0), 290.0))
+			var over := front.get_pixel(x, y)
+			# Koyu yüz ekranı delik kalır; gerisi beyaz silüet olur.
+			var solid := over.a * smoothstep(0.42, 0.56, over.v)
+			mono.set_pixel(x, y, Color(1, 1, 1, solid))
+	back.save_png(BRAND + "android_back.png")
+	mono.save_png(BRAND + "android_mono.png")
+	print("simgeler yazıldı")
+
+
+# ---------------------------------------------------------------------------
+# Açılış görseli: SplashScreen'in ilk karesiyle aynı yerde Noirlang işareti
+# ---------------------------------------------------------------------------
+
+func _splash() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(1920, 1080)
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var mark: Control = (load("res://scripts/ui/noirlang_mark.gd") as GDScript).create()
+	view.add_child(mark)
+	mark.position = Vector2(960, 540) - mark.size * 0.5
+	var image := await _shoot(view, 8)
+	image.save_png("res://assets/images/splash.png")
+	print("açılış görseli yazıldı")
+
+
+# ---------------------------------------------------------------------------
+# Yapboz resimleri: Foto Dedektifi sahnelerinin gerçek hâlleri
+# ---------------------------------------------------------------------------
+
+func _puzzles() -> void:
+	var kit: GDScript = load("res://scripts/games/photo_scene.gd")
+	for scene: String in ["garden", "beach", "room", "fair"]:
+		var shot: SubViewport = kit.create(scene)
+		shot.size = Vector2i(1350, 1080)
+		root.add_child(shot)
+		var picture: Texture2D = await shot.shoot()
+		var image := picture.get_image()
+		image.clear_mipmaps()
+		image.convert(Image.FORMAT_RGB8)
+		image.save_jpg("res://assets/images/puzzles/c_%s.jpg" % scene, 0.92)
+	print("yapboz resimleri yazıldı")

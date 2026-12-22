@@ -377,20 +377,6 @@ def shell():
 
 
 @opts(bake=dict(ground=-0.6))
-def pier():
-    m = Model("pier")
-    p = []
-    rng = random.Random(3)
-    for i in range(7):
-        p.append(rbox(0.40, 1.5 + rng.uniform(-.08, .08), 0.10, 0.03, 2, 0.3).move(-1.26 + 0.42 * i, rng.uniform(-.03, .03), 0).col(mix("#b87b45", "#e3ad70", rng.random())).mat("matte"))
-    for x in (-1.15, 1.15):
-        for y in (-0.62, 0.62):
-            p.append(cyl(0.085, 1.15, 0.08, 0.03, 12).move(x, y, -0.72).grad("#6b4326", "#a8703f").mat("matte"))
-            p.append(torus(0.092, 0.022, 14, 6).move(x, y, 0.22).col("#fff1c9"))
-    m.node("Pier", p)
-    return m
-
-
 # ---------------------------------------------------------------------------
 # Sihir sahnesi
 # ---------------------------------------------------------------------------
@@ -1243,5 +1229,5 @@ def logo3d():
 
 
 ALL = [house, garden_hedge, fruit_green, fruit_blue, fruit_red, watering_can, pumpkin, carrot, ladybug, hop_stone, chest, flag_goal, boat, lighthouse, starfish, crab,
-       shell, pier, magic_cup, magic_table, curtain, valance, stage_arch, magic_hat, spotlight, card, toy_blocks, crayons, toy_train, toy_ball, teddy, book_stack,
+       shell, magic_cup, magic_table, curtain, valance, stage_arch, magic_hat, spotlight, card, toy_blocks, crayons, toy_train, toy_ball, teddy, book_stack,
        toy_rocket, city_blocks, tower_a, tower_b, tower_c, car, bit_dot, power_shield, desk_lamp, mug, ruler, plant_pot, paint_set, logo3d, match_board, room_window, wall_shelf, toy_cabinet, rug, puzzle_frame]

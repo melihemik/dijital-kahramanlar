@@ -12,6 +12,8 @@ const MOVES := [
 const ROUNDS := [[2, 2, 3, 3, 4], [2, 3, 3, 4, 4], [3, 3, 4, 4, 5], [3, 4, 4, 5, 5], [4, 4, 5, 5, 6]]
 const PADS := [Vector3(-4.35, 0, 3.0), Vector3(-1.5, 0, 3.9), Vector3(1.5, 0, 3.9), Vector3(4.35, 0, 3.0)]
 const PAD_SIZE := 1.28
+## Dans parçasının hızı (dakikada vuruş); art_src/build_music.py ile aynı olmalı.
+const TEMPO := 112.0
 
 class Pad:
 	var node: Node3D
@@ -362,11 +364,13 @@ func hint_spot() -> Variant:
 func ambient(delta: float) -> void:
 	_time += delta
 	_energy = lerpf(_energy, 1.0 if _phase in ["party", "cheer"] else 0.45, 1.0 - exp(-delta * 3.0))
-	_beat += delta * (1.86 if _phase in ["party", "cheer"] else 0.93)
+	# Pist ışıkları dans müziğinin vuruşuyla döner; ses kapalıysa kendi saatiyle ilerler.
+	var heard := Sound.music_time() * TEMPO / 60.0
+	_beat = heard if heard > 0.0 else _beat + delta * TEMPO / 60.0
 	_floor.set_shader_parameter("beat", _beat)
 	_floor.set_shader_parameter("energy", _energy)
 	_ball.rotation.y += delta * 0.7
-	var bump := absf(sin(_beat * PI))
+	var bump := 1.0 - fposmod(_beat, 1.0)
 	for cone in _cones:
 		cone.position.z = 0.42 + 0.06 * bump * bump
 	_boombox.scale = Vector3(1.0 + 0.02 * bump, 1.0 - 0.02 * bump, 1.0) * 1.35

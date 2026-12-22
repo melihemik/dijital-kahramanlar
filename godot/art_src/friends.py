@@ -68,4 +68,4 @@ def eye_mask():
     return m
 
 
-ALL = [friend, eye_mask]
+ALL = [friend]  # eye_mask yalnız kart resminde kullanılır

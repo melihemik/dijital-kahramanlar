@@ -576,7 +576,8 @@ ICON_IDS = ["computer-bridge", "url", "phishing", "secure", "worm", "antivirus",
             "internet", "activity", "reminder", "phone", "signature", "photo", "character", "number", "symbol", "password", "child", "tree", "parent"]
 
 # Oyunda gerçek 3B nesne olarak da kullanılanlar (bardak oyunu).
-ALL = [ic_wifi, ic_internet, ic_screen]
+# Bunlar yalnız kart resimlerinde kullanılır; oyuna model olarak girmez.
+ALL = []
 
 # Mobil sürümün ek simgeleri
 import icons_more  # noqa: E402
