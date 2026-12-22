@@ -1,13 +1,17 @@
 shader_type spatial;
-// Tünel geçidi: yukarı akan çizgili, kenarlara doğru sönen camgöbeği enerji perdesi.
-render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+// Tünel ağzındaki dönen ışık girdabı.
 
-uniform vec4 color : source_color = vec4(0.220, 0.741, 0.973, 1.0);
-uniform float strength = 0.9;
+uniform vec4 color_a : source_color = vec4(0.35, 0.95, 1.0, 1.0);
+uniform vec4 color_b : source_color = vec4(0.50, 0.35, 1.0, 1.0);
 
 void fragment() {
-	float edge = smoothstep(0.0, 0.25, UV.x) * smoothstep(1.0, 0.75, UV.x);
-	float fade = UV.y;
-	float stripes = 0.55 + 0.45 * sin(UV.y * 30.0 + TIME * 6.0);
-	ALBEDO = color.rgb * edge * fade * stripes * strength;
+	vec2 p = (UV - 0.5) * 2.0;
+	float d = length(p);
+	float a = atan(p.y, p.x);
+	float swirl = sin(a * 3.0 + d * 9.0 - TIME * 5.0) * 0.5 + 0.5;
+	vec3 c = mix(color_b.rgb, color_a.rgb, smoothstep(0.35, 0.65, swirl));
+	c = mix(vec3(1.0), c, smoothstep(0.0, 0.45, d));
+	ALBEDO = c;
+	ALPHA = (1.0 - smoothstep(0.86, 1.0, d)) * 0.92;
 }

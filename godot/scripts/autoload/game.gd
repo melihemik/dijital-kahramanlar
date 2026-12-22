@@ -3,6 +3,10 @@ extends Node
 ## Tüm değişiklikler _commit() ile kaydedilir ve session_changed yayınlanır.
 
 signal session_changed
+## Puan her değiştiğinde: hangi takım, ne kadar, yeni toplam.
+signal score_changed(group_key: String, amount: int, total: int)
+## Tur bittiğinde (oturum bir sonraki sıraya geçmeden hemen önce).
+signal turn_ended(info: Dictionary)
 
 const SAVE_PATH := "user://session.json"
 const CUSTOM_PUZZLE_DIR := "user://custom_puzzles"
@@ -24,6 +28,14 @@ var data: Dictionary = {}
 var nonce := 0
 ## Her tur başlangıç/bitişinde artar; eski zamanlayıcıların yanlış turu bitirmesini engeller.
 var turn_serial := 0
+## Başlık ekranı açıkken oturum fazından bağımsız olarak giriş müziği çalar.
+var on_title := true
+## Oyunlar arasında dünya haritası gösterilsin mi (geliştirici atlamalarında gösterilmez).
+var map_trip := true
+
+var _paused_at := -1.0
+var _dirty := false
+var _save_wait := 0.0
 
 
 func _ready() -> void:
@@ -31,15 +43,25 @@ func _ready() -> void:
 	randomize()
 	default_session = QuestionBank.as_dict(QuestionBank.load_json("res://data/defaultSession.json")).duplicate(true)
 	data = normalize_session(_load_saved())
+	_rewind_turn()
 	_save()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if data.is_empty():
 		return
 	if data.phase == "playing" and data.roundStatus == "running" and get_time_left() <= 0:
-		finish_turn()
+		finish_turn("time")
+	if _dirty:
+		_save_wait -= delta
+		if _save_wait <= 0.0:
+			_save()
 	_update_music()
+
+
+func _notification(what: int) -> void:
+	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE) and _dirty:
+		_save()
 
 
 # ---------------------------------------------------------------------------
@@ -83,15 +105,43 @@ func game_number(key: String, fallback: float) -> float:
 
 
 func get_time_left() -> int:
+	return int(ceil(time_left_exact()))
+
+
+## Kalan süre (saniye, kesirli); tur başlamadıysa turun tam süresi.
+func time_left_exact() -> float:
 	var timer: Dictionary = data.get("timer", {})
-	var duration := int(QuestionBank.as_number(timer.get("durationSeconds"), 90))
+	var duration := QuestionBank.as_number(timer.get("durationSeconds"), 90.0)
 	if data.get("roundStatus", "") != "running" or timer.get("endsAt") == null:
 		return duration
 	var ends_at := QuestionBank.as_number(timer.get("endsAt"), -1.0)
 	if ends_at < 0.0:
-		return 0
-	var now := Time.get_unix_time_from_system()
-	return maxi(0, int(ceil(ends_at - now)))
+		return 0.0
+	return maxf(0.0, ends_at - _now())
+
+
+func _now() -> float:
+	return _paused_at if _paused_at >= 0.0 else Time.get_unix_time_from_system()
+
+
+func is_paused() -> bool:
+	return _paused_at >= 0.0
+
+
+## Duraklatınca sayaç donar; devam edince bitiş zamanı duraklama kadar ötelenir.
+func set_paused(value: bool) -> void:
+	if value == is_paused():
+		return
+	if value:
+		_paused_at = Time.get_unix_time_from_system()
+	else:
+		var gap := Time.get_unix_time_from_system() - _paused_at
+		_paused_at = -1.0
+		if is_running() and data.timer.get("endsAt") != null:
+			data.timer["endsAt"] = QuestionBank.as_number(data.timer.endsAt) + gap
+			_dirty = true
+	get_tree().paused = value
+	Sound.duck(value)
 
 
 func format_time(total_seconds: int) -> String:
@@ -145,19 +195,60 @@ func puzzle_image_pool(group_key: String) -> Array:
 func _load_saved() -> Variant:
 	if not FileAccess.file_exists(SAVE_PATH):
 		return null
-	return JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	# Bozuk ya da yarım kayıt varsayılan oturuma döner.
+	var reader := JSON.new()
+	return reader.data if reader.parse(FileAccess.get_file_as_string(SAVE_PATH)) == OK else null
 
 
 func _save() -> void:
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	_dirty = false
+	_save_wait = 1.0
+	# Önce yanına yazılıp sonra yerine geçirilir: elektrik kesilse bile kayıt yarım kalmaz.
+	var draft := "%s.%d.tmp" % [SAVE_PATH, OS.get_process_id()]
+	var file := FileAccess.open(draft, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data, "  "))
 		file.close()
+		DirAccess.rename_absolute(draft, SAVE_PATH)
 
 
+## Diske yazma en çok saniyede bir yapılır; oyun sırasında takılma olmaz.
 func _commit() -> void:
-	_save()
+	_dirty = true
 	session_changed.emit()
+
+
+## Yarım kalan turu başa sarar: süre yenilenir, puan tur başındaki değerine döner.
+func _rewind_turn() -> void:
+	if data.get("phase") != "playing" or data.get("roundStatus") != "running":
+		return
+	var group_key := active_group()
+	var turn := active_turn()
+	if turn.has("startScore"):
+		data.groups[group_key]["score"] = maxi(0, int(QuestionBank.as_number(turn.startScore)))
+	data.gameState.turns[group_key] = _fresh_turns()[group_key]
+	data["roundStatus"] = "idle"
+	data["timer"] = _timer_for(int(data.activeGameIndex))
+	turn_serial += 1
+
+
+func restart_turn() -> void:
+	_rewind_turn()
+	nonce += 1
+	_commit()
+
+
+## Başlık ekranına dönerken süren tur başa sarılır, puanlar korunur.
+func leave_to_title() -> void:
+	_rewind_turn()
+	_commit()
+
+
+## Kaldığı yerden devam edilebilecek bir oturum var mı?
+func has_progress() -> bool:
+	if data.get("phase", "intro") in ["intro", "winner"]:
+		return false
+	return true
 
 
 # ---------------------------------------------------------------------------
@@ -346,6 +437,7 @@ func _replace_session(session: Dictionary) -> void:
 # ---------------------------------------------------------------------------
 
 func start_session() -> void:
+	map_trip = true
 	_replace_session(_create_session_for_game())
 
 
@@ -371,6 +463,7 @@ func start_turn() -> void:
 	var duration := int(QuestionBank.as_number(game.get("durationSeconds"), 90))
 	var turn := active_turn()
 	turn["status"] = "running"
+	turn["startScore"] = group_score(active_group())
 	turn["questionIndex"] = 0
 	turn["currentQuestionId"] = null
 	turn["askedQuestionIds"] = []
@@ -385,12 +478,19 @@ func start_turn() -> void:
 	_commit()
 
 
-func finish_turn() -> void:
+func finish_turn(reason: String = "done") -> void:
 	if data.phase != "playing":
 		return
 	var group_key := active_group()
 	var turn := active_turn()
 	var current_game := active_game()
+	turn_ended.emit({
+		"group": group_key,
+		"game": String(current_game.get("id", "")),
+		"reason": reason,
+		"earned": group_score(group_key) - int(QuestionBank.as_number(turn.get("startScore"), group_score(group_key))),
+		"total": group_score(group_key),
+	})
 	turn["status"] = "finished"
 	data["roundStatus"] = "idle"
 	data["timer"] = _timer_for(int(data.activeGameIndex))
@@ -431,7 +531,10 @@ func finish_turn_if(serial: int) -> void:
 
 
 func _apply_score(group_key: String, amount: int) -> void:
-	data.groups[group_key]["score"] = maxi(0, group_score(group_key) + amount)
+	var before := group_score(group_key)
+	data.groups[group_key]["score"] = maxi(0, before + amount)
+	if amount != 0:
+		score_changed.emit(group_key, group_score(group_key) - before, group_score(group_key))
 
 
 func add_score(amount: int, play_feedback: bool = true) -> void:
@@ -536,6 +639,7 @@ func continue_to_puzzle() -> void:
 
 
 func jump_to_scene(scene_key: String) -> void:
+	map_trip = false
 	var keep_settings: Dictionary = data.settings.duplicate(true)
 	var keep_groups: Dictionary = data.groups.duplicate(true)
 	var session: Dictionary
@@ -683,7 +787,7 @@ func remove_custom_puzzle(puzzle_id: String) -> bool:
 
 func _update_music() -> void:
 	var track := "none"
-	match String(data.get("phase", "intro")):
+	match "intro" if on_title else String(data.get("phase", "intro")):
 		"winner":
 			track = "winner"
 		"playing":

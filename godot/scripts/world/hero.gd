@@ -148,10 +148,13 @@ func look(direction: Vector2) -> void:
 
 
 ## Hedefe yay çizerek zıplar.
-func hop_to(target: Vector3, height: float = 0.8, seconds: float = 0.5) -> Tween:
+## facing verilirse gidiş yönü yerine oraya döner (yüzü kameradan kaçmasın diye).
+func hop_to(target: Vector3, height: float = 0.8, seconds: float = 0.5, facing: Vector3 = Vector3.ZERO) -> Tween:
 	var start := position
 	var flat := target - start
-	if Vector2(flat.x, flat.z).length() > 0.05:
+	if facing != Vector3.ZERO:
+		face_direction(facing)
+	elif Vector2(flat.x, flat.z).length() > 0.05:
 		face_direction(Vector3(flat.x, 0, flat.z))
 	play_once(&"jump", seconds, &"land")
 	var tween := create_tween()

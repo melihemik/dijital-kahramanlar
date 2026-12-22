@@ -825,6 +825,30 @@ def podium():
     return m
 
 
+@opts(bake=dict(rays=28))
+def buoy():
+    """Kelime tabelasını taşıyan can simidi (su yüzeyi z=0)."""
+    m = Model("buoy")
+    ring = torus(0.46, 0.17, 48, 16, sz=0.92)
+    ring.paint_faces(lambda c, n: "#ffffff" if int((math.atan2(c[1], c[0]) / TAU + 1.0625) * 8) % 2 else "#ff4a5f")
+    ropes = [tube([(math.cos(a - 0.36) * 0.62, math.sin(a - 0.36) * 0.62, 0.05), (math.cos(a) * 0.70, math.sin(a) * 0.70, 0.02), (math.cos(a + 0.36) * 0.62, math.sin(a + 0.36) * 0.62, 0.05)], 0.022, 8, 5).col("#ffe2a6") for a in [TAU * (k + 0.5) / 4 for k in range(4)]]
+    deck = cyl(0.40, 0.08, bev=0.03, seg=32).move(0, 0, 0.05).col("#e8a65c")
+    socket = cyl(0.13, 0.16, 0.10, 0.03, 20).move(0, 0, 0.14).col("#b56a34")
+    m.node("Buoy", [ring.mat("satin"), deck, socket] + ropes)
+    return m
+
+
+@opts(bake=dict(rays=24))
+def wand():
+    """Sihirbaz değneği: ucu +Z yönünde yıldızlı."""
+    m = Model("wand")
+    stick = cyl(0.035, 0.80, 0.030, 0.012, 16, step=0.2).move(0, 0, 0.40).col("#2c1f6b").mat("satin")
+    caps = [cyl(0.042, 0.12, 0.040, 0.012, 16).move(0, 0, z).col("#fff6df").mat("satin") for z in (0.06, 0.74)]
+    st = _puffy(star2(0.17, 0.085, 5, 90, 0.04), 0.10).move(0, 0, 0.92).col("#ffd23f").mat("gloss")
+    m.node("Wand", [stick, st] + caps)
+    return m
+
+
 ALL = [tree_a, tree_b, tree_pink, tree_apple, pine, bush_a, bush_b, palm_a, palm_b, grass_tuft, flower_a, flower_b, flower_c, sunflower,
        mushroom, rock_a, rock_b, rock_moss, cloud_a, cloud_b, cloud_c, island_s, island_m, island_l, island_sand, fence, fence_wood,
-       sign_post, balloon, hot_air_balloon, tent_a, tent_b, bunting, rainbow, ferris_wheel, gift, lamp_post, star, heart, coin, trophy, podium]
+       sign_post, balloon, hot_air_balloon, tent_a, tent_b, bunting, rainbow, ferris_wheel, gift, lamp_post, star, heart, coin, trophy, podium, buoy, wand]

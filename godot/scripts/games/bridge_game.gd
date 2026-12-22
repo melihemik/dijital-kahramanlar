@@ -1,564 +1,462 @@
 class_name BridgeGame
-extends GameScreen
-## Köprü (Boşluk Doldurma): her doğru cevapta robot bir sonraki taşa zıplar;
-## 5 taş tamamlanınca hedef adaya geçer ve dans eder.
+extends Level
+## Boşluk Doldurma, hazine koyunda: doğru kelime sudan bir taş çıkarır, kahraman
+## üstüne zıplar. Beş taş sonra hazine adası; sandık açılır.
 
-const STONES := [
-	Vector3(-3.36, -0.15, 0.25), Vector3(-1.68, -0.15, -0.25), Vector3(0.0, -0.15, 0.25),
-	Vector3(1.68, -0.15, -0.25), Vector3(3.36, -0.15, 0.25),
-]
-const ROCK_MODELS := ["rock-a", "rock-b", "rock-c", "rock-a", "rock-b"]
-const ROCK_SCALES := [
-	Vector3(0.34, 0.22, 0.34), Vector3(0.34, 0.175, 0.34), Vector3(0.40, 0.27, 0.40),
-	Vector3(0.34, 0.22, 0.34), Vector3(0.34, 0.175, 0.34),
-]
-const ROCK_ROT_Y := [0.2, -0.85, 1.35, -1.9, 0.95]
-const START_POS := Vector3(-5.2, 0.48, 0.0)
-const FINISH_POS := Vector3(5.2, 0.48, 0.0)
-## Robotun adadaki ayak yüksekliği (çimen platosunun üstü).
-const ISLAND_FOOT_Y := 0.07
-const PANEL_SHAKE := [0.0, -10.0, 10.0, -7.0, 7.0, 0.0]
-const MODEL_DIR := "res://assets/models/"
-const CAMERA_POS := Vector3(0, 4.4, 8.8)
-## Kameranın baktığı noktadaki uzaklığı ve orada görünmesi gereken yarı genişlik
-## (robotun duraklarından adaların içine kadar).
-const CAMERA_DISTANCE := 9.84
-const CAMERA_HALF_WIDTH := 7.6
+const START := Vector3(1.5, 0.62, 0.5)
+const FIRST_STONE := 5.7
+const STONE_GAP := 2.9
+const STONE_TOP := 0.30
+const SUNK := -1.5
+const GOAL_X := 23.0
+const BOARD_GAP := 2.72
+const BOARD_Z := 3.7
+const BOARD_COLORS := [Color("#ff5fa3"), Color("#ffb21f"), Color("#17b8a6")]
 
-var _target_steps := 5
+class Word:
+	var root: Node3D
+	var board: TextBoard
+	var choice: Dictionary
+	var home := Vector3.ZERO
+	var color := Color.WHITE
+	var phase := 0.0
+	var depth := SUNK
+	var hover := 0.0
+	var alive := true
+
+
+var _steps := 5
 var _solved := 0
-var _question: Dictionary = {}
-var _question_id := ""
-var _locked := false
-var _finished_island := false
-var _completion_timer: Timer
-
-# 3B sahne
-var _frame: PanelContainer
-var _viewport: SubViewport
-var _world: Node3D
-var _camera: Camera3D
-var _water: MeshInstance3D
-var _robot: Node3D
-var _anim: AnimationPlayer
-var _active_action := ""
-var _robot_target := START_POS
-var _jump_start := START_POS
-var _jump_progress := 1.0
-var _target_ring: MeshInstance3D
-var _current_ring: MeshInstance3D
-var _time := 0.0
-
-# Soru paneli
-var _panel: PanelContainer
-var _title: Label
-var _step_label: Label
-var _question_text: RichTextLabel
-var _options_row: HBoxContainer
-var _option_buttons: Array[PixelButton] = []
+var _locked := true
 var _options: Array = []
-var _shake_started := -1.0
-var _panel_width := 680.0
-var _text_size := 32.0
-var _panel_place_queued := false
+var _words: Array[Word] = []
+var _stones: Array[Node3D] = []
+var _banner: SentenceBanner
+var _track: StepTrack
+var _arrow: Sprite3D
+var _chest: Node3D
+var _gold_light: OmniLight3D
+var _crabs: Array[Node3D] = []
+var _hovered: Word
+var _time := 0.0
+var _next_leap := 1.5
+var _focus := 0.0
 
 
-func build_game() -> void:
-	_target_steps = maxi(1, int(QuestionBank.as_number(game.get("targetSteps"), 5)))
-	_frame = PanelContainer.new()
-	var frame_style := InkBox.make(Color("#1a8fa8"), 5.0, 8.0, Vector2.ZERO)
-	frame_style.shadow_color = Pal.INK_SHADOW
-	_frame.add_theme_stylebox_override("panel", frame_style)
-	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage.add_child(_frame)
-	var container := SubViewportContainer.new()
-	container.stretch = true
-	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_frame.add_child(container)
-	_viewport = SubViewport.new()
-	_viewport.own_world_3d = true
-	_viewport.msaa_3d = Viewport.MSAA_4X
-	_viewport.positional_shadow_atlas_size = 1024
-	container.add_child(_viewport)
-	_world = Node3D.new()
-	_viewport.add_child(_world)
-	_build_scene()
+func build_world() -> void:
+	_steps = clampi(int(QuestionBank.as_number(game.get("targetSteps"), 5)), 1, 9)
+	Look.apply(world, "sea", {"shadow_distance": 34.0, "haze_from": 26.0, "haze_to": 90.0})
+	_build_lagoon()
+	for i in _steps:
+		var stone := Decor.put(world, "hop_stone", _stone_at(i) + Vector3(0, SUNK, 0), i * 67.0, 1.12)
+		stone.visible = false
+		_stones.append(stone)
+	_arrow = Sprite3D.new()
+	_arrow.texture = Toy.icon_texture("arrow_down")
+	_arrow.pixel_size = 0.0052
+	_arrow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_arrow.shaded = false
+	_arrow.visible = false
+	world.add_child(_arrow)
+	hero = Hero.for_group(group_key)
+	world.add_child(hero)
+	hero.position = START
+	hero.rotation.y = 0.12
+	_focus = START.x
+	cam.place(Vector3(3.4, 2.5, 9.2), Vector3(3.2, 1.55, 0), 36)
+	cam.sway = 0.1
 
-	var reset := make_reset_button()
-	reset.z_index = 12
-	stage.add_child(reset)
-	_build_panel()
-	stage.resized.connect(func() -> void: _layout(reset))
-	_layout.call_deferred(reset)
 
-	Game.session_changed.connect(_on_session_changed)
-	_sync_from_session(true)
+func _goal_x() -> float:
+	return FIRST_STONE + STONE_GAP * (_steps - 1) + (GOAL_X - FIRST_STONE - STONE_GAP * 4.0)
+
+
+func _stone_at(index: int) -> Vector3:
+	return Vector3(FIRST_STONE + STONE_GAP * index, 0, -0.35 if index % 2 else 0.3)
+
+
+func _build_lagoon() -> void:
+	var far := _goal_x()
+	Decor.sea(world, 0.0, {"center": Vector2(far * 0.5, 0.0), "shore": 13.0, "far_edge": 52.0}, 300.0)
+	# Başlangıç adası
+	Decor.put(world, "island_sand", Vector3.ZERO, 0, 1.06)
+	Decor.put(world, "palm_a", Vector3(-1.9, 0.6, -1.5), 30, 1.25)
+	Decor.put(world, "palm_b", Vector3(-2.7, 0.55, 0.2), -20, 1.1)
+	Decor.put(world, "bush_a", Vector3(-0.8, 0.6, -2.1), 0, 0.9)
+	Decor.put(world, "sign_post", Vector3(3.0, 0.52, -1.3), -14, 1.1)
+	Decor.put(world, "toy_ball", Vector3(-0.7, 0.62, 1.7), 20, 0.7)
+	Decor.put(world, "starfish", Vector3(2.6, 0.55, 1.8), 40, 1.0)
+	Decor.put(world, "shell", Vector3(1.6, 0.58, 2.3), 10, 1.0)
+	_crabs.append(Decor.put(world, "crab", Vector3(0.3, 0.6, 2.5), 24, 0.85))
+	# Hazine adası
+	Decor.put(world, "island_sand", Vector3(far, 0, 0), 140, 1.1)
+	_chest = Decor.put(world, "chest", Vector3(far + 0.3, 0.62, -0.1), -16, 1.5)
+	Decor.put(world, "flag_goal", Vector3(far + 2.2, 0.6, -0.9), -8, 1.15)
+	Decor.put(world, "palm_a", Vector3(far + 2.0, 0.55, -2.2), 200, 1.35)
+	Decor.put(world, "palm_b", Vector3(far - 1.2, 0.55, -2.5), 60, 1.2)
+	Decor.put(world, "bush_b", Vector3(far + 0.4, 0.6, -2.3), 0, 0.9)
+	Decor.put(world, "starfish", Vector3(far - 1.6, 0.56, 2.1), 10, 1.0)
+	_crabs.append(Decor.put(world, "crab", Vector3(far + 2.0, 0.6, 1.6), -30, 0.95))
+	for i in 9:
+		var a := TAU * i / 9.0
+		Decor.put(world, "coin", Vector3(far + 0.3 + cos(a) * 1.35, 0.66, 0.1 + sin(a) * 1.0), i * 47.0, 0.6).rotation.x = -PI * 0.5
+	_gold_light = OmniLight3D.new()
+	_gold_light.light_color = Color("#ffd25a")
+	_gold_light.light_energy = 0.0
+	_gold_light.omni_range = 6.0
+	_gold_light.position = Vector3(far + 0.3, 1.9, 0.6)
+	world.add_child(_gold_light)
+	# Uzaktaki adalar, fener, yelkenliler
+	for spot: Array in [[-10.0, -17.0, 1.5, "palm_a"], [6.5, -23.0, 1.9, "palm_b"], [18.0, -19.0, 1.4, "palm_a"], [34.0, -16.0, 1.7, "palm_b"], [41.0, -27.0, 2.2, "palm_a"]]:
+		var at := Vector3(spot[0], 0, spot[1])
+		var size: float = spot[2]
+		Decor.put(world, "island_sand", at, spot[0] * 21.0, size)
+		Decor.put(world, String(spot[3]), at + Vector3(-0.9, 0.58, 0.2) * size, spot[0] * 9.0, size * 1.2)
+		Decor.put(world, "palm_b", at + Vector3(1.0, 0.58, -0.4) * size, spot[0] * 14.0, size)
+		Decor.put(world, "bush_a", at + Vector3(0.2, 0.58, 0.9) * size, 0, size)
+	Decor.put(world, "lighthouse", Vector3(18.6, 1.0, -18.4), -10, 1.9)
+	Decor.put(world, "house", Vector3(33.6, 1.0, -15.4), -16, 1.2)
+	var fleet := Decor.Drift.new()
+	fleet.speed = 0.55
+	fleet.low = -16.0
+	fleet.high = 44.0
+	world.add_child(fleet)
+	for i in 4:
+		var boat := Decor.put(fleet, "boat", Vector3(-9.0 + 13.5 * i, 0.05, -8.2 - 3.6 * (i % 3)), 100 + 6 * i, 1.15 + 0.2 * (i % 2))
+		Decor.bob(boat.get_child(0), 0.06, 0.9, 4.0)
+	for spot: Vector3 in [Vector3(-5.4, -0.1, -4.6), Vector3(9.4, -0.12, -5.0), Vector3(15.8, -0.1, -6.2), Vector3(29.4, -0.1, -4.4), Vector3(12.6, -0.12, -9.6)]:
+		Decor.put(world, "rock_moss", spot, spot.x * 40.0, 1.5)
+	Decor.clouds(world, 10, Vector3(-26, 8.5, -48), Vector3(52, 15, -34), 2.0, 3.6, 0.3)
+	for i in 5:
+		world.add_child(Flyer.create("bird", Vector3(-2.0 + 7.0 * i, 6.2 + 0.7 * (i % 3), -9.0 - 2.0 * (i % 2)), 3.4 + 0.5 * i, 0.32, 1.1))
 
 
 # ---------------------------------------------------------------------------
-# Yerleşim
+# Tur
 # ---------------------------------------------------------------------------
 
-func _layout(reset: Control) -> void:
-	var view := get_viewport_rect().size
-	# Uygulama düzeni: 3B sahne başlıkla aynı hizada, sahnenin tüm genişliğini kaplar.
-	var width := stage.size.x
-	_frame.position = Vector2.ZERO
-	_frame.size = Vector2(width, stage.size.y)
-	var reset_size := reset.get_combined_minimum_size()
-	reset.position = Vector2(width - reset_size.x - 14.0, 14.0)
-	reset.size = reset_size
-	_fit_camera()
-	# Web: clamp() ile ölçeklenen yazı boyutları
-	_text_size = clampf(view.x * 0.02, 23.2, 32.0)
-	_title.add_theme_font_size_override("font_size", int(round(clampf(view.x * 0.029, 30.4, 43.2))))
-	var option_size := int(round(clampf(view.x * 0.0155, 17.6, 23.2)))
-	for button in _option_buttons:
-		button.set_font_size(option_size)
-	_question_text.add_theme_font_size_override("normal_font_size", int(round(_text_size)))
-	_question_text.add_theme_constant_override("line_separation", int(round(_text_size * 0.3)))
-	_panel_width = minf(clampf(width * 0.42, 680.0, 860.0), width - 48.0)
-	_panel.custom_minimum_size.x = _panel_width
-	_render_question_text()
-	_place_panel(0.0)
+func go_to_play_view(seconds: float) -> void:
+	hero.play_once(&"wave", 1.2)
+	_glide_to(START.x, seconds + 0.5)
 
 
-## Geniş ekranda web'deki 46° görüş açısı korunur; sahne daraldıkça açı büyür ki
-## iki ada ve robot her en-boy oranında kadrajda kalsın.
-func _fit_camera() -> void:
-	if _camera == null or _frame.size.y <= 0.0:
+## Kamera kahramanla birlikte koyda ilerler.
+func _glide_to(x: float, seconds: float) -> void:
+	_focus = clampf(x + 1.5, 3.1, _goal_x() - 1.6)
+	cam.glide(Vector3(_focus, 4.8, 10.2), Vector3(_focus, 1.06, 0), seconds, 36)
+
+
+func start_play() -> void:
+	_banner = SentenceBanner.make("blue", 1060.0, 48.0)
+	play_ui.add_child(_banner)
+	_track = StepTrack.create(_steps, "g_bridge", Pal.team(group_key))
+	play_ui.add_child(_track)
+	_track.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_track.position = Vector2(play_ui.size.x - _track.custom_minimum_size.x * 0.86 - 34, 150)
+	_track.scale = Vector2(0.86, 0.86)
+	_ask()
+
+
+func stop_play() -> void:
+	_banner.leave()
+	_locked = true
+	_arrow.visible = false
+	for word in _words:
+		_sink(word)
+	Toy.pop_out(_track)
+	if _solved >= _steps:
+		var x := _goal_x()
+		cam.glide(Vector3(x - 0.4, 2.7, 7.6), Vector3(x - 0.4, 1.35, 0), 1.0, 36)
+	else:
+		cam.glide(hero.position + Vector3(0.0, 1.9, 6.6), hero.position + Vector3(0.0, 0.95, 0), 1.1, 36)
+		hero.face_direction(Vector3(0, 0, 1))
+
+
+func _ask() -> void:
+	if state != State.PLAYING or _solved >= _steps:
 		return
-	var aspect := maxf(0.3, _frame.size.x / _frame.size.y)
-	var needed := rad_to_deg(2.0 * atan(CAMERA_HALF_WIDTH / (CAMERA_DISTANCE * aspect)))
-	_camera.fov = clampf(needed, 46.0, 82.0)
-
-
-func _place_panel(shake: float) -> void:
-	# Web: position absolute; bottom 24px; left 50%; translateX(-50%)
-	_panel.offset_left = -_panel_width * 0.5 + shake
-	_panel.offset_right = _panel_width * 0.5 + shake
-	_panel.offset_bottom = -24.0
-	_panel.offset_top = -24.0
-
-
-func _queue_panel_place() -> void:
-	if not _panel_place_queued:
-		_panel_place_queued = true
-		(func() -> void:
-			_panel_place_queued = false
-			_place_panel(0.0)
-		).call_deferred()
-
-
-# ---------------------------------------------------------------------------
-# Soru paneli
-# ---------------------------------------------------------------------------
-
-func _build_panel() -> void:
-	_panel = PanelContainer.new()
-	var style := InkBox.make(Color(1.0, 0.973, 0.925, 0.96), 5.0, 8.0, Vector2(18, 16))
-	style.shadow_color = Pal.INK_SHADOW_SOFT
-	style.gloss = 0.2
-	style.gloss_end = 0.45
-	_panel.add_theme_stylebox_override("panel", style)
-	_panel.z_index = 10
-	_panel.anchor_left = 0.5
-	_panel.anchor_right = 0.5
-	_panel.anchor_top = 1.0
-	_panel.anchor_bottom = 1.0
-	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	stage.add_child(_panel)
-	_panel.minimum_size_changed.connect(_queue_panel_place)
-	var column := UI.vbox(12)
-	_panel.add_child(column)
-
-	var top := UI.hbox(10)
-	column.add_child(top)
-	_title = UI.label("Boşluk Doldurma", 43.2, Pal.INK, HORIZONTAL_ALIGNMENT_LEFT)
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(_title)
-	var chip := PanelContainer.new()
-	var chip_style := InkBox.make(Pal.BLUE, 4.0, 0.0, Vector2(10, 6))
-	chip_style.shadow_color = Color.TRANSPARENT
-	chip_style.gloss = 0.2
-	chip_style.gloss_end = 0.42
-	chip_style.inset_dark = 6.0
-	chip_style.inset_dark_color = Pal.BLUE_CHIP_DARK
-	chip.add_theme_stylebox_override("panel", chip_style)
-	chip.custom_minimum_size = Vector2(92, 48)
-	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_step_label = UI.label("1 / 5", 24.8, Pal.FG)
-	chip.add_child(_step_label)
-	top.add_child(chip)
-
-	_question_text = RichTextLabel.new()
-	_question_text.fit_content = true
-	_question_text.scroll_active = false
-	_question_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_question_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_question_text.add_theme_font_override("normal_font", UI.font())
-	_question_text.add_theme_color_override("default_color", Pal.INK)
-	_question_text.add_theme_font_size_override("normal_font_size", 32)
-	column.add_child(_question_text)
-
-	_options_row = UI.hbox(10)
-	column.add_child(_options_row)
-
-
-func _rebuild_options() -> void:
-	for button in _option_buttons:
-		button.queue_free()
-	_option_buttons.clear()
-	var option_size := int(round(clampf(get_viewport_rect().size.x * 0.0155, 17.6, 23.2)))
-	for choice in _options:
-		var button := PixelButton.create(String(choice.get("text", "")), "normal", "bridge")
-		button.uppercase = false
-		button.compact = true
-		button.wrap_text = true
-		button.min_box = Vector2(0, 62)
-		button.pad = Vector2(14, 12)
-		button.set_font_size(option_size)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(_choose.bind(choice))
-		_options_row.add_child(button)
-		_option_buttons.append(button)
-	_refresh_buttons()
-
-
-func _refresh_buttons() -> void:
-	var disabled := _locked or _solved >= _target_steps
-	for button in _option_buttons:
-		button.disabled = disabled
-		button.mouse_default_cursor_shape = Control.CURSOR_WAIT if disabled else Control.CURSOR_POINTING_HAND
-		button.queue_redraw()
-
-
-func _blank_texture(font_size: int) -> Dictionary:
-	# Web: .bridge-blank → yeşil "____", 4px mürekkep alt çizgi, 0 5px kenar boşluğu
-	var font := UI.font()
-	var text_width := ceilf(font.get_string_size("____", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
-	var box_width := maxf(72.0, text_width + 16.0)
-	var width := int(box_width + 10.0)
-	var height := int(round(font_size * 0.62))
-	var image := Image.create_empty(width, height, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	var bar := maxi(2, int(round(font_size / 15.0)))
-	image.fill_rect(Rect2i(5 + 8, 1, int(text_width), bar), Color("#1f7a3a"))
-	image.fill_rect(Rect2i(5, height - 4, int(box_width), 4), Pal.INK)
-	return {"texture": ImageTexture.create_from_image(image), "size": Vector2i(width, height)}
-
-
-func _render_question_text() -> void:
-	if _question_text == null:
-		return
-	_question_text.clear()
-	var font_size := int(round(_text_size))
-	var blank := _blank_texture(font_size)
-	var parts := String(_question.get("question", "")).split("____")
-	for i in parts.size():
-		_question_text.add_text(parts[i])
-		if i < parts.size() - 1:
-			var size_px: Vector2i = blank.size
-			_question_text.add_image(blank.texture, size_px.x, size_px.y, Color.WHITE,
-				(INLINE_ALIGNMENT_TOP_TO | INLINE_ALIGNMENT_TO_BASELINE) as InlineAlignment)
-
-
-# ---------------------------------------------------------------------------
-# Oturum ve cevaplar
-# ---------------------------------------------------------------------------
-
-func _on_session_changed() -> void:
-	if is_turn_active():
-		_sync_from_session(false)
-
-
-func _sync_from_session(initial: bool) -> void:
-	var turn := Game.active_turn()
-	var solved := clampi(int(QuestionBank.as_number(turn.get("questionIndex"), 0)), 0, _target_steps)
 	var question := Game.current_question("bridge")
-	var question_id := String(question.get("id", ""))
-	var solved_changed := solved != _solved
-	_solved = solved
-	if initial or question_id != _question_id or solved_changed:
-		_question = question
-		_question_id = question_id
-		_options = QuestionBank.shuffled(QuestionBank.answer_choices(question))
-		_rebuild_options()
-		_render_question_text()
-		if not initial:
-			_locked = false
-	_step_label.text = "%d / %d" % [mini(mini(_solved + 1, _target_steps), _target_steps), _target_steps]
-	_update_robot_target()
-	_update_rings()
-	_refresh_buttons()
-	if _solved >= _target_steps and _completion_timer == null:
-		after(0.7, func() -> void:
-			_finished_island = true
-			_update_robot_target()
-			_start_jump()
-			after(0.6, func() -> void: _play_action("Dance", 0.25))
+	_options = QuestionBank.shuffled(QuestionBank.answer_choices(question))
+	var texts: Array = _options.map(func(o: Dictionary) -> String: return String(o.get("text", "")))
+	_banner.ask_blank(String(question.get("question", "")), texts)
+	_float_words(0.1)
+	_arrow.visible = true
+	_locked = true
+	after(0.45, func() -> void: _locked = false)
+
+
+func _float_words(delay: float) -> void:
+	for i in _options.size():
+		var word := Word.new()
+		word.choice = _options[i]
+		word.color = BOARD_COLORS[i % BOARD_COLORS.size()]
+		word.home = Vector3(_focus + (i - (_options.size() - 1) * 0.5) * BOARD_GAP, 0, BOARD_Z)
+		word.phase = randf() * TAU
+		word.root = Node3D.new()
+		world.add_child(word.root)
+		Decor.put(word.root, "buoy", Vector3.ZERO, randf() * 90.0, 1.12)
+		var tilt := Node3D.new()
+		tilt.position = Vector3(0, 0.95, 0.05)
+		tilt.rotation.x = -0.42
+		word.root.add_child(tilt)
+		Shapes.rod(word.root, Vector3(0, 0.1, 0), Vector3(0, 0.9, 0), 0.07, Assets.tinted("satin", Color("#c98a4b")))
+		word.board = TextBoard.create(String(word.choice.get("text", "")), {"width": 2.16, "letter": 0.50, "max_height": 1.0, "min_height": 0.92, "border": word.color, "radius": 0.24, "depth": 0.22})
+		tilt.add_child(word.board)
+		word.root.position = word.home + Vector3(0, SUNK, 0)
+		_words.append(word)
+		after(delay + 0.09 * i, func() -> void:
+			if not word.alive:
+				return
+			Fx.splash(world, word.home + Vector3(0, 0.05, 0), 16, 3.4, 0.15)
+			Sound.play_sfx("pop", 0.9 + 0.12 * i, -5.0)
+			var tween := word.root.create_tween()
+			tween.tween_property(word, "depth", 0.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		)
-		_completion_timer = after(2.6, complete_turn)
 
 
-func _choose(choice: Dictionary) -> void:
-	if not is_turn_active() or _locked or _solved >= _target_steps:
+func _sink(word: Word, delay: float = 0.0) -> void:
+	if not word.alive:
+		return
+	word.alive = false
+	_words.erase(word)
+	if _hovered == word:
+		_hovered = null
+	var tween := word.root.create_tween()
+	tween.tween_interval(maxf(0.001, delay))
+	tween.tween_property(word, "depth", SUNK, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(word.root, "position:y", SUNK, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tween.tween_callback(word.root.queue_free)
+
+
+func _choose(word: Word) -> void:
+	if _locked or not playing() or _solved >= _steps or not word.alive:
 		return
 	_locked = true
-	_refresh_buttons()
-	if bool(choice.get("isCorrect", false)):
-		UI.burst(self, stage.global_position - global_position + stage.size * 0.5)
-		Game.answer_bridge(true)
-		_start_jump()
+	if bool(word.choice.get("isCorrect", false)):
+		_right(word)
 	else:
-		_shake_started = _time
-		_play_action("No", 0.12)
-		after(1.25, func() -> void:
-			if _active_action == "No":
-				_play_action("Idle", 0.25)
-		)
-		Game.answer_bridge(false)
-		# Web: yanlış cevaptan sonra seçenekler yeniden karışır
-		_options = QuestionBank.shuffled(_options)
-		_rebuild_options()
-	after(0.35, func() -> void:
-		_locked = false
-		_refresh_buttons()
+		_wrong(word)
+
+
+func _right(word: Word) -> void:
+	var before := Game.group_score(group_key)
+	var at := word.board.global_position
+	Game.answer_bridge(true)
+	pop_points(Game.group_score(group_key) - before, at + Vector3(0, 0.7, 0))
+	word.board.set_face(Pal.GREEN, Color.WHITE)
+	Fx.stars(world, at + Vector3(0, 0, 0.4), 12, 4.0, 0.26)
+	Fx.confetti(world, at, 26, 5.0, 0.16)
+	_fly_word(String(word.choice.get("text", "")), cam.to_screen(at))
+	hero.mood("happy", 2.0)
+	_arrow.visible = false
+	for other: Word in _words.duplicate():
+		_sink(other, 0.22 if other == word else 0.0)
+	var index := _solved
+	_solved += 1
+	_track.set_done(_solved)
+	after(0.22, _raise_stone.bind(index))
+	after(0.62, _hop.bind(_stone_at(index) + Vector3(0, STONE_TOP, 0), 0.72, 0.52, index))
+	if _solved < _steps:
+		after(1.34, _ask)
+	else:
+		after(1.45, _reach_treasure)
+
+
+## Seçilen kelime tabeladan afişteki boşluğa uçar.
+func _fly_word(text: String, from: Vector2) -> void:
+	var goal := _banner.slot_center()
+	var flying := Toy.title(text, 62, Color.WHITE, Pal.GREEN_DARK, 0.26)
+	play_ui.add_child(flying)
+	flying.size = flying.get_combined_minimum_size()
+	flying.pivot_offset = flying.size * 0.5
+	flying.position = from - flying.size * 0.5
+	var home := flying.position
+	var end := goal - flying.size * 0.5
+	var tween := flying.create_tween()
+	tween.tween_method(func(t: float) -> void:
+		flying.position = home.lerp(end, t) + Vector2(0, -150.0 * sin(t * PI) * (1.0 - t))
+		flying.scale = Vector2.ONE * lerpf(1.15, 0.8, t)
+	, 0.0, 1.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void:
+		flying.queue_free()
+		_banner.fill_in(text)
+		_banner.react(true)
+		Sound.play_sfx("snap")
 	)
 
 
-# ---------------------------------------------------------------------------
-# 3B sahne
-# ---------------------------------------------------------------------------
-
-func _build_scene() -> void:
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color("#1a8fa8")
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.93, 0.97, 1.0)
-	environment.ambient_light_energy = 0.62
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_white = 4.0
-	var world_env := WorldEnvironment.new()
-	world_env.environment = environment
-	_world.add_child(world_env)
-
-	var sun := DirectionalLight3D.new()
-	sun.light_energy = 1.35
-	sun.light_color = Color(1.0, 0.97, 0.92)
-	sun.shadow_enabled = true
-	sun.shadow_blur = 1.2
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 26.0
-	_world.add_child(sun)
-	sun.look_at_from_position(Vector3(6, 12, 6), Vector3.ZERO, Vector3.UP)
-
-	_camera = Camera3D.new()
-	_camera.fov = 46.0
-	_camera.near = 0.1
-	_camera.far = 200.0
-	_world.add_child(_camera)
-	_camera.look_at_from_position(CAMERA_POS, Vector3.ZERO, Vector3.UP)
-
-	# Deniz tabanı (saydam suyun altında derinlik hissi) ve su yüzeyi
-	var floor_plane := MeshInstance3D.new()
-	var floor_mesh := PlaneMesh.new()
-	floor_mesh.size = Vector2(240, 240)
-	floor_plane.mesh = floor_mesh
-	floor_plane.material_override = MeshKit.unshaded(Color("#0b5f86"))
-	floor_plane.position.y = -1.4
-	_world.add_child(floor_plane)
-	_water = MeshInstance3D.new()
-	var water_mesh := PlaneMesh.new()
-	# Web: 80x40 düzlem; ufka kadar uzansın diye daha geniş tutuldu
-	water_mesh.size = Vector2(240, 240)
-	water_mesh.subdivide_width = 160
-	water_mesh.subdivide_depth = 160
-	_water.mesh = water_mesh
-	var water_material := ShaderMaterial.new()
-	water_material.shader = preload("res://shaders/water.gdshader")
-	_water.material_override = water_material
-	_water.position.y = -0.22
-	_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_world.add_child(_water)
-
-	_world.add_child(_build_island(Vector3(-5.6, -0.2, 0), false))
-	_world.add_child(_build_island(Vector3(5.6, -0.2, 0), true))
-
-	for i in STONES.size():
-		var rock_root := Node3D.new()
-		rock_root.position = STONES[i]
-		_world.add_child(rock_root)
-		var rock := _model(ROCK_MODELS[i])
-		rock.scale = ROCK_SCALES[i]
-		rock.rotation.y = ROCK_ROT_Y[i]
-		rock_root.add_child(rock)
-		var foam := MeshKit.mesh_instance(MeshKit.ring(0.62, 0.78, 16), MeshKit.unshaded(Color(0.831, 0.945, 0.976, 0.35)))
-		foam.position.y = -0.05
-		foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		rock_root.add_child(foam)
-
-	_target_ring = MeshKit.mesh_instance(MeshKit.ring(0.55, 0.68, 24), MeshKit.unshaded(Color(0.29, 0.871, 0.502, 0.85)))
-	_current_ring = MeshKit.mesh_instance(MeshKit.ring(0.52, 0.65, 24), MeshKit.unshaded(Color(0.376, 0.647, 0.98, 0.75)))
-	for ring in [_target_ring, _current_ring]:
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ring.visible = false
-		_world.add_child(ring)
-
-	_robot = Node3D.new()
-	_robot.rotation_order = EULER_ORDER_XYZ
-	_world.add_child(_robot)
-	var robot_model := _model("robot")
-	robot_model.scale = Vector3.ONE * 0.32
-	_robot.add_child(robot_model)
-	_anim = MeshKit.find_animation_player(robot_model)
-	if _anim:
-		for loop_name in ["Idle", "Dance", "Walking", "Running"]:
-			if _anim.has_animation(loop_name):
-				_anim.get_animation(loop_name).loop_mode = Animation.LOOP_LINEAR
-		for once_name in ["Jump", "No", "Yes", "ThumbsUp"]:
-			if _anim.has_animation(once_name):
-				_anim.get_animation(once_name).loop_mode = Animation.LOOP_NONE
-	_robot.position = _foot_position(START_POS)
-	_robot.rotation = Vector3(0, PI / 2.0, 0)
-	_play_action("Idle", 0.0)
+func _raise_stone(index: int) -> void:
+	var stone := _stones[index]
+	stone.visible = true
+	var at := _stone_at(index)
+	Fx.splash(world, at + Vector3(0, 0.1, 0), 34, 5.2, 0.2)
+	Fx.ring(world, at + Vector3(0, 0.12, 0), 2.2, Color(1, 1, 1, 0.8), 0.7, true)
+	Sound.play_sfx("splash", 1.0, -3.0)
+	stone.create_tween().tween_property(stone, "position:y", STONE_TOP - 0.04, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-func _model(model_name: String) -> Node3D:
-	var node := MeshKit.load_model(MODEL_DIR + model_name + ".glb")
-	MeshKit.enable_shadows(node)
-	return node
-
-
-func _build_island(at: Vector3, destination: bool) -> Node3D:
-	var island := Node3D.new()
-	island.position = at
-	var reef := MeshKit.mesh_instance(MeshKit.low_poly_cylinder(2.7, 3.2, 0.35, 9), MeshKit.mat(Color("#264448"), 0.92))
-	reef.position.y = -0.22
-	island.add_child(reef)
-	var foam := MeshKit.mesh_instance(MeshKit.ring(2.65, 2.95, 18), MeshKit.unshaded(Color(0.878, 0.969, 0.98, 0.4)))
-	foam.position.y = -0.19
-	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	island.add_child(foam)
-	var beach_mod := func(angle: float) -> float: return 1.0 + 0.12 * sin(angle * 2.5) + 0.06 * cos(angle * 4.0)
-	var beach := MeshKit.mesh_instance(MeshKit.low_poly_cylinder(2.3, 2.8, 0.34, 9, beach_mod), MeshKit.mat(Color("#e5c875"), 0.92))
-	beach.position.y = -0.04
-	island.add_child(beach)
-	var grass_mod := func(angle: float) -> float: return 1.0 + 0.1 * sin(angle * 3.0)
-	var grass := MeshKit.mesh_instance(MeshKit.low_poly_cylinder(1.65, 2.05, 0.16, 9, grass_mod), MeshKit.mat(Color("#54a83b"), 0.88))
-	grass.position.y = 0.18
-	island.add_child(grass)
-	if not destination:
-		_prop(island, "palm-tree", Vector3(-0.85, 0.22, -0.55), 0.36, Vector3(0.08, 0.35, -0.12))
-		_prop(island, "grass-plant", Vector3(-0.45, 0.26, -0.45), 0.22)
-		_prop(island, "grass-plant", Vector3(-0.7, 0.26, 0.4), 0.2)
-		var plank := MeshKit.mesh_instance(MeshKit.rounded_box(Vector3(0.55, 0.05, 0.45), 0.01, 1), MeshKit.mat(Color("#7a4b22"), 0.85))
-		plank.position = Vector3(0.9, 0.12, 0)
-		plank.rotation.z = -0.05
-		island.add_child(plank)
-	else:
-		_prop(island, "palm-tree", Vector3(0.9, 0.22, -0.55), 0.38, Vector3(-0.08, -0.45, 0.12))
-		_prop(island, "chest", Vector3(0.62, 0.26, 0.45), 0.38, Vector3(0, -PI / 3.5, 0))
-		_prop(island, "flag", Vector3(0.42, 0.26, -0.45), 0.72, Vector3(0, -PI / 4.0, 0))
-		_prop(island, "grass-plant", Vector3(0.18, 0.26, -0.65), 0.24)
-		_prop(island, "grass-plant", Vector3(0.3, 0.26, 0.6), 0.2)
-	MeshKit.enable_shadows(island)
-	for child in [foam]:
-		child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return island
-
-
-func _prop(parent: Node3D, model_name: String, at: Vector3, uniform_scale: float, rot: Vector3 = Vector3.ZERO) -> void:
-	var node := _model(model_name)
-	node.position = at
-	node.scale = Vector3.ONE * uniform_scale
-	node.rotation_order = EULER_ORDER_XYZ
-	node.rotation = rot
-	parent.add_child(node)
-
-
-## Web sürümünde robot adada çimenin 0.4 birim üstünde süzülüyordu; ayaklarını
-## çimene indirmek için yalnızca ada hedeflerinde yüksekliği düzeltiyoruz.
-func _foot_position(target: Vector3) -> Vector3:
-	if absf(target.x) >= 5.0:
-		return Vector3(target.x, ISLAND_FOOT_Y, target.z)
-	return target
-
-
-func _update_robot_target() -> void:
-	var target := START_POS
-	if _finished_island:
-		target = FINISH_POS
-	elif _solved > 0:
-		var stone: Vector3 = STONES[mini(_solved - 1, STONES.size() - 1)]
-		target = Vector3(stone.x, 0.52, stone.z)
-	_robot_target = _foot_position(target)
-
-
-func _update_rings() -> void:
-	_target_ring.visible = _solved < mini(_target_steps, STONES.size())
-	if _target_ring.visible:
-		_target_ring.position = STONES[_solved] + Vector3(0, 0.45, 0)
-	_current_ring.visible = _solved > 0 and _solved - 1 < STONES.size()
-	if _current_ring.visible:
-		_current_ring.position = STONES[_solved - 1] + Vector3(0, 0.45, 0)
-
-
-func _start_jump() -> void:
-	_jump_start = _robot.position
-	_jump_progress = 0.0
-	_play_action("Jump", 0.08)
-
-
-func _play_action(action: String, blend: float) -> void:
-	if _anim == null or not _anim.has_animation(action):
+func _hop(to: Vector3, height: float, seconds: float, index: int) -> void:
+	if state != State.PLAYING:
 		return
-	_active_action = action
-	_anim.play(action, blend)
-	if action == "Jump" or action == "No":
-		_anim.seek(0.0, true)
-
-
-func _process(delta: float) -> void:
-	_time += delta
-	if _water:
-		_water.position.y = -0.22 + sin(_time * 1.2) * 0.035
-	if _robot:
-		_update_robot(delta)
-	if _panel and _shake_started >= 0.0:
-		var t := (_time - _shake_started) / 0.38
-		if t >= 1.0:
-			_shake_started = -1.0
-			_place_panel(0.0)
+	Sound.play_sfx("hop", 1.0 + 0.06 * index)
+	_glide_to(to.x, 0.95)
+	hero.hop_to(to, height, seconds, Vector3(1, 0, 0.85)).finished.connect(func() -> void:
+		Sound.play_sfx("land", 1.0, -3.0)
+		if index >= 0:
+			_dip(_stones[index], to)
 		else:
-			_place_panel(PANEL_SHAKE[mini(int(t * 6.0), PANEL_SHAKE.size() - 1)])
+			Fx.puff(world, to, 10, 0.3, Color("#ffe9b8"))
+		hero.play_once(&"cheer", 0.9)
+		hero.face_direction(Vector3(0.35, 0, 1), 0.35)
+	)
 
 
-func _update_robot(delta: float) -> void:
-	if _jump_progress < 1.0:
-		_jump_progress = minf(1.0, _jump_progress + delta * 1.4)
-		var p := _jump_progress
-		var smooth := p * p * (3.0 - 2.0 * p)
-		var dest := _robot_target
-		var base_y := lerpf(_jump_start.y, dest.y, p)
-		_robot.position = Vector3(
-			lerpf(_jump_start.x, dest.x, smooth),
-			base_y + sin(p * PI) * 1.45,
-			lerpf(_jump_start.z, dest.z, smooth))
-		var dx := dest.x - _jump_start.x
-		var dz := dest.z - _jump_start.z
-		if absf(dx) > 0.01 or absf(dz) > 0.01:
-			var heading := atan2(dx, dz)
-			_robot.rotation.y = lerpf(_robot.rotation.y, heading, minf(1.0, delta * 12.0))
-			_robot.rotation.x = -sin(p * PI) * 0.18
-		if p >= 1.0:
-			_robot.rotation.x = 0.0
-			if not _finished_island:
-				_play_action("Idle", 0.2)
-	else:
-		var t := minf(1.0, delta * 10.0)
-		_robot.position = _robot.position.lerp(_robot_target, t)
-		_robot.rotation.x = lerpf(_robot.rotation.x, 0.0, minf(1.0, delta * 8.0))
-		_robot.rotation.y = lerpf(_robot.rotation.y, PI / 2.0, minf(1.0, delta * 6.0))
+## İnişte taş suya gömülüp geri yükselir; kahraman da onunla birlikte.
+func _dip(stone: Node3D, top: Vector3) -> void:
+	Fx.splash(world, top + Vector3(0, -0.15, 0), 14, 2.8, 0.14)
+	Fx.ring(world, Vector3(top.x, 0.1, top.z), 2.0, Color(1, 1, 1, 0.75), 0.7, true)
+	var tween := stone.create_tween()
+	tween.tween_method(func(t: float) -> void:
+		var sink := -0.17 * sin(t * PI) * (1.0 - t) * 1.6
+		stone.position.y = STONE_TOP - 0.04 + sink
+		if Vector2(hero.position.x - top.x, hero.position.z - top.z).length() < 0.3 and state == State.PLAYING:
+			hero.position.y = top.y + sink
+	, 0.0, 1.0, 0.55)
+
+
+func _reach_treasure() -> void:
+	if state != State.PLAYING:
+		return
+	var x := _goal_x()
+	_banner.leave()
+	_hop(Vector3(x - 1.55, 0.62, 0.7), 1.5, 0.72, -1)
+	cam.glide(Vector3(x - 1.0, 3.4, 8.6), Vector3(x - 0.7, 1.2, 0), 1.1, 36)
+	after(0.95, func() -> void:
+		Sound.play_sfx("chest")
+		var lid := _chest.find_child("Lid", true, false) as Node3D
+		_chest.create_tween().tween_property(lid, "rotation:x", -1.75, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_gold_light.create_tween().tween_property(_gold_light, "light_energy", 2.6, 0.5)
+		var mouth := _chest.position + Vector3(0, 1.4, 0.2)
+		Fx.confetti(world, mouth, 90, 8.0, 0.18, [Color("#ffcf33"), Color("#ffe98a"), Color("#ffb21f"), Color.WHITE])
+		Fx.stars(world, mouth, 22, 5.6, 0.3)
+		Fx.ambient(world, mouth + Vector3(0, 0.3, 0), Vector3(0.8, 0.7, 0.5), 20, 0.12, Color("#fff0a0"), "star")
+		hero.face_direction(Vector3(0.25, 0, 1))
+		hero.play(&"dance")
+		hero.mood("happy", 6.0)
+		Sound.play_sfx("sparkle")
+	)
+	after(2.5, complete_turn)
+
+
+func _wrong(word: Word) -> void:
+	var before := Game.group_score(group_key)
+	var at := word.board.global_position
+	Game.answer_bridge(false)
+	pop_points(Game.group_score(group_key) - before, at + Vector3(0, 0.7, 0))
+	word.board.set_face(Pal.RED, Color.WHITE)
+	_banner.react(false)
+	cam.shake(0.22, 0.3)
+	Fx.puff(world, at + Vector3(0, 0, 0.3), 9, 0.34, Color("#ffd3da"))
+	hero.play_once(&"dizzy", 1.1)
+	hero.mood("dizzy", 1.2)
+	# Seçenekler suya dalıp yeni sırayla geri çıkar.
+	after(0.42, func() -> void:
+		for other: Word in _words.duplicate():
+			_sink(other)
+	)
+	after(0.84, func() -> void:
+		if state == State.PLAYING:
+			_options = QuestionBank.shuffled(_options)
+			_float_words(0.02)
+	)
+	after(1.2, func() -> void: _locked = false)
+
+
+# ---------------------------------------------------------------------------
+# Giriş ve canlılık
+# ---------------------------------------------------------------------------
+
+func _word_at(point: Vector2) -> Word:
+	for word in _words:
+		var area := Rect2(cam.to_screen(word.board.global_position), Vector2.ZERO)
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			area = area.expand(cam.to_screen(word.board.to_global(Vector3(corner.x * word.board.width * 0.5, corner.y * word.board.height * 0.5, 0.1))))
+		if area.grow(16.0).has_point(point):
+			return word
+	return null
+
+
+func play_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_set_hover(_word_at(event.position) if not _locked else null)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var word := _word_at(event.position)
+		if word != null:
+			_choose(word)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		var index := [KEY_1, KEY_2, KEY_3].find(event.keycode)
+		if index >= 0 and index < _words.size():
+			_choose(_words[index])
+
+
+func _set_hover(word: Word) -> void:
+	if word == _hovered:
+		return
+	if _hovered != null and _hovered.alive:
+		_hovered.board.set_border(_hovered.color)
+	_hovered = word
+	if word != null:
+		word.board.set_border(Color.WHITE)
+		Sound.play_sfx("hover")
+	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if word != null else Input.CURSOR_ARROW)
+
+
+func _exit_tree() -> void:
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+func ambient(delta: float) -> void:
+	_time += delta
+	for word in _words:
+		word.hover = move_toward(word.hover, 1.0 if word == _hovered else 0.0, delta * 7.0)
+		var wave := sin(_time * 1.9 + word.phase)
+		word.root.position = word.home + Vector3(0, word.depth + 0.06 * wave + 0.10 * word.hover, 0)
+		word.root.rotation = Vector3(0.03 * cos(_time * 1.5 + word.phase), 0, 0.045 * sin(_time * 1.3 + word.phase))
+		word.root.scale = Vector3.ONE * (1.0 + 0.07 * word.hover)
+	if _arrow.visible and _solved < _steps:
+		_arrow.position = _stone_at(_solved) + Vector3(0, 1.0 + 0.16 * sin(_time * 5.0), 0)
+	for i in _crabs.size():
+		var claw := 0.35 * maxf(0.0, sin(_time * 5.0 + i))
+		(_crabs[i].find_child("ClawL", true, false) as Node3D).rotation.z = claw
+		(_crabs[i].find_child("ClawR", true, false) as Node3D).rotation.z = -claw
+	_next_leap -= delta
+	if _next_leap <= 0.0:
+		_next_leap = randf_range(1.8, 3.6)
+		_leap()
+
+
+## Arka planda sudan fırlayıp dalan balık.
+func _leap() -> void:
+	var side := -1.0 if randf() < 0.5 else 1.0
+	var from := Vector3(_focus + randf_range(-6.0, 6.0) - side * 1.4, -0.35, randf_range(-6.0, -2.6))
+	var fish := Decor.put(world, "fish", from, 90.0 * side, 1.25)
+	Assets.tint_model(fish, [Color("#ff9a3d"), Color("#ff6fa5"), Color("#ffd23f")][randi() % 3], "gloss")
+	Fx.splash(world, from + Vector3(0, 0.4, 0), 10, 2.6, 0.12)
+	var tween := fish.create_tween()
+	tween.tween_method(func(t: float) -> void:
+		fish.position = from + Vector3(side * 2.8 * t, 6.0 * t * (1.0 - t), 0)
+		fish.rotation.x = -atan2(6.0 * (1.0 - 2.0 * t), 2.8)
+		fish.rotation.z = 0.2 * sin(t * 20.0)
+	, 0.0, 1.0, 0.95)
+	tween.tween_callback(func() -> void:
+		Fx.splash(world, fish.position + Vector3(0, 0.4, 0), 14, 3.0, 0.13)
+		fish.queue_free()
+	)
+
+
+## Deneme aracı: istenen türden bir kelimeyi seçer.
+func test_answer(good: bool) -> void:
+	for word in _words:
+		if bool(word.choice.get("isCorrect", false)) == good:
+			_choose(word)
+			return

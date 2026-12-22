@@ -1,59 +1,80 @@
 class_name DeveloperNav
-extends PanelContainer
-## Geliştirici kısayolları (web: DeveloperQuickNav): sol üstte iki sütunlu küçük panel;
-## ayarlar dişlisi ve her ekrana doğrudan atlama butonları.
+extends Control
+## Geliştirici kısayolları: sol alttaki anahtar düğmesi, her ekrana atlayan paneli açar.
 
 signal settings_requested
+signal jump_requested(key: String)
 
 const LINKS := [
-	["intro", "Ana"],
-	["balloon", "Balon"],
-	["worm", "Yılan"],
-	["bridge", "Boşluk"],
-	["cup", "Bardak"],
-	["match", "Eşleştir"],
-	["maze", "Virüs Avı"],
-	["puzzleSetup", "Puzzle Seç"],
-	["puzzle", "Puzzle"],
-	["winner", "Kazanan"],
+	["intro", "Başlık", "home", "purple"],
+	["balloon", "Balon", "g_balloon", "pink"],
+	["worm", "Solucan", "g_worm", "green"],
+	["bridge", "Boşluk", "g_bridge", "blue"],
+	["cup", "Bardak", "g_cup", "purple"],
+	["match", "Eşleştir", "g_match", "orange"],
+	["maze", "Virüs Avı", "g_maze", "red"],
+	["puzzleSetup", "Puzzle Seç", "picture", "teal"],
+	["puzzle", "Puzzle", "g_puzzle", "teal"],
+	["winner", "Kazanan", "trophy", "yellow"],
 ]
+
+var _drawer: Control
+var _open := false
 
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	z_index = 40
-	set_anchors_preset(Control.PRESET_TOP_LEFT)
-	position = Vector2(24, 24)
-	var style := InkBox.make(Color(1.0, 0.953, 0.875, 0.88), 4.0, 8.0, Vector2(10, 10))
-	style.border_color = Color(0.169, 0.086, 0.075, 0.7)
-	style.shadow_color = Color(0.169, 0.086, 0.075, 0.2)
-	add_theme_stylebox_override("panel", style)
-
-	# web: grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px
+	Toy.full(self)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var toggle := ToyButton.round_icon("wrench", "night", 68, "Geliştirici kısayolları")
+	toggle.focus_mode = Control.FOCUS_NONE
+	add_child(toggle)
+	toggle.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	toggle.offset_left = 22
+	toggle.offset_right = 90
+	toggle.offset_top = -98
+	toggle.offset_bottom = -22
+	toggle.modulate.a = 0.85
+	toggle.pressed.connect(func() -> void: _set_open(not _open))
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 8)
-	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(grid)
+	for link: Array in LINKS:
+		grid.add_child(_link(link[1], link[3], link[2], func() -> void: jump_requested.emit(String(link[0]))))
+	var column := Toy.vbox(10)
+	column.add_child(grid)
+	column.add_child(_link("Ayarlar", "night", "gear", settings_requested.emit))
+	_drawer = Toy.card(column, "cream", Vector2(22, 18), {"radius": 34.0, "depth": 10.0})
+	add_child(_drawer)
+	_drawer.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_drawer.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_drawer.offset_left = 22
+	_drawer.offset_bottom = -112
+	_drawer.offset_top = -112
+	_drawer.visible = false
 
-	var gear := PixelButton.icon_button("gear", "settings", "Ayarlar")
-	gear.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	gear.pressed.connect(func() -> void: settings_requested.emit())
-	grid.add_child(gear)
 
-	var buttons: Array[PixelButton] = []
-	for link in LINKS:
-		var button := PixelButton.create(String(link[1]), "tiny")
-		button.size_flags_horizontal = Control.SIZE_FILL
-		var key := String(link[0])
-		button.pressed.connect(func() -> void: Game.jump_to_scene(key))
-		grid.add_child(button)
-		buttons.append(button)
+func _link(text: String, paint: String, icon_name: String, action: Callable) -> ToyButton:
+	var button := ToyButton.create(text, paint, icon_name, 24)
+	button.padding = Vector2(18, 8)
+	button.min_size = Vector2(196, 0)
+	button.panel.radius = 22.0
+	button.panel.depth = 7.0
+	button.panel.border = 4.0
+	button.panel.shadow = 8.0
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(func() -> void:
+		_set_open(false)
+		action.call()
+	)
+	return button
 
-	# Eşit sütunlar: her buton en geniş butonun genişliğini alır.
-	var widest := 0.0
-	for button in buttons:
-		widest = maxf(widest, button.get_combined_minimum_size().x)
-	for button in buttons:
-		button.custom_minimum_size.x = widest
+
+func _set_open(value: bool) -> void:
+	_open = value
+	if value:
+		_drawer.visible = true
+		_drawer.pivot_offset = Vector2(40, _drawer.size.y)
+		Toy.pop_in(_drawer, 0.0, 0.32, 0.3)
+	else:
+		_drawer.visible = false

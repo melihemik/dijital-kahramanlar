@@ -1,399 +1,429 @@
 class_name MatchGame
-extends GameScreen
-## Eşleştirme: kartlar 2 sn gösterilir, sonra kapanır; aynı iki kartı bulan takım puan alır.
+extends Level
+## Eşleştirme, oyun odasında: kartlar panoya uçar, iki saniye açılır, sonra kapanır.
+## Aynı iki kartı bulunca çift panoda parlar ve çerçevede bir yıldız yanar.
 
-const PERSPECTIVE := 900.0
-const FLIP_SECONDS := 0.26
+const COLUMNS := 5
+const PITCH := Vector2(1.66, 1.31)
+const LEAN := 12.0
+const BOARD_AT := Vector3(0, 3.55, 0)
+const PASTELS := [Color("#ffa9c9"), Color("#8fcbff"), Color("#9be58c"), Color("#ffd24d"), Color("#c3a2ff"), Color("#ffb27d"), Color("#7fe3d6")]
+const FLIP := 0.34
 
-
-## Perspektifli 3B çevrilen kart (CSS: perspective 900px + rotateY, 260ms ease).
-class MatchCard extends Control:
-	signal picked(card: MatchCard)
-
+class Tile:
+	var root: Node3D
+	var spin: Node3D
+	var model: Node3D
+	var panel: MeshInstance3D
+	var body: Array[MeshInstance3D] = []
 	var data: Dictionary = {}
-	var icon: Texture2D
+	var home := Vector3.ZERO
+	var index := 0
+	## 180: arkası görünür, 0: yüzü görünür.
+	var angle := 180.0
+	var raised := 0.0
+	var tilt := 0.0
+	var hover := 0.0
+	var landed := false
+	var open := false
 	var matched := false
-	var pickable := false
-	var label_size := 14.0
-	var mark_size := 76.8
-	var _open := false
-	var _angle := 0.0
-	var _from := 0.0
-	var _to := 0.0
-	var _t := 1.0
-	var _stripes_cache_size := Vector2(-1, -1)
-	var _stripes: Array = []
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_STOP
-		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-
-	func is_open() -> bool:
-		return _open
-
-	func set_open(value: bool, animate: bool = true) -> void:
-		_open = value
-		var target := 180.0 if value else 0.0
-		if is_equal_approx(target, _to) and (_t >= 1.0 or not animate):
-			if not animate:
-				_angle = target
-				_t = 1.0
-				queue_redraw()
-			return
-		_from = _angle
-		_to = target
-		_t = 0.0 if animate else 1.0
-		if not animate:
-			_angle = target
-		queue_redraw()
-
-	func set_pickable(value: bool) -> void:
-		pickable = value
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if value and not _open else Control.CURSOR_ARROW
-
-	func _process(delta: float) -> void:
-		if _t < 1.0:
-			_t = minf(1.0, _t + delta / FLIP_SECONDS)
-			_angle = lerpf(_from, _to, UI.ease_css(_t))
-			queue_redraw()
-
-	func _gui_input(event: InputEvent) -> void:
-		var pressed: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) \
-			or (event is InputEventScreenTouch and event.pressed)
-		if pressed and pickable and not _open:
-			picked.emit(self)
-			accept_event()
-
-	# --- perspektif ---------------------------------------------------------
-
-	func _project(p: Vector2, rotation_rad: float) -> Vector2:
-		var x := p.x * cos(rotation_rad)
-		var z := -p.x * sin(rotation_rad)
-		var k := PERSPECTIVE / (PERSPECTIVE - z)
-		return size * 0.5 + Vector2(x * k, p.y * k)
-
-	func _poly(points: PackedVector2Array, rotation_rad: float) -> PackedVector2Array:
-		var out := PackedVector2Array()
-		for point in points:
-			out.append(_project(point, rotation_rad))
-		return out
-
-	func _rect_points(rect: Rect2) -> PackedVector2Array:
-		return PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)])
-
-	func _fill(rect: Rect2, color: Color, rotation_rad: float) -> void:
-		draw_colored_polygon(_poly(_rect_points(rect), rotation_rad), color)
-
-	func _gradient(rect: Rect2, top: Color, bottom: Color, rotation_rad: float) -> void:
-		draw_polygon(_poly(_rect_points(rect), rotation_rad), PackedColorArray([top, top, bottom, bottom]))
-
-	## Metin ve simgeler kartın dikey ekseninde ortalı olduğundan, yerel ölçek (cos, 1)
-	## ile çizmek perspektife çok yakın sonuç verir.
-	func _begin_local(center_local: Vector2, rotation_rad: float) -> void:
-		var origin := _project(center_local, rotation_rad)
-		draw_set_transform(origin, 0.0, Vector2(cos(rotation_rad), 1.0))
-
-	func _draw() -> void:
-		# Uygulama düzeni: kart, ızgaradaki hücresinin tamamını kaplar (kare olmak zorunda değil).
-		var face := Rect2(-size * 0.5, size)
-		var a := deg_to_rad(_angle)
-		if cos(a) >= 0.0:
-			_draw_back(face, a)
-		else:
-			_draw_front(face, a + PI)
-
-	func _draw_face_frame(face: Rect2, rotation_rad: float) -> void:
-		_fill(Rect2(face.position + Vector2(6, 6), face.size), Color(0.169, 0.086, 0.075, 0.2), rotation_rad)
-		_fill(face, Pal.INK, rotation_rad)
-
-	func _draw_back(face: Rect2, rotation_rad: float) -> void:
-		_draw_face_frame(face, rotation_rad)
-		var inner := face.grow(-4.0)
-		_fill(inner, Color("#b63833"), rotation_rad)
-		var light := Color(1.0, 0.953, 0.875, 0.13)
-		for stripe in _stripe_polygons(inner):
-			draw_colored_polygon(_poly(stripe, rotation_rad), light)
-		var font := UI.font()
-		var fs := int(round(mark_size))
-		var text_size := font.get_string_size("?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-		_begin_local(Vector2.ZERO, rotation_rad)
-		var baseline := (font.get_ascent(fs) - font.get_descent(fs)) * 0.5
-		var pos := Vector2(-text_size.x * 0.5, baseline)
-		draw_string(font, pos + Vector2(3, 3), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.169, 0.086, 0.075, 0.48))
-		draw_string(font, pos, "?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Pal.FG)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-	## CSS: linear-gradient(135deg, açık 0-24%, boş 24-50%, açık 50-74%, boş) / 22px döşeme
-	func _stripe_polygons(inner: Rect2) -> Array:
-		if _stripes_cache_size.is_equal_approx(inner.size):
-			return _stripes
-		_stripes_cache_size = inner.size
-		_stripes = []
-		var rect_poly := _rect_points(inner)
-		var origin := inner.position
-		var span := inner.size.x + inner.size.y
-		var k := 0
-		while k * 22.0 < span:
-			var s0 := k * 22.0
-			var s1 := s0 + 22.0 * 0.48
-			# x + y = s doğruları arasındaki şerit (köşegen)
-			var band := PackedVector2Array([
-				origin + Vector2(s0, 0) + Vector2(-span, span), origin + Vector2(s0, 0) + Vector2(span, -span),
-				origin + Vector2(s1, 0) + Vector2(span, -span), origin + Vector2(s1, 0) + Vector2(-span, span),
-			])
-			for piece in Geometry2D.intersect_polygons(rect_poly, band):
-				_stripes.append(piece)
-			k += 1
-		return _stripes
-
-	func _draw_front(face: Rect2, rotation_rad: float) -> void:
-		_draw_face_frame(face, rotation_rad)
-		var inner := face.grow(-4.0)
-		if matched:
-			_gradient(inner, Color("#d9f0c6"), Color("#9ed077"), rotation_rad)
-		else:
-			_gradient(inner, Color("#fff8ec"), Color("#e7d3b1"), rotation_rad)
-		# İçerik kutusu: padding 8px 6px 7px; satırlar [1fr simge, auto etiket], aralık 5px
-		var content := Rect2(inner.position + Vector2(6, 8), inner.size - Vector2(12, 15))
-		var label_height := label_size * 2.4
-		var icon_row := Rect2(content.position, Vector2(content.size.x, content.size.y - label_height - 5.0))
-		var box_size := minf(content.size.x * 0.72, icon_row.size.y)
-		var box := Rect2(icon_row.get_center() - Vector2(box_size, box_size) * 0.5, Vector2(box_size, box_size))
-		_fill(Rect2(box.position + Vector2(4, 4), box.size), Color(0.169, 0.086, 0.075, 0.18), rotation_rad)
-		_fill(box, Color("#1f1714"), rotation_rad)
-		var box_inner := box.grow(-4.0)
-		_fill(box_inner, Color("#285a86"), rotation_rad)
-		var g := box_inner.size.x * 0.76
-		draw_polygon(_poly(PackedVector2Array([box_inner.position, box_inner.position + Vector2(g, 0), box_inner.position + Vector2(0, g)]), rotation_rad),
-			PackedColorArray([Color(1, 1, 1, 0.18), Color(1, 1, 1, 0), Color(1, 1, 1, 0)]))
-		var shade := Color(0.102, 0.071, 0.063, 0.24)
-		_fill(Rect2(Vector2(box_inner.end.x - 7.0, box_inner.position.y), Vector2(7.0, box_inner.size.y)), shade, rotation_rad)
-		_fill(Rect2(Vector2(box_inner.position.x, box_inner.end.y - 7.0), Vector2(box_inner.size.x - 7.0, 7.0)), shade, rotation_rad)
-		if icon:
-			var icon_size := box_inner.size.x * 0.78
-			var icon_rect := Rect2(box_inner.get_center() - Vector2(icon_size, icon_size) * 0.5, Vector2(icon_size, icon_size))
-			_draw_texture_projected(Rect2(icon_rect.position + Vector2(2, 2), icon_rect.size), Color(0.102, 0.071, 0.063, 0.42), rotation_rad)
-			_draw_texture_projected(icon_rect, Color.WHITE, rotation_rad)
-		else:
-			_draw_centered_lines([String(data.get("label", ""))], Vector2(0, box.get_center().y), int(round(label_size)), Pal.FG, rotation_rad)
-		var label_center := Vector2(0, content.end.y - label_height * 0.5)
-		var lines := _wrap(String(data.get("label", "")), int(round(label_size)), content.size.x)
-		_draw_centered_lines(lines, label_center, int(round(label_size)), Pal.INK, rotation_rad)
-
-	func _draw_texture_projected(rect: Rect2, modulate_color: Color, rotation_rad: float) -> void:
-		var steps := 4
-		for i in steps:
-			for j in steps:
-				var u0 := float(i) / steps
-				var u1 := float(i + 1) / steps
-				var v0 := float(j) / steps
-				var v1 := float(j + 1) / steps
-				var p := PackedVector2Array([
-					rect.position + rect.size * Vector2(u0, v0), rect.position + rect.size * Vector2(u1, v0),
-					rect.position + rect.size * Vector2(u1, v1), rect.position + rect.size * Vector2(u0, v1),
-				])
-				draw_polygon(_poly(p, rotation_rad), PackedColorArray([modulate_color, modulate_color, modulate_color, modulate_color]),
-					PackedVector2Array([Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)]), icon)
-
-	func _wrap(text: String, fs: int, width: float) -> PackedStringArray:
-		var font := UI.font()
-		var lines := PackedStringArray()
-		var current := ""
-		for word in text.split(" ", false):
-			var candidate := word if current == "" else current + " " + word
-			if current != "" and font.get_string_size(candidate, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
-				lines.append(current)
-				current = word
-			else:
-				current = candidate
-		if current != "":
-			lines.append(current)
-		return lines
-
-	func _draw_centered_lines(lines: Array, center: Vector2, fs: int, color: Color, rotation_rad: float) -> void:
-		var font := UI.font()
-		var line_height := fs * 1.05
-		_begin_local(Vector2(0, center.y), rotation_rad)
-		for i in lines.size():
-			var line := String(lines[i])
-			var width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			var y := (i - (lines.size() - 1) * 0.5) * line_height + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5
-			draw_string(font, Vector2(-width * 0.5, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-var _pair_count := 10
-var _preview_seconds := 2.0
+var _pairs := 10
+var _preview := 2.0
 var _points := 5
 var _phase := "idle"
-var _cards: Array[MatchCard] = []
-var _open_ids: Array = []
-var _matched_icons: Array = []
+var _board: Node3D
+var _tiles: Array[Tile] = []
+var _open: Array[Tile] = []
+var _found := 0
 var _busy := false
-var _completed := false
-var _grid: GridContainer
-var _meta: VBoxContainer
-var _chip_label: Label
-var _status_label: Label
+var _hovered: Tile
+var _stars: Array[Node3D] = []
+var _prompt: Prompt
+var _counter: Label
+var _counter_card: Control
+var _time := 0.0
+var _stand := Vector3(-5.35, 0.92, 1.0)
+
+static var _face_mesh: ArrayMesh
+static var _picture_mesh: QuadMesh
 
 
-func build_game() -> void:
-	_pair_count = clampi(int(QuestionBank.as_number(game.get("pairCount"), 10)), 1, 10)
-	_preview_seconds = maxf(1.0, QuestionBank.as_number(game.get("previewSeconds"), 2.0))
+func build_world() -> void:
+	_pairs = clampi(int(QuestionBank.as_number(game.get("pairCount"), 10)), 1, 10)
+	_preview = maxf(1.0, QuestionBank.as_number(game.get("previewSeconds"), 2.0))
 	_points = int(QuestionBank.as_number(game.get("pointsPerCorrect"), 5))
+	Look.apply(world, "room", {"shadow_distance": 26.0})
+	Playroom.build(world)
+	Playroom.furnish(world)
+	Decor.put(world, "book_stack", Vector3(_stand.x, 0, _stand.z), 12, 1.45)
+	Decor.put(world, "book_stack", Vector3(5.4, 0, 1.0), -14, 1.35)
+	Decor.bob(Decor.put(world, "toy_ball", Vector3(5.4, 0.86, 1.0), 20, 1.05), 0.0, 0.0, 0.0)
+	Decor.put(world, "toy_train", Vector3(-7.6, 0, 2.4), 52, 1.3)
+	Decor.put(world, "crayons", Vector3(4.3, 0.12, 4.0), 20, 1.1)
+	Fx.ambient(world, Vector3(0, 4, 2.4), Vector3(8, 3.4, 1.4), 26, 0.07, Color("#fff6d0"))
+	_board = Node3D.new()
+	_board.position = BOARD_AT
+	_board.rotation_degrees.x = -LEAN
+	world.add_child(_board)
+	Decor.put(_board, "match_board", Vector3.ZERO)
+	for i in 10:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var star := Decor.put(_board, "star", Vector3(4.565 * side, -1.96 + 0.98 * floorf(i / 2.0), 0.34), 0, 0.30)
+		Assets.tint_model(star, Color("#8a76d8"))
+		star.visible = i < _pairs
+		_stars.append(star)
+	_deal_cards()
+	hero = Hero.for_group(group_key)
+	world.add_child(hero)
+	hero.scale = Vector3.ONE * 1.5
+	hero.position = Vector3(-3.7, 0.06, 4.2)
+	hero.rotation.y = 0.24
+	cam.place(Vector3(0.3, 3.0, 15.0), Vector3(0.1, 2.9, 0), 34)
+	cam.sway = 0.08
 
-	var column := UI.vbox(10)
-	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	column.offset_bottom = -18
-	stage.add_child(column)
-	var meta := UI.vbox(6)
-	_meta = meta
-	column.add_child(meta)
-	var chip := PanelContainer.new()
-	var chip_style := InkBox.make(Pal.BLUE, 4.0, 5.0, Vector2(10, 2))
-	chip_style.shadow_color = Color(0.169, 0.086, 0.075, 0.18)
-	chip.add_theme_stylebox_override("panel", chip_style)
-	chip.custom_minimum_size = Vector2(120, 42)
-	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_chip_label = UI.label("0 / %d" % _pair_count, 23.2, Pal.FG)
-	chip.add_child(_chip_label)
-	meta.add_child(chip)
-	_status_label = UI.label("", 21.6, Color(0.169, 0.086, 0.075, 0.86))
-	_status_label.custom_minimum_size = Vector2(0, 29)
-	meta.add_child(_status_label)
 
-	_grid = GridContainer.new()
-	_grid.columns = 5
-	_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(_grid)
+func _deal_cards() -> void:
+	var cards := QuestionBank.create_matching_cards(group_key, _pairs)
+	var rows := ceili(float(cards.size()) / COLUMNS)
+	var kinds := {}
+	for i in cards.size():
+		var tile := Tile.new()
+		tile.data = cards[i]
+		tile.index = i
+		if not kinds.has(tile.data.iconId):
+			kinds[tile.data.iconId] = kinds.size()
+		var column := i % COLUMNS
+		var row := int(float(i) / COLUMNS)
+		var in_row := mini(COLUMNS, cards.size() - row * COLUMNS)
+		tile.home = Vector3((column - (in_row - 1) * 0.5) * PITCH.x, ((rows - 1) * 0.5 - row) * PITCH.y, 0.09)
+		_build_tile(tile, PASTELS[int(kinds[tile.data.iconId]) % PASTELS.size()])
+		_tiles.append(tile)
 
-	for card_data in QuestionBank.create_matching_cards(group_key, _pair_count):
-		var card := MatchCard.new()
-		card.data = card_data
-		var path := String(card_data.get("iconPath", ""))
-		if path != "" and ResourceLoader.exists(path):
-			card.icon = load(path)
-		card.picked.connect(_pick)
-		_grid.add_child(card)
-		_cards.append(card)
 
-	var reset := add_corner_reset(stage, 0.0, 0.0)
-	reset.z_index = 8
-	stage.resized.connect(_layout)
-	_layout.call_deferred()
+func _build_tile(tile: Tile, tint: Color) -> void:
+	tile.root = Node3D.new()
+	_board.add_child(tile.root)
+	tile.root.visible = false
+	tile.spin = Node3D.new()
+	tile.root.add_child(tile.spin)
+	tile.model = Decor.put(tile.spin, "card", Vector3.ZERO)
+	for part in Assets.meshes_in(tile.model):
+		if part.name != "Back" and part.get_parent().name != "Back":
+			tile.body.append(part)
+	if _face_mesh == null:
+		_face_mesh = Shapes.slab(Shapes.rounded(1.36, 0.74, 0.12), 0.02, 0.008)
+		_picture_mesh = QuadMesh.new()
+		_picture_mesh.size = Vector2(0.72, 0.72)
+	tile.panel = Shapes.instance(tile.spin, _face_mesh, Assets.glowing("satin", tint, 0.12), Vector3(0, 0.13, 0.052))
+	tile.panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var picture := StandardMaterial3D.new()
+	picture.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	picture.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	picture.albedo_texture = load(String(tile.data.iconPath))
+	picture.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	picture.render_priority = 1
+	Shapes.instance(tile.spin, _picture_mesh, picture, Vector3(0, 0.13, 0.070)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var words := String(tile.data.label)
+	var label := Label3D.new()
+	label.text = words
+	label.font = Toy.BOLD
+	label.font_size = 64
+	label.outline_size = 0
+	label.pixel_size = minf(0.235, 1.36 / maxf(1.0, Toy.widest_line(words, 64) / 64.0)) / 64.0
+	label.modulate = Pal.INK
+	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	label.position = Vector3(0, -0.402, 0.058)
+	label.render_priority = 2
+	label.double_sided = false
+	tile.spin.add_child(label)
 
+
+# ---------------------------------------------------------------------------
+# Tur
+# ---------------------------------------------------------------------------
+
+func go_to_play_view(seconds: float) -> void:
+	var lean := deg_to_rad(LEAN)
+	var normal := Vector3(0, sin(lean), cos(lean))
+	var up := Vector3(0, cos(lean), -sin(lean))
+	var middle := BOARD_AT + up * 0.46
+	cam.glide(middle + normal * 13.75, middle, seconds + 0.5, 30)
+	after(0.25, func() -> void:
+		Sound.play_sfx("hop")
+		hero.hop_to(_stand, 1.6, 0.7, Vector3(0.3, 0, 1))
+		hero.create_tween().tween_property(hero, "scale", Vector3.ONE * 1.32, 0.7)
+	)
+	after(1.0, func() -> void:
+		Sound.play_sfx("land", 1.0, -4.0)
+		hero.face_direction(Vector3(0.45, 0, 1))
+	)
+	for tile in _tiles:
+		after(0.35 + 0.07 * tile.index, _deal.bind(tile))
+
+
+## Kart, kahramanın yanındaki desteden kavis çizerek yerine uçar.
+func _deal(tile: Tile) -> void:
+	tile.root.visible = true
+	var from := Vector3(5.6, -4.2, 3.4)
+	var bend := Vector3(tile.home.x * 0.5 + 2.4, tile.home.y + 1.6, 2.8)
+	if tile.index % 2 == 0:
+		Sound.play_sfx("deal", 0.94 + 0.012 * tile.index, -5.0)
+	var tween := create_tween()
+	tween.tween_method(func(t: float) -> void:
+		var a := from.lerp(bend, t)
+		var b := bend.lerp(tile.home, t)
+		tile.root.position = a.lerp(b, t)
+		tile.root.rotation.z = (1.0 - t) * 3.2
+		tile.root.scale = Vector3.ONE * lerpf(0.7, 1.0, t)
+	, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(func() -> void:
+		tile.landed = true
+		tile.root.rotation.z = 0.0
+		tile.tilt = 0.09 if tile.index % 2 else -0.09
+	)
+
+
+func start_play() -> void:
+	# Yönlendirme altta durur; üst sıradaki kartları kapatmaz.
+	_prompt = Prompt.new()
+	_prompt.top = 986.0
+	play_ui.add_child(_prompt)
+	var row := Toy.hbox(10)
+	row.add_child(Toy.icon("g_match", 74))
+	_counter = Toy.title("0/%d" % _pairs, 46, Color.WHITE, Pal.INK, 0.22)
+	row.add_child(_counter)
+	_counter_card = Toy.card(row, "purple", Vector2(20, -8), {"radius": 40.0, "depth": 9.0, "border": 5.0})
+	play_ui.add_child(_counter_card)
+	_counter_card.size = _counter_card.get_combined_minimum_size()
+	_counter_card.position = Vector2(play_ui.size.x - _counter_card.size.x - 26, 158)
+	Toy.pop_in(_counter_card, 0.1)
 	_phase = "preview"
-	_status_label.text = "Kartları ezberle (%d sn)" % int(_preview_seconds)
-	for card in _cards:
-		card.set_open(true, false)
-	_refresh_cards()
-	after(_preview_seconds, func() -> void:
-		_phase = "play"
-		_status_label.text = "Aynı iki kartı seç."
-		_refresh_cards()
-	)
-
-
-func _layout() -> void:
-	var view := get_viewport_rect().size
-	# Uygulama düzeni: 5 sütunluk ızgara sahnenin tüm genişliğini, satırlar da kalan
-	# yüksekliği kaplar; kartlar hücrelerini doldurur.
-	var columns := _grid.columns
-	var rows := ceili(float(_cards.size()) / columns)
-	var gap := int(round(clampf(stage.size.x * 0.0075, 8.0, 16.0)))
-	_grid.add_theme_constant_override("h_separation", gap)
-	_grid.add_theme_constant_override("v_separation", gap)
-	var available_height := stage.size.y - _meta.get_combined_minimum_size().y - 10.0 - 18.0
-	var card_width := floorf((stage.size.x - gap * (columns - 1)) / columns)
-	var card_height := floorf((available_height - gap * (rows - 1)) / maxi(1, rows))
-	card_height = clampf(card_height, 92.0, card_width)
-	var label_size := clampf(card_height * 0.12, 10.56, 26.0)
-	var mark_size := clampf(card_height * 0.45, 44.8, 112.0)
-	for card in _cards:
-		card.custom_minimum_size = Vector2(card_width, card_height)
-		card.label_size = label_size
-		card.mark_size = mark_size
-		card.queue_redraw()
-	_status_label.add_theme_font_size_override("font_size", int(round(clampf(view.x * 0.014, 17.6, 21.6))))
-
-
-func _refresh_cards() -> void:
-	_chip_label.text = "%d / %d" % [_matched_icons.size(), _pair_count]
-	var can_pick := _phase == "play" and is_turn_active() and not _busy
-	for card in _cards:
-		var is_matched := _matched_icons.has(card.data.get("iconId"))
-		var is_open := _phase == "preview" or _open_ids.has(card.data.get("id")) or is_matched
-		if card.matched != is_matched:
-			card.matched = is_matched
-			card.queue_redraw()
-		if card.is_open() != is_open:
-			card.set_open(is_open)
-		card.set_pickable(can_pick and not is_open)
-
-
-## Geliştirme/test yardımcısı: ilk kartın eşini açar (ekran görüntüsü aracında kullanılır).
-func _pick_first_two() -> void:
-	if _cards.size() < 2:
-		return
-	_pick(_cards[0])
-	for card in _cards:
-		if card != _cards[0] and card.data.get("iconId") == _cards[0].data.get("iconId"):
-			_pick(card)
-			return
-
-
-func _pick(card: MatchCard) -> void:
-	var card_id: Variant = card.data.get("id")
-	var icon_id: Variant = card.data.get("iconId")
-	if not is_turn_active() or _phase != "play" or _busy or _open_ids.has(card_id) or _matched_icons.has(icon_id):
-		return
-	if _open_ids.is_empty():
-		_open_ids = [card_id]
-		_status_label.text = "İkinci kartı seç."
-		_refresh_cards()
-		return
-	if _open_ids.size() != 1:
-		return
-	var first: MatchCard = null
-	for candidate in _cards:
-		if candidate.data.get("id") == _open_ids[0]:
-			first = candidate
-	if first == null:
-		_open_ids = [card_id]
-		_refresh_cards()
-		return
-	var is_match: bool = first.data.get("iconId") == icon_id
-	_busy = true
-	_open_ids = [first.data.get("id"), card_id]
-	_phase = "checking"
-	_refresh_cards()
-	if not is_match:
-		Sound.play_feedback(false)
-		_status_label.text = "Eşleşmedi."
-		after(0.7, func() -> void:
-			_open_ids = []
-			_phase = "play"
-			_status_label.text = "%d/%d çift bulundu." % [_matched_icons.size(), _pair_count]
-			_busy = false
-			_refresh_cards()
+	_prompt.say("Kartları ezberle!", "yellow", "", 46)
+	for tile in _tiles:
+		var wave := 0.035 * (tile.index % COLUMNS + int(float(tile.index) / COLUMNS))
+		after(wave, _flip.bind(tile, true, true))
+		after(_preview + 0.25 + wave, func() -> void:
+			if not tile.matched:
+				_flip(tile, false, true)
 		)
-		return
-	_status_label.text = "%s eşleşti (+%d)" % [String(card.data.get("label", "")), _points]
-	UI.burst(self, stage.global_position - global_position + stage.size * 0.5)
-	Game.add_score(_points)
-	after(0.45, func() -> void:
-		_matched_icons.append(icon_id)
-		_open_ids = []
-		_busy = false
-		if _matched_icons.size() >= _pair_count and not _completed:
-			_completed = true
-			_phase = "complete"
-			_status_label.text = "Tüm çiftler bulundu."
-			_refresh_cards()
-			after(0.65, complete_turn)
+	Sound.play_sfx("flip")
+	after(_preview + 0.25, func() -> void: Sound.play_sfx("flip", 0.85))
+	after(_preview + 0.75, func() -> void:
+		if state != State.PLAYING:
 			return
 		_phase = "play"
-		_status_label.text = "%d/%d çift bulundu." % [_matched_icons.size(), _pair_count]
-		_refresh_cards()
+		_prompt.say("Aynı iki kartı bul!", "cream", "", 46)
+		after(1.9, func() -> void:
+			if _phase != "over":
+				_prompt.say("")
+		)
 	)
+
+
+func stop_play() -> void:
+	_phase = "over"
+	_set_hover(null)
+	_prompt.say("")
+	Toy.pop_out(_counter_card)
+	for tile in _tiles:
+		if not tile.open:
+			after(0.03 * tile.index, _flip.bind(tile, true, true))
+	cam.glide(Vector3(-3.2, 2.9, 10.4), Vector3(-2.7, 2.5, 0.6), 1.0, 34)
+	hero.face_direction(Vector3(0.25, 0, 1))
+
+
+## Kart kalkar, döner ve yerine oturur.
+func _flip(tile: Tile, open: bool, silent: bool = false) -> void:
+	if tile.open == open:
+		return
+	tile.open = open
+	if not silent:
+		Sound.play_sfx("flip", randf_range(0.96, 1.08))
+	var goal := 0.0 if open else 180.0
+	var from := tile.angle
+	var tween := create_tween()
+	tween.tween_method(func(t: float) -> void:
+		tile.angle = lerpf(from, goal, t)
+	, 0.0, 1.0, FLIP).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var lift := create_tween()
+	lift.tween_method(func(t: float) -> void: tile.raised = sin(t * PI) * 0.95, 0.0, 1.0, FLIP)
+
+
+func _pick(tile: Tile) -> void:
+	if tile == null or not playing() or _phase != "play" or _busy or tile.open or tile.matched:
+		return
+	_flip(tile, true)
+	_open.append(tile)
+	if _open.size() < 2:
+		return
+	_busy = true
+	_set_hover(null)
+	var first := _open[0]
+	var second := _open[1]
+	if first.data.iconId == second.data.iconId:
+		after(FLIP, _celebrate.bind(first, second))
+	else:
+		after(FLIP + 0.05, _mismatch.bind(first, second))
+
+
+func _celebrate(first: Tile, second: Tile) -> void:
+	if state != State.PLAYING:
+		return
+	var before := Game.group_score(group_key)
+	Game.add_score(_points)
+	_found += 1
+	_counter.text = "%d/%d" % [_found, _pairs]
+	Toy.bump(_counter_card, 1.2, 0.45)
+	Sound.play_sfx("match", 1.0 + 0.03 * _found)
+	pop_points(Game.group_score(group_key) - before, second.root.global_position + Vector3(0, 0.3, 0.6))
+	hero.play_once(&"cheer", 1.0)
+	hero.mood("happy", 1.6)
+	for tile: Tile in [first, second]:
+		tile.matched = true
+		tile.panel.material_override = Assets.glowing("satin", Color("#8ee87f"), 0.35)
+		for part in tile.body:
+			part.material_override = Assets.glowing("gloss", Color("#ffd23f"), 0.25)
+		var at := tile.root.global_position + Vector3(0, 0, 0.6)
+		Fx.stars(world, at, 12, 4.4, 0.26)
+		Fx.ring(world, at, 1.5, Color("#fff0a0"), 0.5)
+		var spin := create_tween()
+		spin.tween_method(func(t: float) -> void:
+			tile.angle = 360.0 * t
+			tile.raised = sin(t * PI) * 1.5
+		, 0.0, 1.0, 0.62).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		spin.tween_callback(func() -> void: tile.angle = 0.0)
+	_light_star(_found - 1, first.root.global_position.lerp(second.root.global_position, 0.5))
+	_open.clear()
+	if _found >= _pairs:
+		_phase = "complete"
+		after(0.75, _finish)
+	else:
+		after(0.2, func() -> void: _busy = false)
+
+
+## Çiftin arasından bir yıldız çerçevedeki yuvasına uçar ve orada yanar.
+func _light_star(index: int, from: Vector3) -> void:
+	if index >= _stars.size():
+		return
+	var lamp := _stars[index]
+	var flying := Decor.put(world, "star", from + Vector3(0, 0, 0.8), 0, 0.5)
+	Assets.glow_model(flying, Color("#ffd93b"), 0.7)
+	var start := flying.position
+	var goal := lamp.global_position
+	var tween := flying.create_tween()
+	tween.tween_method(func(t: float) -> void:
+		flying.position = start.lerp(goal, t) + Vector3(0, 0.9 * sin(t * PI), 1.2 * sin(t * PI))
+		flying.rotation.y = t * TAU * 2.0
+		flying.scale = Vector3.ONE * lerpf(0.55, 0.32, t)
+	, 0.0, 1.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void:
+		flying.queue_free()
+		Assets.glow_model(lamp, Color("#ffd93b"), 0.8)
+		Fx.stars(world, goal + Vector3(0, 0, 0.3), 8, 2.6, 0.18)
+		Sound.play_sfx("star", 1.0 + 0.04 * index, -3.0)
+		var pop := lamp.create_tween()
+		pop.tween_property(lamp, "scale", Vector3.ONE * 0.46, 0.12)
+		pop.tween_property(lamp, "scale", Vector3.ONE * 0.34, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	)
+
+
+func _mismatch(first: Tile, second: Tile) -> void:
+	if state != State.PLAYING:
+		return
+	Sound.play_feedback(false)
+	hero.mood("sad", 0.9)
+	hero.play_once(&"think", 0.8)
+	for tile: Tile in [first, second]:
+		var shake := create_tween()
+		shake.tween_method(func(t: float) -> void: tile.tilt = 0.14 * sin(t * 26.0) * (1.0 - t), 0.0, 1.0, 0.42)
+	after(0.52, func() -> void:
+		_flip(first, false)
+		_flip(second, false, true)
+		_open.clear()
+	)
+	after(0.68, func() -> void: _busy = false)
+
+
+func _finish() -> void:
+	if state != State.PLAYING:
+		return
+	_prompt.say("Tüm çiftler bulundu!", "green", "check", 46)
+	Sound.play_sfx("tada")
+	hero.play(&"dance")
+	Fx.confetti(world, _board.to_global(Vector3(-2.5, 0.5, 1.6)), 70, 8.0, 0.2)
+	Fx.confetti(world, _board.to_global(Vector3(2.5, 0.5, 1.6)), 70, 8.0, 0.2)
+	for tile in _tiles:
+		after(0.045 * (tile.index % COLUMNS + int(float(tile.index) / COLUMNS)), func() -> void:
+			create_tween().tween_method(func(t: float) -> void: tile.raised = sin(t * PI) * 0.9, 0.0, 1.0, 0.45)
+		)
+	after(1.5, complete_turn)
+
+
+# ---------------------------------------------------------------------------
+# Giriş ve canlılık
+# ---------------------------------------------------------------------------
+
+func _tile_at(point: Vector2) -> Tile:
+	var from := cam.project_ray_origin(point)
+	var hit: Variant = Plane(_board.global_basis.z, _board.to_global(Vector3(0, 0, 0.12))).intersects_ray(from, cam.project_ray_normal(point))
+	if hit == null:
+		return null
+	var local := _board.to_local(hit)
+	for tile in _tiles:
+		if absf(local.x - tile.home.x) < PITCH.x * 0.49 and absf(local.y - tile.home.y) < PITCH.y * 0.49:
+			return tile
+	return null
+
+
+func play_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		var tile := _tile_at(event.position) if _phase == "play" and not _busy else null
+		_set_hover(tile if tile != null and not tile.open else null)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_pick(_tile_at(event.position))
+
+
+func _set_hover(tile: Tile) -> void:
+	if tile == _hovered:
+		return
+	_hovered = tile
+	if tile != null:
+		Sound.play_sfx("hover")
+	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if tile != null else Input.CURSOR_ARROW)
+
+
+func _exit_tree() -> void:
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+func ambient(delta: float) -> void:
+	_time += delta
+	for tile in _tiles:
+		if not tile.landed:
+			tile.spin.rotation_degrees.y = tile.angle
+			continue
+		tile.hover = move_toward(tile.hover, 1.0 if tile == _hovered else 0.0, delta * 8.0)
+		if not tile.matched and tile.raised < 0.02:
+			tile.tilt = lerpf(tile.tilt, 0.0, 1.0 - exp(-delta * 7.0))
+		var glow := 0.02 * sin(_time * 2.4 + tile.index * 0.7) if tile.matched else 0.0
+		tile.root.position = tile.home + Vector3(0, 0, tile.raised + 0.28 * tile.hover + glow)
+		tile.root.rotation = Vector3(-0.10 * tile.hover, 0, tile.tilt)
+		tile.root.scale = Vector3.ONE * (1.0 + 0.05 * tile.hover)
+		tile.spin.rotation_degrees.y = tile.angle
+	for i in _stars.size():
+		_stars[i].rotation.z = 0.12 * sin(_time * 2.0 + i)
+
+
+## Deneme aracı: eş ya da eş olmayan iki kart açar.
+func test_answer(good: bool) -> void:
+	var rest := _tiles.filter(func(t: Tile) -> bool: return not t.matched and not t.open)
+	if rest.size() < 2:
+		return
+	var first: Tile = rest[0]
+	for tile: Tile in rest.slice(1):
+		if (tile.data.iconId == first.data.iconId) == good:
+			_pick(first)
+			_pick(tile)
+			return

@@ -465,6 +465,6 @@ static func create_matching_cards(group_key: String, pair_count: int) -> Array:
 				"id": "%s-%s" % [icon.id, suffix],
 				"iconId": icon.id,
 				"label": icon.label,
-				"iconPath": "res://assets/images/match-icons/%s" % icon.iconFile,
+				"iconPath": "res://assets/images/cards/%s.png" % icon.id,
 			})
 	return shuffled(cards)

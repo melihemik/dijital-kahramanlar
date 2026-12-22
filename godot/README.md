@@ -1,10 +1,10 @@
 # Dijital Kahramanlar — Godot 4 Sürümü
 
-Bu klasör, web/Electron sürümündeki (`../src/App.jsx`) **tüm oyunların Godot Engine 4.8'e taşınmış hâlidir**.
-Akış, puanlama, süreler, soru bankaları ve arayüz tasarımı (piksel butonlar, renkler, Jersey 15 yazı tipi)
-web sürümüyle aynıdır; oyun sahneleri gerçek 3D olarak yeniden kuruldu.
+İki takımın yarıştığı dijital güvenlik oyununun **Godot Engine 4.8** ile baştan kurulmuş, tam ekran 3B hâli.
+Kurallar, süreler, puanlar ve soru bankaları web/Electron sürümüyle (`../src/App.jsx`) aynıdır; dünyalar,
+karakterler, animasyonlar, arayüz ve ses efektleri bu sürüm için sıfırdan yapılmıştır.
 
-Web sürümü olduğu gibi duruyor; bu klasör ondan bağımsız çalışır.
+Web sürümü olduğu gibi durur; bu klasör ondan bağımsız çalışır.
 
 ## Açma ve çalıştırma
 
@@ -18,9 +18,9 @@ Komut satırından:
 godot --path godot
 ```
 
-Ekran kartı Vulkan / Direct3D 12 desteklemiyorsa (eski akıllı tahtalar) Godot otomatik olarak
-OpenGL (Compatibility) moduna geçer; oyunlar bu modda da çalışır, ışık ve parıltılar biraz farklı görünür.
-Elle denemek için:
+Oyun ilk açılışta bilgisayarın hızını ölçer ve görüntü kalitesini kendisi seçer; **Ayarlar → Ekran**
+bölümünden elle de değiştirilebilir. Ekran kartı Vulkan / Direct3D 12 desteklemiyorsa (eski akıllı tahtalar)
+Godot otomatik olarak OpenGL (Compatibility) moduna geçer. Elle denemek için:
 
 ```bash
 godot --path godot --rendering-method gl_compatibility
@@ -49,68 +49,81 @@ godot --headless --path godot --export-release "Linux" build/linux/DijitalKahram
 
 Sıra `data/defaultSession.json` içindeki `games` dizisiyle belirlenir (web ile aynı):
 
-| Oyun | Godot betiği | Not |
+| Oyun | Betik (`scripts/games/`) | Dünya |
 | --- | --- | --- |
-| Balon | `scripts/games/balloon_game.gd` | 3D balonlar, doğru seçeneği patlat |
-| Yılan | `scripts/games/worm_game.gd` | Puanlı yemler, soru katmanı |
-| Boşluk Doldurma | `scripts/games/bridge_game.gd` | 3D adalar, basamak taşları, zıplayan robot |
-| Bardak | `scripts/games/cup_game.gd` | 3D bardaklar ve karıştırma |
-| Eşleştirme | `scripts/games/match_game.gd` | Kart çevirme, 40 bilişim simgesi |
-| Virüs Avı | `scripts/games/maze_game.gd` | Web'deki "Pacman" oyununun yerine |
-| Puzzle | `scripts/games/puzzle_game.gd` | Önizleme → saçılma → sürükle-bırak |
+| Balon | `balloon_game.gd` | Gökyüzü adasında lunapark; dartla balon patlatma |
+| Solucan | `worm_game.gd` | Meyve bahçesi; tarlada gezen solucan |
+| Boşluk Doldurma | `bridge_game.gd` | Hazine lagünü; her doğru cevapta bir taş ileri |
+| Bardak | `cup_game.gd` | Sihirbaz sahnesi; perdeler, spotlar, karışan bardaklar |
+| Eşleştirme | `match_game.gd` | Oyun odası; 40 resimli kalın kartlar |
+| Virüs Avı | `maze_game.gd` | Oyuncak şehir; sokak labirenti ve dört virüs |
+| Puzzle | `puzzle_game.gd` | Çalışma masası; gerçek yapboz kesimli parçalar |
 
-Ekranlar: `scripts/screens/` (giriş, puzzle zorluk seçimi, kazanan, ayarlar, geliştirici kısayolları).
+Akış: **başlık → harita → hazırlık → geri sayım → oyun → sonuç → sıradaki takım / harita → ödül töreni.**
+Takım değişimleri ve ekran geçişleri `scripts/ui/transition_layer.gd` ile yapılır; perde kapalıyken sahne değişir,
+hiçbir anda boş zemin görünmez.
 
-### Virüs Avı (eski adıyla Pacman)
+Ekranlar (`scripts/screens/`): başlık, harita, puzzle zorluk seçimi, ödül töreni, duraklatma, ayarlar,
+geliştirici kısayolları.
 
-Labirent, virüsler (Truva Virüsü, Casus Yazılım, Solucan Virüsü, Fidye Virüsü), puanlar (+1 nokta, +10 antivirüs,
-+30 virüs temizleme, tüm noktalar +50) ve 3 can web ile aynıdır. Oyuncu karakteri özgün bir tasarım:
-ekran yüzlü beyaz **Kalkan Bot** antivirüs robotu.
+### Virüs Avı (web'deki "Pacman")
 
-Web sürümündeki iki hata bu sürümde düzeltildi:
-
-- Antivirüs (büyük nokta) yenince virüsler artık gerçekten korkuyor; web'de aynı adımda normale dönüyorlardı.
-- Yenen virüsler yuvaya güvenilir şekilde dönüyor (en kısa yol araması); web'deki açgözlü seçim bazı
-  hücrelerde ileri-geri takılıp kalıyordu.
+Puanlar (+1 veri parçası, +10 kalkan, +30 virüs yakalama, tüm parçalar +50) ve 3 can web ile aynıdır; oynanan
+karakter sırası gelen takımın kahramanıdır. Web sürümündeki iki hata bu sürümde yoktur: kalkan alınınca virüsler
+gerçekten kaçar ve yakalanan virüs yuvasına takılmadan döner.
 
 ### Puzzle
 
-Görseller kareye **ortadan kırpılır**; önizleme ve parçalar aynı kırpımı kullanır. (Web'de önizleme
-kırpılıyor, parçalar ise görseli kareye esnetiyordu; kare olmayan görsellerde ikisi uyuşmuyordu.)
+Resimler kareye **ortadan kırpılır**; önizleme ve parçalar aynı kırpımı kullanır.
 
 ## Kontroller
 
-- Fare / dokunmatik (akıllı tahta) — tüm oyunlar.
-- Virüs Avı: ok tuşları veya WASD; tahtaya tıklayarak/dokunarak yön verme.
-- **F11** veya **Alt+Enter**: tam ekran aç/kapat. **Esc**: ayarları kapat.
-- Sağ üstteki dişli: Ayarlar (özel sorular, puzzle görselleri, Geliştirici Modu).
-  Geliştirici Modu açıkken sol üstte her ekrana atlama kısayolları görünür.
+- **Fare / dokunmatik** (akıllı tahta): bütün oyunlar.
+- **Ok tuşları veya WASD:** Solucan ve Virüs Avı. Fareyle ya da parmakla yön vermek de mümkündür.
+- **Esc** veya sağ üstteki düğme: duraklatma menüsü (devam, turu baştan başlat, ayarlar, ana menü, çıkış).
+- **F11** veya **Alt+Enter:** tam ekran aç/kapat.
+- **Ayarlar:** ses ve görüntü, özel sorular, puzzle resimleri, Geliştirici Modu. Geliştirici Modu açıkken
+  her ekrana doğrudan atlayan kısayollar görünür.
 
 ## Kayıt
 
-Oturum (puanlar, sıra, ayarlar, özel sorular) `user://session.json` dosyasına kaydedilir;
-özel puzzle görselleri `user://custom_puzzles/` altına kopyalanır. Windows'ta `user://`:
+Oturum (puanlar, sıra, ayarlar, özel sorular) `user://session.json` dosyasına yazılır; özel puzzle resimleri
+`user://custom_puzzles/` altına kopyalanır. Windows'ta `user://`:
 `%APPDATA%\Godot\app_userdata\Dijital Kahramanlar\`.
 Oturum şeması sürümlüdür (`schemaVersion`); uyuşmazsa varsayılana döner.
 
 ## Klasör yapısı
 
 ```
-scenes/main.tscn          Kök sahne (scripts/screens/main.gd)
-scripts/autoload/         Game (oturum durumu, tur akışı, puan), Sound (müzik ve efektler)
-scripts/core/             Renk paleti, soru bankası yardımcıları
-scripts/ui/               Piksel buton, mürekkep çerçeve, başlık kutuları, konfeti
-scripts/games/            Yedi oyun (GameScreen tabanlı)
-scripts/screens/          Giriş, puzzle zorluk, kazanan, ayarlar, geliştirici paneli
-scripts/three/            Prosedürel 3D modeller (MeshKit, teknoloji nesneleri, Virüs Avı karakterleri)
-shaders/                  Arka plan ızgarası, su, neon duvar, kalkan, portal vb.
-data/                     Soru bankaları (web ile aynı JSON dosyaları)
-assets/                   Ses, yazı tipi, görseller, GLB modeller
+scenes/main.tscn     Kök sahne (scripts/screens/main.gd: ekran akışı ve geçişler)
+scripts/autoload/    Game (oturum, tur, puan), Sound (müzik, efekt), Assets (model, malzeme), Quality (görüntü kalitesi)
+scripts/core/        Renk paleti, oyun bilgileri, soru bankası
+scripts/world/       Kahraman animasyonu, kamera, ışık takımları, parçacıklar, yapboz kesici, dekor
+scripts/ui/          Oyuncak düğme ve paneller, zıplayan yazılar, rozetler, süre göstergesi, geçiş perdesi
+scripts/games/       Level (ortak iskelet) ve yedi oyun
+scripts/screens/     Başlık, harita, zorluk seçimi, ödül töreni, duraklatma, ayarlar, geliştirici paneli
+shaders/             Su, gökyüzü, zemin, kumaş, yaprak, yüz ekranı, sahne ışığı, arayüz paneli, geçiş perdesi
+data/                Soru bankaları (web ile aynı JSON dosyaları)
+assets/              Modeller, resimler, sesler, yazı tipi
+art_src/             Modelleri, resimleri ve sesleri üreten kaynak betikler (oyuna dahil edilmez)
 ```
 
-## Kaynaklar
+## Görsel ve sesleri yeniden üretme
 
-- 3D modeller (`assets/models`): web sürümüyle aynı GLB dosyaları; diğer 3D nesneler (Kalkan Bot,
-  virüsler, bardaklar, kupa vb.) kodla üretilir (`scripts/three/`).
-- Ses: `assets/audio/SOURCES.md`. Görseller: `assets/images/SOURCES.md`.
-- Yazı tipi: Jersey 15 (SIL Open Font License, `assets/fonts/OFL-Jersey15.txt`).
+3B modellerin tamamı koddan modellenir. Python 3.13 ortamında `bpy`, `numpy` ve `Pillow` gerekir.
+
+```bash
+cd godot/art_src && python build.py
+```
+
+Yalnızca birkaç model için adlarını yazmak yeterlidir:
+
+```bash
+cd godot/art_src && python build.py hero_a chest
+```
+
+Kart ve arayüz resimleri `build_images.py`, ses efektleri `build_audio.py`, rozet yüzleri `render_avatars.gd`,
+uygulama simgesi ve açılış görseli `render_brand.gd` ile üretilir. Yeni modelden sonra bir kez
+`godot --headless --path godot --import` çalıştırın.
+
+Kaynak ve lisans notları: `assets/images/SOURCES.md`, `assets/audio/SOURCES.md`, `assets/fonts/Baloo2-OFL.txt`.

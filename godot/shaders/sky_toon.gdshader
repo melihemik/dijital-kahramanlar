@@ -35,7 +35,7 @@ void sky() {
 		float r = hash(cell);
 		vec2 off = vec2(hash(cell + 3.1), hash(cell + 7.7)) - 0.5;
 		float dist = length(fract(grid) - 0.5 - off * 0.6);
-		float tw = 0.6 + 0.4 * sin(TIME * (1.0 + r * 2.0) + r * 40.0);
+		float tw = 0.55 + 0.45 * hash(cell + 11.3);
 		c += vec3(1.0, 0.96, 0.85) * stars * step(0.80, r) * tw * (1.0 - smoothstep(0.02, 0.09, dist)) * smoothstep(-0.05, 0.25, h);
 	}
 	COLOR = c * energy;

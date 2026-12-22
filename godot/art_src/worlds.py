@@ -400,8 +400,8 @@ def magic_cup():
     """Ters duran parlak bardak; taban çapı 1.24, yükseklik 1.55."""
     m = Model("magic_cup")
     prof = profile([(0.54, 0.05), (0.62, 0.05, 0.03), (0.60, 0.13, 0.03), (0.545, 0.16, 0.02), (0.415, 1.38, 0.02), (0.36, 1.53, 0.09), (0, 1.55)], 5, 0.12)
-    cup = lathe(prof, 40).grad("#5a21c4", "#b36bff", lo=0.0, hi=1.55).mat("gloss")
-    inner = lathe(profile([(0.54, 0.05), (0.375, 1.40, 0.06), (0, 1.42)], 4, 0.3), 32).flip().grad("#241052", "#4a2596")
+    cup = lathe(prof, 40).grad("#0a93b8", "#54ecd9", lo=0.0, hi=1.55).mat("gloss")
+    inner = lathe(profile([(0.54, 0.05), (0.375, 1.40, 0.06), (0, 1.42)], 4, 0.3), 32).flip().grad("#06324f", "#0f6f8f")
     rim = torus(0.595, 0.055, 44, 10).move(0, 0, 0.062).grad(GOLD_LO, GOLD_HI).mat("metal")
     band = torus(0.420, 0.030, 40, 8).move(0, 0, 1.385).grad(GOLD_LO, GOLD_HI).mat("metal")
     stars = []
@@ -565,21 +565,169 @@ def spotlight():
 
 
 def card():
-    """Kalın hafıza kartı: 1.0 x 1.28, kalınlık 0.09; ön yüz -Y (oyunda +Z)."""
+    """Kalın, yatay hafıza kartı: 1.52 x 1.16, kalınlık 0.10; ön yüz -Y (oyunda +Z)."""
     m = Model("card")
-    body = pillow(1.0, 1.28, 0.09, 0.13, 0.030, n=7, rings=2, bseg=3).col("#fffaf0")
+    body = pillow(1.52, 1.16, 0.10, 0.17, 0.034, n=8, rings=2, bseg=3).col("#fffaf0")
     m.node("Card", [body])
-    back = pillow(0.90, 1.18, 0.02, 0.10, 0.008, n=7, rings=3, back=False, bseg=1)
-    back.move(0, -0.047, 0).rot(0, 0, 180)
-    nor = back.v[:, 2]
-    back.grad("#3b5bff", "#8f5bff", lo=-0.6, hi=0.6)
-    emb = [plate(shield2(0.46, 0.54), 0.05, 0.018, "#ffffff", 0).move(0, -0.055, 0.0), plate(shield2(0.36, 0.42), 0.04, 0.014, "#ffc82e", 0, "gloss").move(0, -0.080, 0.005),
-           plate(star2(0.115, 0.056, 5, 90, 0.018), 0.035, 0.010, "#ffffff", 0).move(0, -0.105, 0.012)]
+    back = pillow(1.41, 1.05, 0.02, 0.13, 0.008, n=8, rings=4, back=False, bseg=1).move(0, -0.052, 0)
+    back.grad("#2f5bff", "#8f4dff", lo=-0.55, hi=0.55)
+    emb = [plate(shield2(0.52, 0.60), 0.05, 0.018, "#ffffff", 0).move(0, -0.060, 0.01), plate(shield2(0.41, 0.48), 0.04, 0.014, "#ffc82e", 0, "gloss").move(0, -0.086, 0.015),
+           plate(star2(0.135, 0.066, 5, 90, 0.02), 0.035, 0.010, "#ffffff", 0).move(0, -0.112, 0.025)]
     deco = []
-    for x, z in ((-0.33, 0.47), (0.33, 0.47), (-0.33, -0.47), (0.33, -0.47)):
-        deco.append(plate(star2(0.062, 0.030, 4, 90, 0.01), 0.03, 0.008, "#c9d6ff", 0).move(x, -0.055, z))
-    ring = tube([(x, -0.055, y) for x, y in rrect2(0.80, 1.08, 0.08, 5)], 0.011, 6, 1, closed=True, smooth=False).col("#c9d6ff")
-    m.node("Back", [back] + [join(emb + deco + [ring]).rot(0, 0, 180)], (0, 0, 0), "Card")
+    for x, z in ((-0.545, 0.375), (0.545, 0.375), (-0.545, -0.375), (0.545, -0.375)):
+        deco.append(plate(star2(0.070, 0.034, 4, 90, 0.012), 0.03, 0.008, "#d9e2ff", 0).move(x, -0.062, z))
+    for s in (1, -1):
+        for i, r in enumerate((0.050, 0.038, 0.028)):
+            deco.append(sphere(r, 12, 6, 1, 0.35, 1).move(s * (0.375 + 0.115 * i), -0.064, 0.01).col(("#ffd84a", "#9fe8ff", "#ff9ccc")[i]))
+    ring = tube([(x, -0.060, y) for x, y in rrect2(1.29, 0.93, 0.10, 6)], 0.012, 6, 1, closed=True, smooth=False).col("#c9d6ff")
+    m.node("Back", [join([back] + emb + deco + [ring]).rot(0, 0, 180)], (0, 0, 0), "Card")
+    return m
+
+
+@opts(bake=dict(rays=14, strength=0.9), yaw=8, pitch=10)
+def match_board():
+    """Eşleştirme panosu; keçe yüzeyi y=0'da (oyunda z=0), iç alan 8.6 x 5.5."""
+    m = Model("match_board")
+    felt = pillow(8.8, 5.7, 0.16, 0.30, 0.03, n=8, rings=7, bseg=2).move(0, 0.08, 0).grad("#1fa7b5", "#4fd6c4", lo=-2.8, hi=2.8).mat("matte")
+    stitch = []
+    loop = rrect2(8.36, 5.26, 0.26, 6)
+    total = 0.0
+    for i in range(len(loop)):
+        a, b = loop[i], loop[(i + 1) % len(loop)]
+        ln = math.hypot(b[0] - a[0], b[1] - a[1])
+        n = max(1, round(ln / 0.24))
+        if ln < 0.12:
+            continue
+        for k in range(n):
+            t = (k + 0.5) / n
+            ang = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+            stitch.append(rbox(0.13, 0.02, 0.028, 0.008, 1).rot(0, -ang, 0).move(a[0] + (b[0] - a[0]) * t, -0.008, a[1] + (b[1] - a[1]) * t).col("#d6fff6"))
+    frame = shape([rrect2(9.70, 6.22, 0.62, 10), rrect2(8.56, 5.46, 0.32, 8)], 0.46, 0.09).move(0, -0.06, 0).grad("#5a2bd6", "#a25cff", lo=-3.1, hi=3.1).mat("gloss")
+    groove = [tube([(x, -0.292, y) for x, y in rrect2(9.50, 6.02, 0.54, 9)], 0.030, 8, 1, closed=True, smooth=False).col("#ffd23f"),
+              tube([(x, -0.292, y) for x, y in rrect2(8.70, 5.60, 0.36, 9)], 0.030, 8, 1, closed=True, smooth=False).col("#ffd23f")]
+    caps = []
+    for sx in (1, -1):
+        for i in range(5):
+            caps.append(cyl(0.205, 0.05, bev=0.015, seg=24, bseg=2).rot(90, 0, 0).move(4.565 * sx, -0.300, -1.96 + 0.98 * i).col("#34158a"))
+    rail = []
+    legs = []
+    for s in (1, -1):
+        legs.append(rbox(0.42, 0.42, 1.5, 0.12, 3, 0.4).move(3.3 * s, 0.05, -3.6).col("#5a2bd6").mat("gloss"))
+        legs.append(rbox(0.62, 1.5, 0.26, 0.12, 3, 0.4).move(3.3 * s, 0.05, -4.28).col("#ffb01f").mat("gloss"))
+        for y in (-0.55, 0.65):
+            legs.append(cyl(0.17, 0.30, bev=0.05, seg=20).rot(0, 90, 0).move(3.3 * s, y, -4.42).col("#3a2d58"))
+    m.node("Board", [felt, frame] + groove + stitch + caps + rail + legs)
+    return m
+
+
+@opts(bake=dict(rays=18, strength=0.8), yaw=16, pitch=8)
+def room_window():
+    """Perdeli oda penceresi; duvar y=0 düzlemi, merkez pencerenin ortası (3.0 x 3.4)."""
+    m = Model("room_window")
+    outer = [(-1.4, -1.5), (1.4, -1.5)] + [(1.4 * math.cos(a), 0.35 + 1.25 * math.sin(a)) for a in np.linspace(0, math.pi, 22)]
+    inner = [(-1.2, -1.32), (1.2, -1.32)] + [(1.2 * math.cos(a), 0.35 + 1.06 * math.sin(a)) for a in np.linspace(0, math.pi, 22)]
+    sky = shape(inner, 0.04, 0.005).move(0, -0.01, 0).grad("#bff0ff", "#4aa9ff", lo=-1.3, hi=1.4).mat("emit")
+    hill = shape([(-1.2, -1.32), (1.2, -1.32), (1.2, -0.72), (0.7, -0.52), (0.1, -0.70), (-0.5, -0.86), (-1.2, -0.60)], 0.03, 0.006).move(0, -0.04, 0).col("#7fdc5e").mat("emit")
+    sun = cyl(0.24, 0.02, bev=0.004, seg=28).rot(90, 0, 0).move(0.55, -0.045, 0.72).col("#ffe469").mat("emit")
+    cloud = [cyl(r, 0.02, bev=0.004, seg=22).rot(90, 0, 0).move(x, -0.055 - 0.004 * i, z).col("#ffffff").mat("emit") for i, (r, x, z) in enumerate(((0.17, -0.62, 0.22), (0.23, -0.38, 0.30), (0.16, -0.14, 0.22)))]
+    frame = shape([outer, inner], 0.26, 0.05).move(0, -0.08, 0).col("#fffdf6").mat("gloss")
+    bars = [rbox(0.09, 0.10, 2.7, 0.03, 2, 0.4).move(0, -0.10, 0.02).col("#fffdf6"), rbox(2.4, 0.10, 0.09, 0.03, 2, 0.4).move(0, -0.10, 0.12).col("#fffdf6")]
+    sill = rbox(3.2, 0.58, 0.16, 0.06, 3, 0.5).move(0, -0.26, -1.56).col("#ffe3ae").mat("gloss")
+    rod = tube([(-2.0, -0.34, 1.98), (2.0, -0.34, 1.98)], 0.05, 12, 1).col("#ff9a2e")
+    balls = [sphere(0.12, 16, 10).move(2.03 * s, -0.34, 1.98).col("#ff5f7d").mat("gloss") for s in (1, -1)]
+    cur = []
+    for s in (1, -1):
+        def fold(u, v, s=s):
+            z = 1.96 - 3.5 * v
+            tie = math.exp(-((v - 0.62) / 0.20) ** 2)
+            w = 0.92 * (1 - 0.52 * tie)
+            x = s * (1.95 - w * (1 - u))
+            y = -0.34 - 0.075 * math.cos(u * math.pi * 7) * (1 - 0.4 * tie) - 0.05 * tie
+            return (x, y, z)
+        g = sheet(fold, 42, 22, 0.03)
+        if s < 0:
+            g.flip()
+        cur.append(g.grad("#ff6f91", "#ffa2b8", lo=-1.5, hi=1.9).mat("cloth"))
+        cur.append(torus(0.24, 0.045, 22, 8, sz=1.0).scale(1.0, 0.62, 1.0).move(1.72 * s, -0.38, -0.21).col("#ffd23f"))
+    m.node("Window", [sky, hill, sun] + cloud + [frame, sill, rod] + bars + balls + cur)
+    return m
+
+
+@opts(bake=dict(rays=22), yaw=20, pitch=14)
+def wall_shelf():
+    """Kitaplı, küreli duvar rafı; rafın üstü z=0, duvar y=0."""
+    m = Model("wall_shelf")
+    p = [rbox(3.1, 0.62, 0.15, 0.06, 3, 0.4).move(0, -0.31, -0.075).grad("#f0a24a", "#ffc87a")]
+    for s in (1, -1):
+        p.append(shape(round_poly([(0, 0), (-0.44, 0), (0, -0.46)], 0.05), 0.12, 0.03).rot(0, 0, 90).move(1.1 * s, 0, -0.14).col("#ff8a2c"))
+    x = -1.38
+    rng = random.Random(4)
+    for i, (c, w, h) in enumerate((("#f0384f", 0.17, 0.74), ("#2f7df0", 0.21, 0.86), ("#ffce2e", 0.14, 0.66), ("#2fbf5b", 0.19, 0.80), ("#8a55f0", 0.16, 0.72), ("#ff8a2c", 0.20, 0.84))):
+        lean = -9 if i == 5 else 0
+        b = join([rbox(w, 0.44, h, 0.03, 2, 0.4).col(c), rbox(w * 1.02, 0.45, 0.06, 0.01, 1).move(0, 0, h * 0.28).col("#fff4d8"), rbox(w * 1.02, 0.45, 0.03, 0.008, 1).move(0, 0, -h * 0.30).col("#fff4d8")]).rot(0, lean, 0)
+        p.append(b.move(x + w / 2 + (0.06 if lean else 0), -0.32, h / 2 + (0.012 if lean else 0)))
+        x += w + 0.012
+    # Küre
+    globe = sphere(0.29, 30, 20)
+    globe.paint(lambda q, n: "#57cf5a" if math.sin(q[0] * 9 + 1.0) * math.cos(q[2] * 8) + 0.6 * math.sin(q[1] * 11 + q[2] * 5) > 0.35 else "#3aa0ff")
+    p.append(globe.rot(0, 20, 0).move(0.36, -0.33, 0.50).mat("gloss"))
+    p.append(torus(0.335, 0.026, 30, 8, arc=math.pi * 1.1).rot(90, 0, 0).rot(0, -70, 0).move(0.36, -0.33, 0.50).col("#ffb01f").mat("metal"))
+    p.append(cyl(0.035, 0.12, bev=0.01, seg=12).move(0.36, -0.33, 0.12).col("#ffb01f").mat("metal"))
+    p.append(cyl(0.20, 0.07, bev=0.03, seg=24).move(0.36, -0.33, 0.035).col("#a8632f"))
+    # Kalpli çerçeve
+    p.append(plate(rrect2(0.60, 0.70, 0.08), 0.08, 0.025, "#ff8ab8", 0, "gloss").rot(-8, 0, 0).move(1.10, -0.28, 0.36))
+    p.append(plate(rrect2(0.44, 0.54, 0.05), 0.03, 0.008, "#fff8ea", 0).rot(-8, 0, 0).move(1.10, -0.330, 0.355))
+    p.append(plate(heart2(0.30), 0.04, 0.014, "#ff3f6e", 0, "gloss").rot(-8, 0, 0).move(1.10, -0.355, 0.36))
+    m.node("Shelf", p)
+    return m
+
+
+@opts(bake=dict(ground=0.0, rays=20), yaw=20, pitch=14)
+def toy_cabinet():
+    """Renkli kutulu alçak oyuncak dolabı: 3.2 x 0.9 x 2.0."""
+    m = Model("toy_cabinet")
+    hole = [rrect2(0.90, 0.78, 0.07, 4, -1.0 + 1.0 * i, 0.56 + 0.90 * j) for i in range(3) for j in range(2)]
+    p = [shape([rrect2(3.2, 1.96, 0.12, 5, 0, 1.0)] + hole, 0.88, 0.04).move(0, 0, 0).grad("#ffd9a0", "#fff0cf", lo=0, hi=2.0),
+         rbox(3.1, 0.06, 1.86, 0.02, 1, 0.6).move(0, 0.42, 1.0).col("#e2a765"), rbox(3.36, 1.0, 0.14, 0.06, 3, 0.5).move(0, 0, 2.02).col("#ff9a3d").mat("gloss")]
+    cols = (("#ff5f7d", "#3aa0ff", "#ffce2e"), ("#2fbf5b", "#9a62ff", "#ff8a2c"))
+    for j in range(2):
+        for i in range(3):
+            x, z = -1.0 + i, 0.52 + 0.90 * j
+            c = cols[j][i]
+            p.append(rbox(0.82, 0.76, 0.62, 0.07, 3, 0.4).move(x, -0.02, z).grad(darken(c, 0.12), lighten(c, 0.08), lo=z - 0.3, hi=z + 0.3))
+            p.append(plate(rrect2(0.34, 0.16, 0.07), 0.05, 0.02, "#fffdf4", 0).move(x, -0.42, z + 0.10))
+    m.node("Cabinet", p)
+    return m
+
+
+@opts(bake=dict(ground=-0.02, strength=0.5), pitch=40)
+def rug():
+    """Halkalı yuvarlak oda halısı, yarıçap 3.2."""
+    m = Model("rug")
+    p, r = [], 3.2
+    for i, (c, w) in enumerate((("#ff7d6b", 0.42), ("#fff3dc", 0.30), ("#37c2b4", 0.46), ("#fff3dc", 0.26), ("#ffcb45", 0.50), ("#fff3dc", 0.26), ("#6b7dff", 0.99))):
+        inner = max(0.0, r - w)
+        pr = [(r, 0.0), (r - 0.02, 0.045 + 0.002 * i), (inner + 0.02, 0.052 + 0.002 * i), (inner, 0.03)]
+        p.append(lathe(pr if inner > 0.05 else [(r, 0.0), (r - 0.02, 0.06), (0, 0.062)], 72).col(c).mat("matte"))
+        r = inner
+    fringe = [rbox(0.20, 0.07, 0.03, 0.012, 1).move(3.26, 0, 0.018).rot(0, 0, 360 / 72 * i).col("#fff3dc" if i % 2 else "#ffcb45") for i in range(72)]
+    m.node("Rug", p + fringe)
+    return m
+
+
+@opts(bake=dict(ground=0.0, rays=16), pitch=38)
+def puzzle_frame():
+    """Yapboz çerçevesi: iç açıklık 6.04 x 6.04, yerde yatar; zemini y=0.02."""
+    m = Model("puzzle_frame")
+    ring = shape([rrect2(7.06, 7.06, 0.55, 9), rrect2(6.04, 6.04, 0.10, 4)], 0.34, 0.09).rot(-90, 0, 0).move(0, 0, 0.17).grad("#5a2bd6", "#a25cff", axis=1, lo=3.5, hi=-3.5).mat("gloss")
+    line = tube([(x, y, 0.345) for x, y in rrect2(6.56, 6.56, 0.34, 8)], 0.032, 8, 1, closed=True, smooth=False).col("#ffd23f")
+    base = rbox(6.2, 6.2, 0.05, 0.01, 1, 0.8).move(0, 0, 0.0).col("#2a7f94").mat("matte")
+    caps = []
+    for sx in (1, -1):
+        for sy in (1, -1):
+            caps.append(cyl(0.30, 0.16, bev=0.06, seg=26).move(3.22 * sx, 3.22 * sy, 0.38).col("#ffd23f").mat("gloss"))
+            caps.append(plate(star2(0.17, 0.085, 5, 90, 0.025), 0.05, 0.016, "#ff5fa3", 0, "gloss").rot(-90, 0, 0).move(3.22 * sx, 3.22 * sy, 0.47))
+    m.node("Frame", [ring, line, base] + caps)
     return m
 
 
@@ -958,11 +1106,11 @@ def tower_c():
 @opts(bake=dict(ground=0.0))
 def car():
     m = Model("car")
-    lo, hi = "#e0304a", "#ff6f6a"
-    body = clay([rbox(0.62, 1.12, 0.30, 0.13, 4, 0.10).move(0, 0, 0.30), rbox(0.54, 0.62, 0.34, 0.15, 4, 0.08).move(0, 0.06, 0.52)], 0.035, 4, target=900).grad(lo, hi)
-    p = [body, pillow(0.42, 0.18, 0.05, 0.06, 0.02, n=3, rings=1).rot(-24, 0, 0).move(0, -0.255, 0.575).col("#bfe9ff").mat("gloss"), rbox(0.60, 0.05, 0.09, 0.02, 2).move(0, -0.555, 0.21).col("#fff4dc")]
+    lo, hi = "#cfd3e6", "#ffffff"   # beyaz gövde: rengi oyunda verilir
+    body = clay([rbox(0.62, 1.12, 0.30, 0.13, 4, 0.10).move(0, 0, 0.30), rbox(0.54, 0.62, 0.34, 0.15, 4, 0.08).move(0, 0.06, 0.52)], 0.035, 4, target=900).grad(lo, hi).mat("gloss")
+    p = [body, pillow(0.42, 0.18, 0.05, 0.06, 0.02, n=3, rings=1).rot(-24, 0, 0).move(0, -0.255, 0.575).col("#bfe9ff"), rbox(0.60, 0.05, 0.09, 0.02, 2).move(0, -0.555, 0.21).col("#fff4dc")]
     for s in (1, -1):
-        p.append(pillow(0.40, 0.17, 0.05, 0.06, 0.02, n=3, rings=1).rot(0, 0, 90 * s).move(0.265 * s, 0.07, 0.575).col("#bfe9ff").mat("gloss"))
+        p.append(pillow(0.40, 0.17, 0.05, 0.06, 0.02, n=3, rings=1).rot(0, 0, 90 * s).move(0.265 * s, 0.07, 0.575).col("#bfe9ff"))
         p.append(sphere(0.058, 12, 8, 1, 0.5, 1).move(0.20 * s, -0.552, 0.325).col("#fff6c0").mat("emit"))
         for y in (-0.33, 0.33):
             p.append(cyl(0.145, 0.10, bev=0.035, seg=18, bseg=2).rot(0, 90 * s, 0).move(0.24 * s, y, 0.145).col("#2a2440"))
@@ -1075,7 +1223,12 @@ def _word(m, word, size, z, face_lo, face_hi, side, prefix, spacing, y=0.0, dept
             continue
         cx = x + widths[i] / 2
         curve = 0.035 * (cx / (total / 2)) ** 2 * size * -2.2
-        back = text(ch, size, depth, 0.055, 2, align="LEFT", offset=0.050).move(x - lefts[i], y + 0.06, z + curve).col(side)
+        if ch == "K":
+            # K'nin dar iç köşeleri kontur kaydırınca sivri çapak yapıyor: çember boyunca kopyalarla kalınlaştır.
+            ring = [text(ch, size, depth, 0.03, 1, align="LEFT").move(0.092 * math.cos(a), 0, 0.092 * math.sin(a)) for a in [math.tau * k / 14 for k in range(14)]]
+            back = clay(ring, 0.024, 4, 0.5, target=4200).move(x - lefts[i], y + 0.06, z + curve).col(side)
+        else:
+            back = text(ch, size, depth, 0.055, 2, align="LEFT", offset=0.050).move(x - lefts[i], y + 0.06, z + curve).col(side)
         front = text(ch, size, 0.16, 0.030, 2, align="LEFT").move(x - lefts[i], y - depth / 2 - 0.04, z + curve)
         front.grad(face_lo, face_hi, lo=z - size * 0.36, hi=z + size * 0.36)
         m.node("%s%02d" % (prefix, i), [back, front], (cx, y, z + curve - size * 0.35))
@@ -1094,4 +1247,4 @@ def logo3d():
 
 ALL = [house, garden_hedge, fruit_green, fruit_blue, fruit_red, watering_can, pumpkin, carrot, ladybug, hop_stone, chest, flag_goal, boat, lighthouse, starfish, crab,
        shell, pier, magic_cup, magic_table, curtain, valance, stage_arch, magic_hat, spotlight, card, toy_blocks, crayons, toy_train, toy_ball, teddy, book_stack,
-       toy_rocket, city_blocks, tower_a, tower_b, tower_c, car, bit_dot, power_shield, desk_lamp, mug, ruler, plant_pot, paint_set, logo3d]
+       toy_rocket, city_blocks, tower_a, tower_b, tower_c, car, bit_dot, power_shield, desk_lamp, mug, ruler, plant_pot, paint_set, logo3d, match_board, room_window, wall_shelf, toy_cabinet, rug, puzzle_frame]

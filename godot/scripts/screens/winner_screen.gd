@@ -1,306 +1,320 @@
 class_name WinnerScreen
-extends Control
-## Kazanan ekranı (web: WinnerScreen): kazanan başlığı, iki grubun puanı ve "Yeniden Başla".
-## Godot sürümünde başlığın üstünde salınan 3D altın kupa ve hafif bir konfeti yağmuru vardır.
+extends Node
+## Ödül töreni: gün batımında ada; kahramanlar kürsüye zıplar, kupa gökten iner,
+## puanlar sayılır ve havai fişekler patlar.
 
-const GOLD := Color("#ffc63a")
-const PLINTH := Color("#3a201b")
-const STAR_RED := Color("#d72d2d")
+signal pause_requested
 
-var _title: Label
-var _scores: HBoxContainer
-var _trophy_box: SubViewportContainer
+const TOP := 1.15
+const STEP_TOP := 0.80
+const STEP_X := 1.62
+const GUESTS := [
+	["worm_head", Vector3(-4.5, 0, 0.2), 30.0, 1.05], ["crab", Vector3(-2.35, 0, 2.7), 14.0, 1.0],
+	["teddy", Vector3(4.2, 0, 0.3), -28.0, 0.95], ["magic_hat", Vector3(5.5, 0, -0.5), -24.0, 0.95],
+	["virus_ambush", Vector3(-5.7, 0, -0.5), 36.0, 1.05], ["virus_corner", Vector3(2.35, 0, 2.7), -14.0, 0.8],
+]
+
+var world: Node3D
+var cam: CameraRig
+
+var _heroes := {}
+var _winner := ""
+var _dede: Hero
 var _trophy: Node3D
-var _confetti: CPUParticles2D
-var _score_labels := {}
+var _trophy_drop := -1.0
+var _burst: Sunburst
+var _guests: Array[Node3D] = []
+var _fireworks: Fireworks
+var _wheel: Node3D
+var _cabins: Array[Node3D] = []
+var _ui: Control
+var _title: PopText
+var _cards := {}
+var _numbers := {}
+var _again: ToyButton
+var _pause: ToyButton
 var _time := 0.0
+var _party := false
+var _next_act := 2.0
 
 
 func _ready() -> void:
-	UI.full_rect(self)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(UI.background())
-	_confetti = _make_confetti()
-	add_child(_confetti)
-
-	# web: .winner-panel { display: grid; justify-items: center; gap: 28px }
-	var panel := UI.vbox(28, BoxContainer.ALIGNMENT_CENTER)
-	UI.center_in(self, panel)
-
-	var trophy_row := Control.new()
-	trophy_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	trophy_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	panel.add_child(trophy_row)
-	_trophy_box = _make_trophy_view()
-	UI.full_rect(_trophy_box)
-	trophy_row.add_child(_trophy_box)
-	var twinkles := Twinkles.new()
-	UI.full_rect(twinkles)
-	trophy_row.add_child(twinkles)
-
-	_title = UI.wrap_label(Game.winner_text(), 108.8)
-	_title.size_flags_horizontal = Control.SIZE_FILL
-	panel.add_child(_title)
-
-	# web: .winner-scores { grid 1fr 1fr; gap 24px; width: min(680px, 100%) }
-	_scores = UI.hbox(24)
-	_scores.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	panel.add_child(_scores)
-	for group_key in ["A", "B"]:
-		_scores.add_child(_score_box(group_key))
-
-	var restart := PixelButton.create("Yeniden Başla", "start")
-	restart.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	restart.pressed.connect(Game.reset_progress)
-	panel.add_child(restart)
-
-	get_viewport().size_changed.connect(_layout)
-	Game.session_changed.connect(_refresh)
-	_layout()
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	var a := Game.group_score("A")
+	var b := Game.group_score("B")
+	_winner = "" if a == b else ("A" if a > b else "B")
+	world = Node3D.new()
+	add_child(world)
+	cam = CameraRig.new()
+	cam.sway = 0.18
+	world.add_child(cam)
+	cam.place(Vector3(0, 8.5, 26), Vector3(0, 3.0, 0), 34)
+	_build_world()
+	_build_ui()
 
 
-func _refresh() -> void:
-	_title.text = Game.winner_text()
-	for group_key in _score_labels:
-		_score_labels[group_key].text = str(Game.group_score(group_key))
+func _build_world() -> void:
+	Look.apply(world, "sunset", {"shadow_distance": 40.0, "sun_rot": Vector3(-40, -32, 0), "stars": 1.0})
+	Decor.sea(world, -0.9, {"center": Vector2.ZERO, "shore": 8.5, "far_edge": 46.0})
+	Decor.put(world, "island_l", Vector3.ZERO)
+	Decor.put(world, "podium", Vector3(0, 0, 0))
+	Decor.put(world, "tent_a", Vector3(-4.6, 0, -3.0), 24, 1.05)
+	Decor.put(world, "tent_b", Vector3(4.6, 0, -3.0), -20, 1.2)
+	Decor.put(world, "tree_pink", Vector3(-2.3, 0, -5.0), 0, 0.95)
+	Decor.put(world, "tree_a", Vector3(2.4, 0, -5.1), 40, 0.95)
+	for side: float in [-1.0, 1.0]:
+		Decor.put(world, "lamp_post", Vector3(3.2 * side, 0, -1.6), 0, 1.5)
+		Decor.put(world, "lamp_post", Vector3(6.3 * side, 0, -0.9), 0, 1.35)
+		Decor.put(world, "bunting", Vector3(4.75 * side, 3.35, -1.25), 9.0 * side, 0.82)
+		Decor.put(world, "gift", Vector3(3.05 * side, 0, 0.95), 20 * side, 0.85)
+		Decor.put(world, "bush_a", Vector3(6.1 * side, -0.05, 2.0), 40 * side, 0.7)
+		Decor.put(world, "flower_b", Vector3(2.1 * side, 0, 2.5), 0, 1.0)
+		Decor.put(world, "flower_a", Vector3(2.7 * side, 0, 2.7), 0, 1.0)
+		for k in 3:
+			var balloon := Decor.tinted(world, "balloon", Vector3((3.4 + 0.42 * k) * side, 3.4 + 0.45 * (k % 2), -2.1 - 0.2 * k), Pal.CONFETTI[(k * 3 + (0 if side < 0 else 1)) % Pal.CONFETTI.size()], 0, 0.8, "gloss")
+			Decor.bob(balloon, 0.14, 0.9 + 0.2 * k, 6.0)
+	Decor.put(world, "bunting", Vector3(0, 4.05, -1.7), 0, 1.55)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	Decor.scatter(world, "grass_tuft", Decor.ring_spots(rng, 70, 2.8, 6.5, 0.0, 0.8, 1.5))
+	Decor.put(world, "island_m", Vector3(17, -0.2, -16), 10, 1.3)
+	_wheel = Decor.put(world, "ferris_wheel", Vector3(16.6, -0.25, -16.4), -24, 1.5)
+	for part in Assets.meshes_in(_wheel):
+		if String(part.name).begins_with("Cabin"):
+			_cabins.append(part)
+	Decor.put(world, "lighthouse", Vector3(-15, -0.75, -19), 0, 1.9)
+	Decor.clouds(world, 10, Vector3(-46, 6, -46), Vector3(46, 15, -28), 1.8, 4.0, 0.3)
+	Decor.bob(Decor.put(world, "hot_air_balloon", Vector3(-8.0, 3.5, -12.0), 20, 1.2), 0.35, 0.5, 2.0)
+	Decor.bob(Decor.put(world, "boat", Vector3(9.6, -0.85, 4.4), -70, 0.95), 0.07, 1.0, 4.0)
+	_fireworks = Fireworks.new()
+	world.add_child(_fireworks)
+
+	_burst = Sunburst.create(13.0, Color("#ffe58a"), 14, 0.5)
+	_burst.position = Vector3(0, 3.0, -8.5)
+	_burst.scale = Vector3.ONE * 0.01
+	world.add_child(_burst)
+	for key: String in ["A", "B"]:
+		var hero := Hero.for_group(key)
+		world.add_child(hero)
+		var side := -1.0 if key == "A" else 1.0
+		hero.position = Vector3(3.3 * side, 0, 2.6)
+		hero.rotation.y = -0.5 * side
+		_heroes[key] = hero
+	_dede = Hero.create("dede")
+	world.add_child(_dede)
+	_dede.position = Vector3(-3.3, 0, -0.1)
+	_dede.rotation.y = 0.5
+	_dede.scale = Vector3.ONE * 0.95
+	for guest: Array in GUESTS:
+		var node := Decor.put(world, guest[0], guest[1], guest[2], guest[3])
+		_guests.append(node)
+		if guest[0] == "worm_head":
+			(node.find_child("Mouth", true, false) as Node3D).visible = false
+	_trophy = Decor.put(world, "trophy", Vector3(0, 12, 0), 0, 0.85 if _winner != "" else 1.15)
 
 
-func _layout() -> void:
-	var view := get_viewport_rect().size
-	_title.add_theme_font_size_override("font_size", int(round(clampf(view.x * 0.08, 48.0, 108.8))))
-	_title.custom_minimum_size.x = minf(view.x - 56.0, 1400.0)
-	# Uygulama düzeni: skor kutuları, oyun ekranlarının başlığı gibi tüm genişliği kaplar.
-	_scores.custom_minimum_size.x = maxf(320.0, view.x - 56.0)
-	var trophy_height := clampf(view.y * 0.22, 120.0, 240.0)
-	(_trophy_box.get_parent() as Control).custom_minimum_size = Vector2(trophy_height * 1.15, trophy_height)
-	_confetti.position = Vector2(view.x * 0.5, -40.0)
-	_confetti.emission_rect_extents = Vector2(view.x * 0.5, 8.0)
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 5
+	add_child(layer)
+	_ui = Toy.layer_root()
+	layer.add_child(_ui)
+	var top := Toy.vbox(0)
+	_ui.add_child(top)
+	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	top.offset_top = 26
+	_title = PopText.rainbow(GameInfo.upper(Game.winner_text()) + "!", 146)
+	_title.wave = true
+	_title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_title.modulate.a = 0.0
+	top.add_child(_title)
+	for key: String in ["A", "B"]:
+		_build_score_card(key)
+	var bottom := Toy.vbox(0, BoxContainer.ALIGNMENT_END)
+	_ui.add_child(bottom)
+	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	bottom.offset_top = -200
+	bottom.offset_bottom = -36
+	_again = ToyButton.create("YENİDEN BAŞLA", "green", "restart", 54)
+	_again.padding = Vector2(64, 14)
+	_again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	Toy.conceal(_again)
+	_again.pressed.connect(func() -> void:
+		_again.disabled = true
+		Game.reset_progress()
+	)
+	bottom.add_child(_again)
+	_pause = ToyButton.round_icon("pause", "purple", 88, "Duraklat (Esc)")
+	_pause.focus_mode = Control.FOCUS_NONE
+	_ui.add_child(_pause)
+	_pause.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_pause.offset_left = -122
+	_pause.offset_right = -34
+	_pause.offset_top = 26
+	_pause.offset_bottom = 122
+	Toy.conceal(_pause)
+	_pause.pressed.connect(func() -> void: pause_requested.emit())
+
+
+func _build_score_card(key: String) -> void:
+	var column := Toy.vbox(-10)
+	var name_label := Toy.title(GameInfo.upper(Game.group_name(key)), 44, Color.WHITE, Pal.team(key, "deep"), 0.2)
+	column.add_child(name_label)
+	var number := Toy.title("0", 116, Color("#fff27a"), Pal.team(key, "deep"), 0.18)
+	number.custom_minimum_size = Vector2(230, 0)
+	column.add_child(number)
+	_numbers[key] = number
+	var row := Toy.hbox(10)
+	var face := Toy.icon("avatar_%s_happy" % key.to_lower(), 170)
+	if key == "A":
+		row.add_child(face)
+		row.add_child(column)
+	else:
+		row.add_child(column)
+		row.add_child(face)
+	var card := Toy.card(row, Pal.team_paint(key), Vector2(34, -4), {"radius": 58.0, "depth": 14.0, "border": 8.0})
+	_ui.add_child(card)
+	card.size = card.get_combined_minimum_size()
+	card.set_anchors_preset(Control.PRESET_BOTTOM_LEFT if key == "A" else Control.PRESET_BOTTOM_RIGHT)
+	card.offset_top = -card.size.y - 44
+	card.offset_bottom = -44
+	card.offset_left = 44.0 if key == "A" else -card.size.x - 44.0
+	card.offset_right = card.size.x + 44.0 if key == "A" else -44.0
+	card.pivot_offset = card.size * 0.5
+	Toy.conceal(card)
+	_cards[key] = card
+
+
+# ---------------------------------------------------------------------------
+# Tören
+# ---------------------------------------------------------------------------
+
+func shown() -> void:
+	Quality.restart_measuring()
+	cam.glide(Vector3(0, 3.7, 14.4), Vector3(0, 2.05, 0), 2.6)
+	Sound.play_sfx("drumroll")
+	await _pause_for(1.5)
+	var second := "B" if _winner == "A" else "A"
+	if _winner == "":
+		_climb("A", Vector3(-STEP_X, STEP_TOP, 0.05), 1.5)
+		await _pause_for(0.22)
+		await _climb("B", Vector3(STEP_X, STEP_TOP, 0.05), 1.5)
+	else:
+		await _climb(second, Vector3(STEP_X * (-1.0 if second == "A" else 1.0), STEP_TOP, 0.05), 1.5)
+		await _pause_for(0.18)
+		await _climb(_winner, Vector3(0, TOP, 0.05), 2.1)
+	_trophy_drop = 0.0
+	await _pause_for(0.42)
+	_celebrate()
+
+
+func _climb(key: String, to: Vector3, height: float) -> void:
+	var hero: Hero = _heroes[key]
+	Sound.play_sfx("hop")
+	await hero.hop_to(to, height, 0.62, Vector3(0, 0, 1)).finished
+	Sound.play_sfx("land")
+	Fx.puff(world, to + Vector3(0, 0.1, 0.2), 8, 0.3)
+	hero.play_once(&"cheer", 1.0)
+	hero.mood("happy")
+
+
+func _celebrate() -> void:
+	_party = true
+	cam.shake(0.22, 0.4)
+	Sound.play_sfx("tada")
+	Sound.play_sfx("cheer", 1.0, -2.0)
+	_title.modulate.a = 1.0
+	_title.pop_in(0.0, 0.04)
+	var middle := Vector3(0, TOP + 1.4, 0.3)
+	Fx.ring(world, middle, 3.2, Color("#fff3b0"), 0.6)
+	Fx.stars(world, middle, 28, 6.5, 0.3)
+	for side: float in [-1.0, 1.0]:
+		Fx.confetti(world, Vector3(3.2 * side, 0.4, 1.6), 70, 9.5, 0.2)
+	var w := _ui.size
+	Confetti.burst(_ui, [[Vector2(0, w.y), Vector2(0.55, -1)], [Vector2(w.x, w.y), Vector2(-0.55, -1)]], 150, 1800)
+	create_tween().tween_property(_burst, "scale", Vector3.ONE, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for key: String in _heroes:
+		var hero: Hero = _heroes[key]
+		hero.play(&"cheer")
+		hero.mood("happy")
+	_dede.play(&"wave")
+	_dede.mood("happy")
+	_fireworks.active = true
+	for i in 3:
+		create_tween().tween_callback(_fireworks.launch.bind(Vector3(-6.0 + 6.0 * i, 7.4 + (0.9 if i == 1 else 0.0), -7.0))).set_delay(0.16 * i)
+	for key: String in ["A", "B"]:
+		Toy.pop_in(_cards[key], 0.55 if key == "A" else 0.7)
+		var tween := create_tween()
+		tween.tween_interval(0.95)
+		tween.tween_method(_show_score.bind(key), 0.0, float(Game.group_score(key)), 1.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tween.tween_callback(Toy.bump.bind(_cards[key], 1.08))
+	Toy.pop_in(_pause, 1.0)
+	await _pause_for(2.3)
+	Sound.play_sfx("star")
+	Toy.pop_in(_again, 0.0)
+	Confetti.rain(_ui, _ui.size.x, 90)
+	await _pause_for(0.7)
+	_again.pulse = true
+	_again.grab_focus()
+
+
+func _show_score(value: float, key: String) -> void:
+	var text := str(int(roundf(value)))
+	var number: Label = _numbers[key]
+	if number.text != text:
+		number.text = text
+		if key == "A" and randf() < 0.4:
+			Sound.play_sfx("tick", 1.0 + value * 0.002, -10.0)
+
+
+func _pause_for(seconds: float) -> void:
+	await get_tree().create_timer(seconds, false).timeout
+
+
+func _exit_tree() -> void:
+	_fireworks.active = false
 
 
 func _process(delta: float) -> void:
 	_time += delta
-	if _trophy:
-		_trophy.rotation.y = sin(_time * 0.9) * 0.55
-		_trophy.position.y = sin(_time * 1.8) * 0.035
+	var spin := _time * 0.35
+	(_wheel.find_child("Wheel", true, false) as Node3D).rotation.z = spin
+	for cabin in _cabins:
+		cabin.rotation.z = -spin
+	_move_trophy(delta)
+	var lively := 1.0 if _party else 0.35
+	for i in _guests.size():
+		var guest := _guests[i]
+		var beat := absf(sin(_time * 3.2 + i * 1.15))
+		guest.position.y = beat * 0.42 * lively
+		var press := (1.0 - minf(1.0, beat * 3.0)) * 0.10 * lively
+		var size: float = GUESTS[i][3]
+		guest.scale = Vector3(size * (1.0 + press), size * (1.0 - press), size * (1.0 + press))
+	if not _party:
+		return
+	_next_act -= delta
+	if _next_act <= 0.0:
+		_next_act = randf_range(1.8, 2.8)
+		var actor: Hero = ([_heroes.A, _heroes.B, _dede] as Array[Hero]).pick_random()
+		var act: StringName = &"wave" if actor == _dede else ([&"cheer", &"dance", &"dance", &"wave", &"spin"] as Array[StringName]).pick_random()
+		actor.play_once(act, 0.75 if act == &"spin" else 2.6, &"cheer" if actor != _dede else &"idle")
 
 
-func _score_box(group_key: String) -> PanelContainer:
-	var box := PanelContainer.new()
-	var style := InkBox.make(Pal.FG, 5.0, 8.0, Vector2(12, 12))
-	style.shadow_color = Color(0.169, 0.086, 0.075, 0.24)
-	box.add_theme_stylebox_override("panel", style)
-	box.custom_minimum_size = Vector2(0, 128)
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var column := UI.vbox(2, BoxContainer.ALIGNMENT_CENTER)
-	box.add_child(column)
-	column.add_child(UI.label(Game.group_name(group_key), 25.6))
-	var score := UI.label(str(Game.group_score(group_key)), 57.6)
-	_score_labels[group_key] = score
-	column.add_child(score)
-	return box
+## Kupa gökten iner; kazananın başının üstünde (beraberlikte orta basamakta) döner.
+func _move_trophy(delta: float) -> void:
+	if _trophy_drop < 0.0:
+		return
+	_trophy_drop = minf(1.0, _trophy_drop + delta * 1.7)
+	var rest := TOP + 0.02
+	if _winner != "":
+		rest = TOP + 2.02 + 0.07 * sin(_time * 2.4)
+	var t := _trophy_drop
+	var fall := 1.0 - (1.0 - t) * (1.0 - t)
+	_trophy.position = Vector3(0, lerpf(11.0, rest, fall), 0.05)
+	_trophy.rotation.y = sin(_time * 1.3) * 0.7 + (1.0 - fall) * 9.0
 
 
-# ---------------------------------------------------------------------------
-# 3D kupa
-# ---------------------------------------------------------------------------
-
-func _make_trophy_view() -> SubViewportContainer:
-	var container := SubViewportContainer.new()
-	container.stretch = true
-	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var viewport := SubViewport.new()
-	viewport.transparent_bg = true
-	viewport.own_world_3d = true
-	viewport.msaa_3d = Viewport.MSAA_4X
-	container.add_child(viewport)
-
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_CLEAR_COLOR
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("#fffaf0")
-	sky_material.sky_horizon_color = Color("#ffd27a")
-	sky_material.ground_horizon_color = Color("#ffe0ae")
-	sky_material.ground_bottom_color = Color("#e3a462")
-	sky_material.sun_angle_max = 20.0
-	var sky := Sky.new()
-	sky.sky_material = sky_material
-	environment.sky = sky
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.55
-	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_white = 4.0
-	var world_env := WorldEnvironment.new()
-	world_env.environment = environment
-	viewport.add_child(world_env)
-
-	var camera := Camera3D.new()
-	camera.fov = 30.0
-	var eye := Vector3(0, 0.98, 3.75)
-	camera.transform = Transform3D(Basis.looking_at(Vector3(0, 0.55, 0) - eye, Vector3.UP), eye)
-	viewport.add_child(camera)
-
-	var key := DirectionalLight3D.new()
-	key.light_color = Color("#fff1d6")
-	key.light_energy = 1.25
-	key.rotation_degrees = Vector3(-38, -32, 0)
-	viewport.add_child(key)
-	var fill := DirectionalLight3D.new()
-	fill.light_color = Color("#ffd9b7")
-	fill.light_energy = 0.45
-	fill.rotation_degrees = Vector3(-12, 60, 0)
-	viewport.add_child(fill)
-	var rim := DirectionalLight3D.new()
-	rim.light_color = Color("#fff6e6")
-	rim.light_energy = 0.9
-	rim.rotation_degrees = Vector3(-20, 165, 0)
-	viewport.add_child(rim)
-
-	_trophy = Node3D.new()
-	viewport.add_child(_trophy)
-	_build_trophy(_trophy)
-	return container
-
-
-static func _gold() -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = GOLD
-	mat.metallic = 1.0
-	mat.roughness = 0.28
-	mat.metallic_specular = 0.6
-	return mat
-
-
-static func _build_trophy(root: Node3D) -> void:
-	var gold := _gold()
-	# Kupa gövdesi: içten (kase dibi) ağza, ağızdan dışa ve aşağı; ayak ve kaide (y yukarı).
-	var profile := PackedVector2Array([
-		Vector2(0.0, 0.66), Vector2(0.2, 0.69), Vector2(0.34, 0.8), Vector2(0.42, 0.96),
-		Vector2(0.455, 1.12), Vector2(0.47, 1.24), Vector2(0.515, 1.275), Vector2(0.55, 1.245),
-		Vector2(0.53, 1.12), Vector2(0.5, 0.96), Vector2(0.43, 0.8), Vector2(0.31, 0.66),
-		Vector2(0.17, 0.57), Vector2(0.09, 0.5), Vector2(0.07, 0.42), Vector2(0.07, 0.33),
-		Vector2(0.12, 0.29), Vector2(0.145, 0.25), Vector2(0.1, 0.205), Vector2(0.1, 0.16),
-		Vector2(0.28, 0.135), Vector2(0.34, 0.1), Vector2(0.345, 0.02), Vector2(0.33, 0.0),
-		Vector2(0.0, 0.0),
-	])
-	root.add_child(MeshKit.mesh_instance(MeshKit.lathe(profile, 64), gold))
-
-	# Kulplar
-	for side in [-1.0, 1.0]:
-		var points := PackedVector3Array()
-		for i in 19:
-			var t := i / 18.0
-			var p0 := Vector2(0.5, 1.1)
-			var p1 := Vector2(0.9, 1.16)
-			var p2 := Vector2(0.84, 0.72)
-			var p3 := Vector2(0.38, 0.76)
-			var u := 1.0 - t
-			var p := p0 * u * u * u + p1 * 3.0 * u * u * t + p2 * 3.0 * u * t * t + p3 * t * t * t
-			points.append(Vector3(p.x * side, p.y, 0.0))
-		root.add_child(MeshKit.mesh_instance(MeshKit.tube(points, 0.042, 12), gold))
-
-	# Ön yüzde kırmızı yıldız
-	var star := PackedVector2Array()
-	for i in 10:
-		var angle := PI * 0.5 + TAU * i / 10.0
-		var radius := 0.15 if i % 2 == 0 else 0.065
-		star.append(Vector2(cos(angle), sin(angle)) * radius)
-	var star_material := StandardMaterial3D.new()
-	star_material.albedo_color = STAR_RED
-	star_material.roughness = 0.3
-	star_material.emission_enabled = true
-	star_material.emission = STAR_RED
-	star_material.emission_energy_multiplier = 0.25
-	var star_mesh := MeshKit.mesh_instance(MeshKit.extrude(star, 0.05), star_material)
-	star_mesh.position = Vector3(0, 0.99, 0.505)
-	star_mesh.rotation.x = 0.19  # kase yüzeyinin eğimine yaslanır
-	root.add_child(star_mesh)
-
-	# Koyu kaide ve altın plaket
-	var plinth_material := StandardMaterial3D.new()
-	plinth_material.albedo_color = PLINTH
-	plinth_material.roughness = 0.5
-	var plinth := MeshKit.mesh_instance(MeshKit.rounded_box(Vector3(0.84, 0.26, 0.84), 0.05), plinth_material)
-	plinth.position = Vector3(0, -0.13, 0)
-	root.add_child(plinth)
-	var plate := MeshKit.mesh_instance(MeshKit.rounded_box(Vector3(0.46, 0.12, 0.03), 0.012), gold)
-	plate.position = Vector3(0, -0.13, 0.422)
-	root.add_child(plate)
-
-
-# ---------------------------------------------------------------------------
-# Süsler
-# ---------------------------------------------------------------------------
-
-## Kupanın çevresinde yanıp sönen dört köşeli parıltılar.
-class Twinkles extends Control:
-	const SPOTS := [
-		[Vector2(0.16, 0.22), 1.0, 0.0], [Vector2(0.86, 0.16), 0.8, 1.3], [Vector2(0.9, 0.62), 0.65, 2.2],
-		[Vector2(0.1, 0.66), 0.7, 3.1], [Vector2(0.74, 0.04), 0.55, 0.7],
-	]
-	var _time := 0.0
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _process(delta: float) -> void:
-		_time += delta
-		queue_redraw()
-
-	func _draw() -> void:
-		var unit := size.y * 0.075
-		for spot in SPOTS:
-			var phase: float = sin(_time * 2.4 + float(spot[2]))
-			var k := maxf(0.0, phase)
-			if k <= 0.02:
-				continue
-			var center: Vector2 = (spot[0] as Vector2) * size
-			var r: float = unit * float(spot[1]) * (0.5 + 0.5 * k)
-			var color := Color(1.0, 0.953, 0.875, k)
-			var points := PackedVector2Array([
-				center + Vector2(0, -r), center + Vector2(r * 0.22, -r * 0.22), center + Vector2(r, 0),
-				center + Vector2(r * 0.22, r * 0.22), center + Vector2(0, r), center + Vector2(-r * 0.22, r * 0.22),
-				center + Vector2(-r, 0), center + Vector2(-r * 0.22, -r * 0.22),
-			])
-			draw_colored_polygon(points, color)
-			draw_circle(center, r * 0.16, Color(Pal.GOLD, k))
-
-
-## Ekranın üstünden süzülen hafif konfeti (web'deki mini konfeti renkleri).
-func _make_confetti() -> CPUParticles2D:
-	var image := Image.create(16, 12, false, Image.FORMAT_RGBA8)
-	image.fill(Color.WHITE)
-	var shade := Color(0.74, 0.7, 0.69)
-	image.fill_rect(Rect2i(13, 0, 3, 12), shade)
-	image.fill_rect(Rect2i(0, 9, 16, 3), shade)
-	var particles := CPUParticles2D.new()
-	particles.texture = ImageTexture.create_from_image(image)
-	particles.amount = 70
-	particles.lifetime = 10.0
-	particles.preprocess = 8.0
-	particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	particles.direction = Vector2(0, 1)
-	particles.spread = 18.0
-	particles.gravity = Vector2(0, 26)
-	particles.initial_velocity_min = 50.0
-	particles.initial_velocity_max = 110.0
-	particles.angular_velocity_min = -180.0
-	particles.angular_velocity_max = 180.0
-	particles.angle_min = 0.0
-	particles.angle_max = 360.0
-	particles.scale_amount_min = 0.75
-	particles.scale_amount_max = 1.15
-	particles.damping_min = 4.0
-	particles.damping_max = 10.0
-	var gradient := Gradient.new()
-	gradient.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
-	var offsets := PackedFloat32Array()
-	var colors := PackedColorArray()
-	for i in Pal.CONFETTI.size():
-		offsets.append(float(i) / Pal.CONFETTI.size())
-		colors.append(Pal.CONFETTI[i])
-	gradient.offsets = offsets
-	gradient.colors = colors
-	particles.color_initial_ramp = gradient
-	return particles
+## Deneme aracı: tören atlanır, kutlama hemen başlar.
+func test_answer(_good: bool) -> void:
+	if not _party:
+		_celebrate()

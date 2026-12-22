@@ -1,493 +1,489 @@
 class_name PuzzleGame
-extends GameScreen
-## Puzzle Oyunu: görseli birkaç saniye ezberle; parçalar tepsiye saçılır, her parçayı
-## sürükleyip doğru yuvaya bırak (+puan). Tüm parçalar yerleşince tur biter.
+extends Level
+## Yapboz, dev çalışma masasında: resim üç saniye bütün durur, parçalar iki yana saçılır,
+## her parça tutulup kendi yuvasına oturtulur. Parçalar gerçek yapboz kesimidir.
 
-const TRAY_GAP := 12
-const TRAY_PAD := 14.0
-const TRAY_HEADER_GAP := 10
-const PIECE_BORDER := 3.0
-const PIECE_BORDER_COLOR := Color(0.169, 0.086, 0.075, 0.55)
+const SIDE := 6.0
+const DEPTH := 0.20
+const FLOOR := 0.03
+const HELD := 0.85
+const VIEW_TILT := 61.0
+const VIEW_FAR := 16.6
+const VIEW_AIM := Vector3(0, 0, -0.62)
+const HERO_SPOT := Vector3(-2.7, 0, -4.75)
+
+class Piece:
+	var node: Node3D
+	var body: MeshInstance3D
+	var outline := PackedVector2Array()
+	var index := 0
+	var slot := Vector3.ZERO
+	var home := Vector3.ZERO
+	var turn := 0.0
+	var size := 1.0
+	var placed := false
+	var hover := 0.0
+
 
 var _cols := 3
 var _rows := 3
+var _cell := 2.0
 var _points := 10
-var _preview_seconds := 3
-var _scatter_seconds := 0.76
-var _texture: Texture2D
-var _source := Rect2()
+var _preview := 3.0
+var _scatter := 0.76
 var _phase := "idle"
-var _placed: Array = []
-var _tray_order: Array = []
-var _countdown := 3
-var _drag: Dictionary = {}
-
-var _workspace: HBoxContainer
-var _board_panel: PanelContainer
-var _board: PuzzleBoard
-var _preview: Control
-var _countdown_label: Label
-var _tray_panel: PanelContainer
-var _tray_header: HBoxContainer
-var _tray_count_label: Label
-var _tray_scroll: ScrollContainer
-var _tray_grid: GridContainer
-var _tray_pieces := {}
-var _scatter_layer: Control
-var _drag_node: PieceView
+var _pieces: Array[Piece] = []
+var _left := 0
+var _held: Piece
+var _hold_offset := Vector3.ZERO
+var _hold_speed := Vector3.ZERO
+var _hovered: Piece
+var _slot_glow: MeshInstance3D
+var _glow_paint: StandardMaterial3D
+var _prompt: Prompt
+var _count_card: Control
+var _count_label: Label
+var _time := 0.0
+var _idle := 0.0
+var _tray_size := 0.8
 
 
-## Görselin bir parçasını çizen temel kontrol (web: .puzzle-piece, 3px yarı saydam çerçeve).
-class PieceView extends Control:
-	var game: PuzzleGame
-	var piece_id := 0
-	var lift := 0.0
-	var shadow := Vector2.ZERO
-	var shadow_alpha := 0.0
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		if game == null:
-			return
-		var rect := Rect2(Vector2(0, -lift), size)
-		if shadow_alpha > 0.0:
-			draw_rect(Rect2(rect.position + shadow, size), Color(0.169, 0.086, 0.075, shadow_alpha))
-		game.draw_piece(self, piece_id, rect)
-
-
-## Tepsideki parça: üzerine gelince 2px yükselir; basılınca sürükleme başlar.
-class TrayPiece extends PieceView:
-	var hovered := false
-	var dragging_source := false
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_STOP
-		mouse_default_cursor_shape = Control.CURSOR_DRAG
-		custom_minimum_size = Vector2(74, 74)
-		size_flags_horizontal = Control.SIZE_FILL
-		mouse_entered.connect(func() -> void:
-			hovered = true
-			_refresh()
-		)
-		mouse_exited.connect(func() -> void:
-			hovered = false
-			_refresh()
-		)
-
-	func _refresh() -> void:
-		var active := hovered and not dragging_source
-		lift = 2.0 if active else 0.0
-		shadow = Vector2(0, 6) if active else Vector2.ZERO
-		shadow_alpha = 0.18 if active else 0.0
-		modulate.a = 0.3 if dragging_source else 1.0
-		queue_redraw()
-
-	func set_dragging(value: bool) -> void:
-		dragging_source = value
-		_refresh()
-
-	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			if game and game.start_drag(piece_id, self, event.global_position):
-				accept_event()
-
-
-## Tahta: yuvalar (kesikli çerçeve) ve yerleştirilmiş parçalar.
-class PuzzleBoard extends Control:
-	var game: PuzzleGame
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		clip_contents = true
-
-	func _draw() -> void:
-		if game == null:
-			return
-		var cols := game.columns()
-		var rows := game.row_count()
-		var cell := Vector2(size.x / cols, size.y / rows)
-		for slot in cols * rows:
-			@warning_ignore("integer_division")
-			var rect := Rect2(Vector2(slot % cols, slot / cols) * cell, cell)
-			var piece: int = game.placed_piece(slot)
-			if piece < 0:
-				draw_rect(rect, Color(1.0, 0.953, 0.875, 0.18))
-				_dashed_rect(rect.grow(-1.0), Color(0.169, 0.086, 0.075, 0.28))
-			else:
-				game.draw_piece(self, piece, rect.grow(-2.0))
-				draw_rect(rect.grow(-1.0), Color(0.169, 0.086, 0.075, 0.14), false, 2.0)
-
-	func _dashed_rect(rect: Rect2, color: Color) -> void:
-		var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
-		for i in 4:
-			draw_dashed_line(corners[i], corners[(i + 1) % 4], color, 2.0, 6.0)
-
-
-func build_game() -> void:
+func build_world() -> void:
 	_cols = clampi(int(QuestionBank.as_number(game.get("cols"), 3)), 2, 8)
 	_rows = clampi(int(QuestionBank.as_number(game.get("rows"), 3)), 2, 8)
 	_points = int(QuestionBank.as_number(game.get("pointsPerCorrect"), 10))
-	_preview_seconds = maxi(1, int(QuestionBank.as_number(game.get("previewSeconds"), 3)))
-	_scatter_seconds = maxf(0.1, QuestionBank.as_number(game.get("scatterMs"), 760.0) / 1000.0)
-	_load_image()
-	_placed = []
-	_placed.resize(_cols * _rows)
-	_placed.fill(-1)
-	_tray_order = range(_cols * _rows)
-	_tray_order.shuffle()
-
-	# Uygulama düzeni: solda kalan yüksekliği kaplayan kare tahta, sağda genişliğin
-	# geri kalanını alan parça tepsisi.
-	_workspace = UI.hbox(14)
-	_workspace.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_workspace.offset_top = 8
-	_workspace.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage.add_child(_workspace)
-	_build_board()
-	_build_tray()
-	_scatter_layer = Control.new()
-	_scatter_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_scatter_layer.z_index = 6
-	UI.full_rect(_scatter_layer)
-	stage.add_child(_scatter_layer)
-	stage.resized.connect(_layout)
-	_layout.call_deferred()
-	_start_preview()
+	_preview = maxf(1.0, QuestionBank.as_number(game.get("previewSeconds"), 3))
+	_scatter = maxf(0.2, QuestionBank.as_number(game.get("scatterMs"), 760.0) / 1000.0)
+	_cell = SIDE / _cols
+	Look.apply(world, "room", {"shadow_distance": 34.0, "sun_rot": Vector3(-56, -34, 0)})
+	_build_desk()
+	_build_pieces()
+	hero = Hero.for_group(group_key)
+	world.add_child(hero)
+	hero.scale = Vector3.ONE * 1.6
+	hero.position = Vector3(-4.0, 0, 4.4)
+	hero.rotation.y = 0.35
+	cam.place(Vector3(0.5, 4.6, 14.2), Vector3(0.2, 1.9, 0), 36)
+	cam.sway = 0.08
 
 
-func _load_image() -> void:
-	var pool := Game.puzzle_image_pool(group_key)
-	var path: String = pool[randi() % pool.size()] if not pool.is_empty() else QuestionBank.PUZZLE_IMAGE_POOLS.A[0]
-	if path.begins_with("res://"):
-		_texture = load(path)
-	else:
-		var image := Image.load_from_file(path)
-		if image != null and not image.is_empty():
-			_texture = ImageTexture.create_from_image(image)
-	if _texture == null:
-		_texture = load(QuestionBank.PUZZLE_IMAGE_POOLS.A[0])
-	# Görsel kareye ortadan kırpılır (önizleme ve parçalar aynı kırpımı kullanır).
-	var image_size := _texture.get_size()
-	var side := minf(image_size.x, image_size.y)
-	_source = Rect2((image_size - Vector2(side, side)) * 0.5, Vector2(side, side))
+static func dress_desk(world: Node3D) -> void:
+	Decor.plane(world, Vector2(64, 30), Vector3(0, 0, 3.0), Decor.shader("stage_floor", {
+		"color_a": Color("#f4c184"), "color_b": Color("#ecb271"), "gap": Color("#c98a4e"), "plank": Vector2(2.6, 13.0), "gloss": 0.38,
+	}))
+	var rim := BoxMesh.new()
+	rim.size = Vector3(64, 0.5, 0.5)
+	Shapes.instance(world, rim, Decor.solid(Color("#d98f4c"), 0.4), Vector3(0, -0.13, -12.1))
+	var wall := MeshInstance3D.new()
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2(90, 40)
+	wall.mesh = sheet
+	wall.material_override = Decor.shader("wallpaper", {"dado": -30.0, "stripe_width": 2.6})
+	wall.position = Vector3(0, 8, -17.0)
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(wall)
+	Decor.put(world, "room_window", Vector3(-9.5, 6.6, -16.9), 0, 3.0)
+	Decor.put(world, "wall_shelf", Vector3(10.6, 6.0, -16.9), 0, 2.7)
+	Decor.put(world, "desk_lamp", Vector3(6.6, 0, -6.8), -30, 2.5)
+	Decor.put(world, "plant_pot", Vector3(-8.6, 0, -7.6), 0, 2.1)
+	Decor.put(world, "book_stack", Vector3(-12.0, 0, -4.6), 16, 2.6)
+	Decor.put(world, "toy_rocket", Vector3(11.6, 0, -5.4), -10, 2.0)
 
 
-func columns() -> int:
-	return _cols
+func _build_desk() -> void:
+	dress_desk(world)
+	Decor.put(world, "mug", Vector3(3.2, 0, -5.0), 24, 1.15)
+	Decor.put(world, "paint_set", Vector3(9.6, 0, -0.6), 74, 1.7)
+	Decor.put(world, "crayons", Vector3(-9.8, 0.16, 0.6), 60, 1.6)
+	Decor.put(world, "ruler", Vector3(-9.6, 0.02, 4.4), 74, 1.5)
+	Decor.put(world, "puzzle_frame", Vector3.ZERO)
+	# Parçaların bekleyeceği iki keçe altlık
+	for side: float in [-1.0, 1.0]:
+		var felt := Shapes.instance(world, Shapes.slab(Shapes.rounded(3.86, 6.9, 0.5), 0.05, 0.015), Assets.tinted("matte", Color("#ffe9c4") if side < 0 else Color("#cdeeff")), Vector3(5.62 * side, 0.02, 0))
+		felt.rotation.x = -PI * 0.5
+	Fx.ambient(world, Vector3(0, 3, 0), Vector3(8, 2, 5), 22, 0.07, Color("#fff6d0"))
 
 
-func row_count() -> int:
-	return _rows
+func _build_pieces() -> void:
+	var texture := Jigsaw.load_picture(group_key)
+	var face := Jigsaw.picture_material(texture)
+	var edge := Assets.tinted("matte", Color("#f0d6ae"))
+	var shapes := Jigsaw.outlines(_cols, _rows, _cell, randi())
+	var guide := Decor.solid(Color("#5fc0d6"), 0.9)
+	guide.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for y in _rows:
+		for x in _cols:
+			var piece := Piece.new()
+			piece.index = y * _cols + x
+			piece.outline = shapes[piece.index]
+			piece.slot = Vector3((x + 0.5) * _cell - SIDE * 0.5, FLOOR + DEPTH * 0.5, (y + 0.5) * _cell - SIDE * 0.5)
+			piece.node = Node3D.new()
+			world.add_child(piece.node)
+			piece.body = Jigsaw.piece(piece.outline, x, y, _cols, _rows, _cell, DEPTH, face, edge)
+			piece.body.rotation.x = -PI * 0.5
+			piece.node.add_child(piece.body)
+			piece.node.visible = false
+			_pieces.append(piece)
+			_add_guide(piece, guide)
+	_left = _pieces.size()
+	_glow_paint = StandardMaterial3D.new()
+	_glow_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_glow_paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_glow_paint.albedo_color = Color(1, 1, 1, 0.0)
+	_slot_glow = MeshInstance3D.new()
+	_slot_glow.material_override = _glow_paint
+	_slot_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var quad := PlaneMesh.new()
+	quad.size = Vector2(_cell, _cell) * 0.96
+	_slot_glow.mesh = quad
+	world.add_child(_slot_glow)
+	_plan_trays()
 
 
-func placed_piece(slot: int) -> int:
-	return int(_placed[slot])
-
-
-## Parçanın görsel bölgesini, 3px çerçevenin içine çizer.
-func draw_piece(canvas: CanvasItem, piece_id: int, rect: Rect2) -> void:
-	var col := piece_id % _cols
-	@warning_ignore("integer_division")
-	var row := piece_id / _cols
-	var cell := Vector2(_source.size.x / _cols, _source.size.y / _rows)
-	var region := Rect2(_source.position + Vector2(col, row) * cell, cell)
-	canvas.draw_texture_rect_region(_texture, rect.grow(-PIECE_BORDER), region)
-	canvas.draw_rect(rect.grow(-PIECE_BORDER * 0.5), PIECE_BORDER_COLOR, false, PIECE_BORDER)
-
-
-func _build_board() -> void:
-	_board_panel = PanelContainer.new()
-	var style := InkBox.make(Color(1.0, 0.953, 0.875, 0.5), 5.0, 8.0, Vector2.ZERO)
-	style.shadow_color = Color(0.169, 0.086, 0.075, 0.2)
-	_board_panel.add_theme_stylebox_override("panel", style)
-	_board_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_board_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_workspace.add_child(_board_panel)
-	var holder := Control.new()
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.clip_contents = true
-	_board_panel.add_child(holder)
-	_board = PuzzleBoard.new()
-	_board.game = self
-	UI.full_rect(_board)
-	holder.add_child(_board)
-
-	# Önizleme: tam görsel ve kırmızı geri sayım kutusu
-	_preview = Control.new()
-	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UI.full_rect(_preview)
-	holder.add_child(_preview)
-	var picture := TextureRect.new()
-	var atlas := AtlasTexture.new()
-	atlas.atlas = _texture
-	atlas.region = _source
-	picture.texture = atlas
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_SCALE
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UI.full_rect(picture)
-	_preview.add_child(picture)
-	var chip := PanelContainer.new()
-	var chip_style := InkBox.make(Color(0.843, 0.176, 0.176, 0.9), 6.0, 0.0, Vector2.ZERO)
-	chip.add_theme_stylebox_override("panel", chip_style)
-	chip.custom_minimum_size = Vector2(108, 108)
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var vw := get_viewport_rect().size.x
-	_countdown_label = UI.label(str(_preview_seconds), clampf(vw * 0.08, 51.2, 92.8), Pal.FG)
-	_countdown_label.add_theme_color_override("font_shadow_color", Color(0.169, 0.086, 0.075, 0.4))
-	_countdown_label.add_theme_constant_override("shadow_offset_x", 4)
-	_countdown_label.add_theme_constant_override("shadow_offset_y", 4)
-	chip.add_child(_countdown_label)
-	UI.center_in(_preview, chip)
-
-
-func _build_tray() -> void:
-	_tray_panel = PanelContainer.new()
-	var style := InkBox.make(Color(1.0, 0.953, 0.875, 0.55), 5.0, 7.0, Vector2(TRAY_PAD, TRAY_PAD))
-	style.shadow_color = Color(0.169, 0.086, 0.075, 0.18)
-	_tray_panel.add_theme_stylebox_override("panel", style)
-	_tray_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tray_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_tray_panel.z_index = 2
-	_workspace.add_child(_tray_panel)
-	var column := UI.vbox(TRAY_HEADER_GAP)
-	_tray_panel.add_child(column)
-	# Tepsi başlığı: kalan parça sayısı ve sıfırlama butonu
-	_tray_header = UI.hbox(12)
-	column.add_child(_tray_header)
-	_tray_count_label = UI.label("", 27.2, Pal.INK, HORIZONTAL_ALIGNMENT_LEFT)
-	_tray_count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tray_header.add_child(_tray_count_label)
-	var reset := make_reset_button()
-	reset.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_tray_header.add_child(reset)
-	_tray_scroll = ScrollContainer.new()
-	_tray_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_tray_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(_tray_scroll)
-	var centered := UI.hbox(0, BoxContainer.ALIGNMENT_CENTER)
-	centered.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	centered.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tray_scroll.add_child(centered)
-	_tray_grid = GridContainer.new()
-	_tray_grid.columns = 3
-	_tray_grid.add_theme_constant_override("h_separation", TRAY_GAP)
-	_tray_grid.add_theme_constant_override("v_separation", TRAY_GAP)
-	_tray_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	centered.add_child(_tray_grid)
-	for piece_id in _tray_order:
-		var piece := TrayPiece.new()
-		piece.game = self
-		piece.piece_id = int(piece_id)
-		piece.modulate.a = 0.0
-		_tray_grid.add_child(piece)
-		_tray_pieces[int(piece_id)] = piece
-	_update_tray_count()
-
-
-func _update_tray_count() -> void:
-	_tray_count_label.text = "Kalan parça: %d" % _tray_pieces.size()
-
-
-func _layout() -> void:
-	# Kare tahta, sahnenin kalan yüksekliğini kaplar (genişliğin en çok %58'i).
-	var board_size := floorf(minf(stage.size.y - 18.0, stage.size.x * 0.58))
-	board_size = maxf(240.0, board_size)
-	_board_panel.custom_minimum_size = Vector2(board_size, board_size)
-	# Tepsi sağdaki genişliğin tamamını ve tahtayla aynı yüksekliği alır.
-	var tray_width := maxf(260.0, stage.size.x - board_size - 14.0)
-	_tray_panel.custom_minimum_size = Vector2(tray_width, board_size)
-	var frame := 2.0 * (5.0 + TRAY_PAD)
-	var inner := Vector2(tray_width - frame,
-		board_size - frame - _tray_header.get_combined_minimum_size().y - TRAY_HEADER_GAP)
-	var piece_size := _tray_piece_size(inner)
-	for piece in _tray_pieces.values():
-		piece.custom_minimum_size = piece_size
-	_tray_scroll.custom_minimum_size.y = maxf(0.0, inner.y)
-	var waiting := _phase == "idle" or _phase == "preview"
-	_tray_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if waiting else ScrollContainer.SCROLL_MODE_AUTO
-
-
-## Tüm parçaların tepsiye kaydırma gerekmeden sığacağı en büyük parça boyunu ve sütun
-## sayısını seçer. Parçalar görseldeki oranlarını korur; boy, tahtadaki yuvayı geçmez.
-func _tray_piece_size(inner: Vector2) -> Vector2:
-	var count := _cols * _rows
-	var aspect := float(_rows) / float(_cols)
-	var slot_width := _board_panel.custom_minimum_size.x / _cols
-	var best_width := 0.0
-	var best_cols := 1
-	for tray_cols in range(1, count + 1):
-		var tray_rows := ceili(float(count) / tray_cols)
-		var by_width := (inner.x - TRAY_GAP * (tray_cols - 1)) / tray_cols
-		var by_height := (inner.y - TRAY_GAP * (tray_rows - 1)) / tray_rows * aspect
-		var width := minf(by_width, by_height)
-		if width >= best_width:
-			best_width = width
-			best_cols = tray_cols
-	best_width = floorf(clampf(minf(best_width, slot_width), 48.0, 400.0))
-	_tray_grid.columns = best_cols
-	return Vector2(best_width, floorf(best_width / aspect))
-
-
-# ---------------------------------------------------------------------------
-# Akış: önizleme → saçılma → oyun → tamamlandı
-# ---------------------------------------------------------------------------
-
-func _start_preview() -> void:
-	_phase = "preview"
-	_countdown = _preview_seconds
-	_countdown_label.text = str(_countdown)
-	_preview.visible = true
-	# Önizlemede tepsi soluk görünür (web: opacity .42); başlık ve sıfırlama butonu net kalır.
-	_tray_panel.self_modulate.a = 0.42
-	_tray_scroll.modulate.a = 0.42
-	_layout()
-	var ticker := Timer.new()
-	ticker.wait_time = 1.0
-	add_child(ticker)
-	ticker.timeout.connect(func() -> void:
-		_countdown = maxi(1, _countdown - 1)
-		_countdown_label.text = str(_countdown)
-	)
-	ticker.start()
-	after(float(_preview_seconds), func() -> void:
-		ticker.queue_free()
-		_start_scatter()
-	)
-
-
-func _start_scatter() -> void:
-	_phase = "scatter"
-	_preview.visible = false
-	_tray_panel.self_modulate.a = 1.0
-	_tray_scroll.modulate.a = 1.0
-	_layout()
-	var board_rect := _board.get_global_rect()
-	var cell := Vector2(board_rect.size.x / _cols, board_rect.size.y / _rows)
-	var origin := _scatter_layer.get_global_rect().position
-	var flights: Array = []
-	for piece_id in _tray_order:
-		var target: TrayPiece = _tray_pieces[int(piece_id)]
-		var target_rect := target.get_global_rect()
-		var piece_size := target_rect.size
-		var col := int(piece_id) % _cols
-		@warning_ignore("integer_division")
-		var row := int(piece_id) / _cols
-		var start := board_rect.position + Vector2(col, row) * cell + (cell - piece_size) * 0.5
-		var flying := PieceView.new()
-		flying.game = self
-		flying.piece_id = int(piece_id)
-		flying.size = piece_size
-		flying.pivot_offset = piece_size * 0.5
-		flying.position = start - origin
-		_scatter_layer.add_child(flying)
-		flights.append([flying, start - origin, target_rect.position - origin, deg_to_rad(randf_range(-6.0, 6.0))])
-	var tween := create_tween()
-	tween.tween_method(func(t: float) -> void:
-		var k := UI.cubic_bezier(t, 0.2, 0.86, 0.24, 1.0)
-		for flight in flights:
-			var node: PieceView = flight[0]
-			node.position = (flight[1] as Vector2).lerp(flight[2], k)
-			node.rotation = float(flight[3]) * k
-	, 0.0, 1.0, _scatter_seconds)
-	tween.tween_callback(func() -> void:
-		for flight in flights:
-			flight[0].queue_free()
-		for piece in _tray_pieces.values():
-			piece.modulate.a = 1.0
-		_phase = "play"
-	)
-
-
-func start_drag(piece_id: int, source: TrayPiece, pointer: Vector2) -> bool:
-	if _phase != "play" or not is_turn_active() or not _drag.is_empty():
-		return false
-	var rect := source.get_global_rect()
-	_drag = {"id": piece_id, "offset": pointer - rect.position, "source": source}
-	source.set_dragging(true)
-	_drag_node = PieceView.new()
-	_drag_node.game = self
-	_drag_node.piece_id = piece_id
-	_drag_node.size = rect.size
-	_drag_node.shadow = Vector2(12, 12)
-	_drag_node.shadow_alpha = 0.28
-	_drag_node.z_index = 30
-	_drag_node.top_level = true
-	add_child(_drag_node)
-	_drag_node.global_position = pointer - _drag.offset
-	return true
-
-
-## Sürükleme sırasında fare tüm ekranda izlenir (web: pointer capture).
-func _input(event: InputEvent) -> void:
-	if _drag.is_empty():
-		return
-	if event is InputEventMouseMotion:
-		_drag_node.global_position = event.global_position - _drag.offset
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
-		var pointer: Vector2 = event.global_position
-		var piece_id := int(_drag.id)
-		var source: TrayPiece = _drag.source
-		_end_drag()
-		if is_instance_valid(source):
-			source.set_dragging(false)
-		_try_place(piece_id, pointer)
-
-
-func _end_drag() -> void:
-	if is_instance_valid(_drag_node):
-		_drag_node.queue_free()
-	_drag_node = null
-	_drag = {}
-
-
-func _try_place(piece_id: int, pointer: Vector2) -> void:
-	if _phase != "play":
-		return
-	var board_rect := _board.get_global_rect()
-	if not board_rect.has_point(pointer):
-		return
-	var cell := Vector2(board_rect.size.x / _cols, board_rect.size.y / _rows)
-	var col := clampi(int((pointer.x - board_rect.position.x) / cell.x), 0, _cols - 1)
-	var row := clampi(int((pointer.y - board_rect.position.y) / cell.y), 0, _rows - 1)
-	var slot := row * _cols + col
-	if slot != piece_id or int(_placed[slot]) >= 0:
-		return
-	_placed[slot] = piece_id
-	var tray_piece: TrayPiece = _tray_pieces.get(piece_id)
-	if tray_piece:
-		_tray_pieces.erase(piece_id)
-		_tray_grid.remove_child(tray_piece)
-		tray_piece.queue_free()
-		_update_tray_count()
-	_board.queue_redraw()
-	UI.burst(_board, Vector2(col + 0.5, row + 0.5) * cell)
-	Game.add_score(_points)
-	if not _placed.has(-1):
-		_phase = "complete"
-		complete_turn()
-
-
-## Ekran görüntüsü/deneme yardımcısı: bir parçayı doğrudan yerleştirir.
-func _debug_place(count: int = 1) -> void:
+## Boş yuvanın ince çizgisi.
+func _add_guide(piece: Piece, paint: Material) -> void:
+	var lines := ImmediateMesh.new()
+	lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES, paint)
+	var count := piece.outline.size()
 	for i in count:
-		for slot in _placed.size():
-			if int(_placed[slot]) < 0 and _phase == "play":
-				var rect := _board.get_global_rect()
-				var cell := Vector2(rect.size.x / _cols, rect.size.y / _rows)
-				@warning_ignore("integer_division")
-				_try_place(slot, rect.position + Vector2(slot % _cols + 0.5, slot / _cols + 0.5) * cell)
-				break
+		var a := piece.outline[i]
+		var b := piece.outline[(i + 1) % count]
+		var n := (b - a).orthogonal().normalized() * 0.018
+		for p: Vector2 in [a - n, b - n, b + n, a - n, b + n, a + n]:
+			lines.surface_add_vertex(Vector3(p.x, 0, -p.y))
+	lines.surface_end()
+	var node := MeshInstance3D.new()
+	node.mesh = lines
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(node)
+	node.position = Vector3(piece.slot.x, FLOOR + 0.004, piece.slot.z)
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 
-## Deneme yardımcısı: tepsi parçalarının ve yuvaların ekran merkezlerini yazdırır.
-func _debug_print_tray() -> void:
-	for piece_id in _tray_pieces:
-		var piece: TrayPiece = _tray_pieces[piece_id]
-		var rect := _board.get_global_rect()
-		var cell := Vector2(rect.size.x / _cols, rect.size.y / _rows)
-		@warning_ignore("integer_division")
-		var slot := rect.position + Vector2(int(piece_id) % _cols + 0.5, int(piece_id) / _cols + 0.5) * cell
-		print("piece %d tray=%s slot=%s" % [piece_id, piece.get_global_rect().get_center().round(), slot.round()])
+## Parçaların iki yandaki yerleri: karışık sırada, hafif dönük.
+func _plan_trays() -> void:
+	var order := range(_pieces.size())
+	order.shuffle()
+	var per_side := ceili(_pieces.size() * 0.5)
+	var columns := 2 if _cols <= 4 else 3
+	var lines := ceili(float(per_side) / columns)
+	var room := Vector2(3.7, 6.7)
+	_tray_size = clampf(minf(room.x / columns, room.y / lines) / (_cell * 1.34), 0.5, 0.95)
+	for i in order.size():
+		var piece: Piece = _pieces[order[i]]
+		var side := -1.0 if i < per_side else 1.0
+		var k := i % per_side
+		var column := k % columns
+		var line := int(float(k) / columns)
+		piece.home = Vector3(
+			side * 5.62 + ((column + 0.5) / columns - 0.5) * room.x + randf_range(-0.05, 0.05),
+			0.06 + DEPTH * 0.5 * _tray_size,
+			((line + 0.5) / lines - 0.5) * room.y + (0.16 if column % 2 else -0.16))
+		piece.turn = deg_to_rad(randf_range(-9, 9))
+
+
+# ---------------------------------------------------------------------------
+# Tur
+# ---------------------------------------------------------------------------
+
+func go_to_play_view(seconds: float) -> void:
+	var tilt := deg_to_rad(VIEW_TILT)
+	cam.glide(VIEW_AIM + Vector3(0, sin(tilt), cos(tilt)) * VIEW_FAR, VIEW_AIM, seconds + 0.5, 30)
+	after(0.3, func() -> void:
+		Sound.play_sfx("hop")
+		hero.hop_to(HERO_SPOT, 3.0, 0.8, Vector3(0.3, 0, 1))
+		hero.create_tween().tween_property(hero, "scale", Vector3.ONE * 1.15, 0.8)
+	)
+	# Parçalar havadan süzülüp resmi kurar.
+	for piece in _pieces:
+		after(0.35 + 1.35 * piece.index / _pieces.size(), _fly_in.bind(piece))
+
+
+func _fly_in(piece: Piece) -> void:
+	piece.node.visible = true
+	var from := piece.slot * Vector3(2.2, 0, 1.4) + Vector3(randf_range(-2, 2), 7.0, 3.0)
+	var spin := randf_range(-2.5, 2.5)
+	var tween := piece.node.create_tween()
+	tween.tween_method(func(t: float) -> void:
+		piece.node.position = from.lerp(piece.slot, t)
+		piece.node.rotation = Vector3((1.0 - t) * 1.6, (1.0 - t) * spin, 0)
+	, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if piece.index % 2 == 0:
+		Sound.play_sfx("pick", 0.9 + 0.02 * piece.index, -8.0)
+
+
+func start_play() -> void:
+	_prompt = Prompt.new()
+	_prompt.top = 986.0
+	play_ui.add_child(_prompt)
+	_phase = "preview"
+	hero.play_once(&"think", _preview)
+	for i in ceili(_preview):
+		after(float(i), func() -> void:
+			if _phase == "preview":
+				_prompt.say("Resme iyi bak! %d" % (ceili(_preview) - i), "yellow", "", 46)
+				Sound.play_sfx("tick")
+		)
+	after(_preview, _scatter_pieces)
+
+
+func _scatter_pieces() -> void:
+	if state != State.PLAYING:
+		return
+	_phase = "scatter"
+	_prompt.say("")
+	Sound.play_sfx("whoosh")
+	hero.mood("wow", 1.4)
+	for piece in _pieces:
+		var from := piece.slot
+		var swirl := randf_range(-1.0, 1.0) * PI
+		var tween := piece.node.create_tween()
+		tween.tween_interval(randf() * 0.12)
+		tween.tween_method(func(t: float) -> void:
+			piece.node.position = from.lerp(piece.home, t) + Vector3(0, 7.0 * t * (1.0 - t), 0)
+			piece.node.rotation.y = lerpf(0.0, piece.turn, t) + swirl * sin(t * PI) * 0.6
+			piece.size = lerpf(1.0, _tray_size, t)
+			piece.node.scale = Vector3.ONE * piece.size
+		, 0.0, 1.0, _scatter).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	after(_scatter + 0.14, func() -> void:
+		if state != State.PLAYING:
+			return
+		_phase = "play"
+		Sound.play_sfx("drop")
+		_show_count()
+	)
+
+
+func _show_count() -> void:
+	var row := Toy.hbox(12)
+	row.add_child(Toy.icon("g_puzzle", 70))
+	_count_label = Toy.title("%d parça kaldı" % _left, 42, Color.WHITE, Pal.INK, 0.22)
+	row.add_child(_count_label)
+	_count_card = Toy.card(row, "teal", Vector2(26, -8), {"radius": 40.0, "depth": 9.0, "border": 5.0})
+	play_ui.add_child(_count_card)
+	_count_card.size = _count_card.get_combined_minimum_size()
+	_count_card.position = Vector2((play_ui.size.x - _count_card.size.x) * 0.5, play_ui.size.y - _count_card.size.y - 10)
+	Toy.pop_in(_count_card, 0.05)
+
+
+func stop_play() -> void:
+	_phase = "over"
+	_release_hold()
+	_prompt.say("")
+	_set_hover(null)
+	if _count_card != null:
+		Toy.pop_out(_count_card)
+	if _left > 0:
+		for piece in _pieces:
+			if not piece.placed:
+				_settle(piece, 0.5)
+	cam.glide(Vector3(-0.6, 5.6, 9.6), Vector3(-0.8, 0.9, -1.6), 1.1, 34)
+	hero.face_direction(Vector3(0.15, 0, 1))
+
+
+## Parçayı yerine uçurup oturtur.
+func _settle(piece: Piece, seconds: float) -> void:
+	piece.placed = true
+	var from := piece.node.position
+	var turn := wrapf(piece.node.rotation.y, -PI, PI)
+	var small := piece.node.scale.x
+	var tween := piece.node.create_tween()
+	tween.tween_method(func(t: float) -> void:
+		piece.node.position = from.lerp(piece.slot, t) + Vector3(0, 1.2 * sin(t * PI) * minf(1.0, seconds * 2.0), 0)
+		piece.node.rotation = Vector3(0, turn * (1.0 - t), 0)
+		piece.node.scale = Vector3.ONE * lerpf(small, 1.0, t)
+	, 0.0, 1.0, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+# ---------------------------------------------------------------------------
+# Tutma ve bırakma
+# ---------------------------------------------------------------------------
+
+func _piece_at(point: Vector2) -> Piece:
+	var hit: Variant = cam.on_ground(point, 0.16)
+	if hit == null:
+		return null
+	var best: Piece = null
+	var best_far := INF
+	for piece in _pieces:
+		if piece.placed:
+			continue
+		var local := piece.node.to_local(hit)
+		var flat := Vector2(local.x, -local.z)
+		var far := flat.length()
+		if (Geometry2D.is_point_in_polygon(flat, piece.outline) or far < _cell * 0.5) and far < best_far:
+			best = piece
+			best_far = far
+	return best
+
+
+func play_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		if _held != null:
+			_drag_to(event.position)
+		else:
+			_set_hover(_piece_at(event.position) if _phase == "play" else null)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and _held == null and _phase == "play" and playing():
+			var piece := _piece_at(event.position)
+			if piece != null:
+				_grab(piece, event.position)
+		elif not event.pressed and _held != null:
+			_drop(event.position)
+
+
+func _grab(piece: Piece, point: Vector2) -> void:
+	_held = piece
+	_set_hover(null)
+	Sound.play_sfx("pick")
+	var hit: Variant = cam.on_ground(point, HELD)
+	_hold_offset = Vector3.ZERO
+	if hit != null:
+		_hold_offset = (piece.node.position - (hit as Vector3)) * Vector3(1, 0, 1) * 0.5
+	_drag_to(point)
+	Input.set_default_cursor_shape(Input.CURSOR_DRAG)
+
+
+func _drag_to(point: Vector2) -> void:
+	var hit: Variant = cam.on_ground(point, HELD)
+	if hit == null:
+		return
+	var goal := (hit as Vector3) + _hold_offset
+	_held.home = Vector3(clampf(goal.x, -8.0, 8.0), HELD, clampf(goal.z, -3.9, 4.0))
+
+
+func _slot_at(at: Vector3) -> int:
+	if absf(at.x) > SIDE * 0.5 or absf(at.z) > SIDE * 0.5:
+		return -1
+	return clampi(int((at.z + SIDE * 0.5) / _cell), 0, _rows - 1) * _cols + clampi(int((at.x + SIDE * 0.5) / _cell), 0, _cols - 1)
+
+
+func _drop(point: Vector2) -> void:
+	var piece := _held
+	_held = null
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	var under: Variant = cam.on_ground(point, FLOOR + DEPTH)
+	var near := Vector2(piece.node.position.x - piece.slot.x, piece.node.position.z - piece.slot.z).length() < _cell * 0.45
+	var on_slot := under != null and _slot_at(under) == piece.index
+	if playing() and (near or on_slot):
+		_fit(piece)
+		return
+	var over_board := absf(piece.node.position.x) < SIDE * 0.5 + _cell * 0.4 and absf(piece.node.position.z) < SIDE * 0.5 + 0.5
+	if over_board:
+		# Yanlış yuva: parça yandaki altlığa geri sıçrar.
+		Sound.play_sfx("boing", 0.9, -5.0)
+		piece.home = Vector3((-1.0 if piece.node.position.x < 0.0 else 1.0) * randf_range(4.9, 6.3), 0, clampf(piece.node.position.z + randf_range(-0.6, 0.6), -2.6, 2.6))
+	else:
+		Sound.play_sfx("drop", 1.2, -8.0)
+		piece.home = piece.node.position
+	piece.home.y = 0.06 + DEPTH * 0.5 * _tray_size + 0.012 * (_pieces.size() - _left + piece.index % 5)
+
+
+func _release_hold() -> void:
+	if _held != null:
+		_held.home.y = 0.1
+		_held = null
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+func _fit(piece: Piece) -> void:
+	_settle(piece, 0.16)
+	_left -= 1
+	_count_label.text = "%d parça kaldı" % _left
+	Toy.bump(_count_card, 1.14, 0.35)
+	var before := Game.group_score(group_key)
+	Game.add_score(_points)
+	pop_points(Game.group_score(group_key) - before, piece.slot + Vector3(0, 0.6, 0))
+	hero.play_once(&"cheer", 0.9)
+	hero.mood("happy", 1.4)
+	after(0.16, func() -> void:
+		Sound.play_sfx("snap")
+		Fx.stars(world, piece.slot + Vector3(0, 0.3, 0), 14, 4.2, 0.22)
+		Fx.ring(world, piece.slot + Vector3(0, 0.25, 0), _cell * 0.95, Color("#fff3b0"), 0.5, true)
+	)
+	if _left <= 0:
+		_phase = "complete"
+		Toy.pop_out(_count_card)
+		after(0.35, _celebrate)
+
+
+## Bitince resim dalga dalga kabarır.
+func _celebrate() -> void:
+	if state != State.PLAYING:
+		return
+	_prompt.say("Resim tamamlandı!", "green", "check", 46)
+	Sound.play_sfx("tada")
+	hero.play(&"dance")
+	Fx.confetti(world, Vector3(0, 0.6, 0), 130, 9.0, 0.22)
+	for piece in _pieces:
+		after(0.05 * (piece.index % _cols + int(float(piece.index) / _cols)), func() -> void:
+			var tween := piece.node.create_tween()
+			tween.tween_property(piece.node, "position:y", piece.slot.y + 0.45, 0.16).set_ease(Tween.EASE_OUT)
+			tween.tween_property(piece.node, "position:y", piece.slot.y, 0.32).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		)
+	after(1.5, complete_turn)
+
+
+func _set_hover(piece: Piece) -> void:
+	if piece == _hovered:
+		return
+	_hovered = piece
+	if piece != null:
+		Sound.play_sfx("hover")
+	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if piece != null else Input.CURSOR_ARROW)
+
+
+func _exit_tree() -> void:
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+# ---------------------------------------------------------------------------
+# Hareket
+# ---------------------------------------------------------------------------
+
+func ambient(delta: float) -> void:
+	_time += delta
+	var glow := 0.0
+	if _phase == "play" or _phase == "over":
+		for piece in _pieces:
+			if not piece.placed:
+				_move_piece(piece, delta)
+	if _held != null:
+		var slot := _slot_at(_held.node.position)
+		if slot >= 0 and not _pieces[slot].placed:
+			glow = 0.30 + 0.08 * sin(_time * 8.0)
+			_slot_glow.position = Vector3(_pieces[slot].slot.x, FLOOR + 0.012, _pieces[slot].slot.z)
+	_glow_paint.albedo_color.a = lerpf(_glow_paint.albedo_color.a, glow, 1.0 - exp(-delta * 14.0))
+	_slot_glow.visible = _glow_paint.albedo_color.a > 0.01
+
+
+func _move_piece(piece: Piece, delta: float) -> void:
+	var held := piece == _held
+	var before := piece.node.position
+	piece.hover = move_toward(piece.hover, 1.0 if piece == _hovered else 0.0, delta * 7.0)
+	var goal := piece.home + Vector3(0, 0.22 * piece.hover, 0)
+	piece.node.position = before.lerp(goal, 1.0 - exp(-delta * (22.0 if held else 11.0)))
+	piece.size = lerpf(piece.size, 1.04 if held else _tray_size * (1.0 + 0.07 * piece.hover), 1.0 - exp(-delta * 13.0))
+	piece.node.scale = Vector3.ONE * piece.size
+	var lean := Vector3.ZERO
+	if held:
+		# Tutulan parça gidiş yönüne göre yatar.
+		var speed := (piece.node.position - before) / maxf(delta, 0.001)
+		_hold_speed = _hold_speed.lerp(speed, 1.0 - exp(-delta * 9.0))
+		lean = Vector3(clampf(_hold_speed.z * 0.022, -0.3, 0.3), 0, clampf(-_hold_speed.x * 0.022, -0.3, 0.3))
+	var turn := 0.0 if held else piece.turn
+	piece.node.rotation = Vector3(lerpf(piece.node.rotation.x, lean.x, 0.25), lerp_angle(piece.node.rotation.y, turn, 1.0 - exp(-delta * 12.0)), lerpf(piece.node.rotation.z, lean.z, 0.25))
+
+
+## Deneme aracı: sıradaki parçayı yerine oturtur (ya da yanlış yere bırakır).
+func test_answer(good: bool) -> void:
+	for piece in _pieces:
+		if piece.placed:
+			continue
+		if good:
+			_fit(piece)
+		else:
+			piece.node.position = Vector3(0, HELD, 0) if piece.slot.length() > 1.0 else Vector3(2, HELD, 2)
+			_held = piece
+			_drop(Vector2(-100, -100))
+		return

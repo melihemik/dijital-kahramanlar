@@ -141,6 +141,19 @@ func tinted(kind: String, color: Color) -> Material:
 	return _tinted[key]
 
 
+## Kendi renginde hafifçe ışıyan kopya (balon, kart, işaret gibi öne çıkması gerekenler).
+func glowing(kind: String, color: Color, strength: float = 0.25) -> StandardMaterial3D:
+	var key := "%s*%s*%.2f" % [kind, color.to_html(), strength]
+	if not _tinted.has(key):
+		var copy := material(kind).duplicate() as StandardMaterial3D
+		copy.albedo_color = color
+		copy.emission_enabled = true
+		copy.emission = color
+		copy.emission_energy_multiplier = strength
+		_tinted[key] = copy
+	return _tinted[key]
+
+
 ## Bir modelin bütün parçalarını (ya da yalnızca verilen türdeki yüzeyleri) boyar.
 func tint_model(root: Node, color: Color, only_kind: String = "") -> void:
 	for node in _mesh_nodes(root):
@@ -148,6 +161,12 @@ func tint_model(root: Node, color: Color, only_kind: String = "") -> void:
 			var kind := kind_of(node.mesh.surface_get_material(surface))
 			if only_kind == "" or kind == only_kind:
 				node.set_surface_override_material(surface, tinted(kind, color))
+
+
+func glow_model(root: Node, color: Color, strength: float = 0.25) -> void:
+	for node in _mesh_nodes(root):
+		for surface in node.mesh.get_surface_count():
+			node.set_surface_override_material(surface, glowing(kind_of(node.mesh.surface_get_material(surface)), color, strength))
 
 
 func kind_of(value: Material) -> String:
