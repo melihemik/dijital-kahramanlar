@@ -165,6 +165,7 @@ var _swiped := false
 
 
 func setup() -> void:
+	follows_finger = true
 	goal = 54.0 + 6.0 * skill
 	time_limit = 80.0
 	_step = 0.225 - 0.008 * skill
@@ -788,8 +789,9 @@ func drag(_id: int, at: Vector2) -> void:
 
 
 func release(_id: int, at: Vector2) -> void:
+	var tapped := not _swiped and _swipe_from != Vector2.INF and at != Vector2.INF
 	_swipe_from = Vector2.INF
-	if _swiped:
+	if not tapped:
 		return
 	var hit: Variant = cam.on_ground(at, 0.3)
 	if hit != null:

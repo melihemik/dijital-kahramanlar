@@ -5,6 +5,7 @@ extends SceneTree
 ##   part=flow | part=games      yalnız ekranlar arası akış ya da yalnız oyunlar
 ##   games=maze,dance            yalnız bu oyunlar
 ##   levels=1,5                  yalnız bu zorluklar
+##   seed=12                     başka bir rastgelelik
 
 const FPS := 30.0
 const SAVE := "user://deneme_ilerleme.json"
@@ -63,6 +64,7 @@ func _run() -> void:
 		var parts := argument.split("=", true, 1)
 		if parts.size() == 2:
 			options[parts[0]] = parts[1]
+	seed(int(options.get("seed", "7")))
 	change_scene_to_file("res://scenes/main.tscn")
 	await process_frame
 	await process_frame
@@ -138,20 +140,28 @@ func _screen() -> Node:
 	return main.get("screen")
 
 
+func _of_kind(from: Node, kind: String) -> Array[Node]:
+	return from.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node.get_script() != null and _name_of(node) == kind)
+
+
 func _name_of(node: Node) -> String:
 	return node.get_script().get_global_name() if node != null else ""
 
 
-## Yazısına ya da adına göre görünen düğmeye basar.
-func _press(text: String, from: Node = root) -> bool:
+## Yazısına ya da adına göre görünen düğmeye parmakla dokunur.
+func _press(text: String, from: Node = root, finger: int = 0) -> bool:
 	for node in from.find_children("*", "BaseButton", true, false):
 		var button := node as BaseButton
 		if not button.is_visible_in_tree() or button.disabled:
 			continue
 		var label: Variant = button.get("label")
 		if button.name == text or (label is Label and (label as Label).text == text):
-			button.pressed.emit()
-			return true
+			var heard := [false]
+			button.pressed.connect(func() -> void: heard[0] = true, CONNECT_ONE_SHOT)
+			var at := button.get_global_transform_with_canvas() * (button.size * 0.5)
+			for down: bool in [true, false]:
+				_send_touch(finger, at, down)
+			return check(heard[0], "düğme dokunuşu duymadı: " + text)
 	return check(false, "düğme bulunamadı: " + text)
 
 
@@ -161,13 +171,44 @@ func _arrive(place: String, what: String) -> bool:
 
 func _touch(at: Vector2) -> void:
 	for down: bool in [true, false]:
-		var event := InputEventScreenTouch.new()
-		event.index = 0
-		event.position = root.get_final_transform() * at
-		event.pressed = down
-		Input.parse_input_event(event)
+		_send_touch(0, at, down)
 		await process_frame
 		await process_frame
+
+
+## Tableti tutan baş parmak kenarda titrerken öteki elin parmağı kaydırır.
+func _swipe(from: Vector2, to: Vector2) -> void:
+	var thumb := Vector2(46, 560)
+	_send_touch(0, thumb, true)
+	await _wait(0.6)
+	_send_touch(1, from, true)
+	for i in 8:
+		await process_frame
+		_send_drag(0, thumb + Vector2(3.0 * (i % 3), -2.0 * (i % 2)), Vector2(3, -2))
+		_send_drag(1, from.lerp(to, (i + 1) / 8.0), (to - from) / 8.0)
+	await process_frame
+	_send_touch(1, to, false)
+	await _wait(0.2)
+	_send_touch(0, thumb, false)
+	await _wait(1.0)
+
+
+func _send_drag(finger: int, at: Vector2, by: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = finger
+	event.position = root.get_final_transform() * at
+	event.relative = root.get_final_transform().basis_xform(by)
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _send_touch(finger: int, at: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = finger
+	event.position = root.get_final_transform() * at
+	event.pressed = down
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 
 # ---------------------------------------------------------------------------
@@ -183,8 +224,13 @@ func _play(game_id: String, level: int, sloppy: bool) -> void:
 		return
 	var game := _screen()
 	check(int(game.get("skill")) == level, label + " zorluk")
-	await _wait(0.5)
-	game.call("_begin")
+	# Üst zorluklarda tableti tutan elin baş parmağı, hazırlıktan oyunun sonuna dek ekrana değer.
+	var thumbed := not sloppy and level > 1
+	var thumb := Vector2(46.0 if level == 3 else root.get_visible_rect().size.x - 46.0, 600.0)
+	if thumbed:
+		_send_touch(0, thumb, true)
+	await _wait(1.4)
+	_press("OYNA", game, 1 if thumbed else 0)
 	if not await _until(func() -> bool: return int(game.get("state")) == 2, 8, label + " başlamadı"):
 		return
 	var bot: RefCounted = bot_script.new(game)
@@ -192,15 +238,21 @@ func _play(game_id: String, level: int, sloppy: bool) -> void:
 	# Doğru oyuncu gerçek parmak olaylarıyla oynar; üstteki bir denetim dokunuşu yutarsa oyun bitmez.
 	if not sloppy:
 		bot.set("window", root)
+		if thumbed:
+			bot.set("finger", 1)
+			bot.set("thumb", thumb)
 	if not sloppy and level == 1:
 		await _finger(game, label)
 	var stars: int = progress.get("stars")
 	var frames := 0
 	while int(game.get("state")) == 2 and frames < 240 * FPS:
+		bot.call("tremble")
 		bot.call("step", 1.0 / FPS)
 		await process_frame
 		frames += 1
 	bot.call("let_go")
+	if thumbed:
+		_send_touch(0, thumb, false)
 	var seconds := frames / FPS
 	if not check(int(game.get("state")) == 3, label + " bitmedi (%.0f/%.0f)" % [game.get("points"), game.get("goal")]):
 		return
@@ -269,11 +321,19 @@ func _flow() -> void:
 		check((planet.get("_name") as Label).text == String(info.call("title", game_id)), "gezegende ad yanlış: " + game_id)
 	check(met.size() == info.ORDER.size() and int(planet.get("current")) == first, "gezegen bütün oyunları dolaşmadı")
 
+	# Baş parmak ekranda dururken gezegen öteki elle çevrilir, dokunulan oyuna girilir.
+	await _swipe(Vector2(1300, 520), Vector2(760, 520))
+	var turned := posmod(int(planet.get("current")) - first, info.ORDER.size())
+	check(turned in [1, 2, 3, 4], "baş parmak ekrandayken gezegen dönmedi: %d" % turned)
+	check(main.get("place") == "planet" and _settled(), "gezegeni çevirmek bir oyun açtı")
+	await _swipe(Vector2(760, 520), Vector2(1300, 520))
+	check(int(planet.get("current")) == first, "gezegen geri çevrilemedi")
+
 	# Bütün oyunlar listesi: karo seçilen oyunu açar, geri düğmesi gezegene döner.
 	planet.call("_open_picker")
 	await _wait(0.8)
 	var picker: Node = planet.get("_picker")
-	check(picker != null and picker.find_children("*", "PictureTile", true, false).size() >= 0, "oyun listesi açılmadı")
+	check(picker != null and _of_kind(picker, "PictureTile").size() == info.ORDER.size() + 1, "oyun listesinde her oyun ve sürpriz karosu yok")
 	main.call("go_back")
 	await _wait(0.6)
 	check(not is_instance_valid(planet.get("_picker")), "geri tuşu oyun listesini kapatmadı")
@@ -352,6 +412,12 @@ func _flow() -> void:
 	main.call("go", "album")
 	await _arrive("album", "albüm")
 	var album := _screen()
+	await _wait(1.0)
+	var row: Node = album.get("_row")
+	var slid: float = row.get("_offset")
+	await _swipe(Vector2(700, 600), Vector2(1500, 600))
+	check(float(row.get("_offset")) < slid - 300.0, "baş parmak ekrandayken albüm kaymadı: %.0f -> %.0f" % [slid, row.get("_offset")])
+	check(album.get("_veil") == null, "albümü kaydırmak bir çıkartma açtı")
 	var tip: Dictionary = (load("res://scripts/core/content.gd") as GDScript).call("tip", owned[0])
 	album.call("_open", tip, true, Control.new())
 	await _wait(0.5)
@@ -433,6 +499,21 @@ func _flow() -> void:
 	var corner: Node = main.get("_modal")
 	corner.call("_answer", true)
 	await _wait(0.6)
+	# Ses sürgüsü parmakla kayar; araya giren ikinci parmak onu sıfıra savurmaz.
+	var slider := _of_kind(corner, "ToySlider")[0] as Range
+	var loud := slider.value
+	var bar := slider.get_global_rect()
+	_send_touch(0, bar.position + bar.size * Vector2(0.8, 0.5), true)
+	await _wait(0.1)
+	_send_drag(0, bar.get_center(), Vector2(-0.3 * bar.size.x, 0))
+	await _wait(0.6)
+	check(absf(slider.value - 0.5) < 0.08, "ses sürgüsü kaymadı: %.2f" % slider.value)
+	_send_touch(1, Vector2(30, 540), true)
+	_send_touch(1, Vector2(30, 540), false)
+	_send_touch(0, bar.get_center(), false)
+	await _wait(0.1)
+	check(absf(slider.value - 0.5) < 0.08, "ikinci parmak sesi bozdu: %.2f" % slider.value)
+	slider.value = loud
 	_press("30 dk", corner)
 	check(int(quality.get("break_minutes")) == 30, "mola süresi değişmedi")
 	_press("İlerlemeyi sıfırla", corner)

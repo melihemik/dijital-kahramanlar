@@ -58,6 +58,7 @@ var _bag: Array = []
 
 
 func setup() -> void:
+	follows_finger = true
 	goal = 12.0 + 2.0 * skill
 	time_limit = 75.0
 	_speed = 3.9 + 0.35 * skill

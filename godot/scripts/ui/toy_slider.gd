@@ -39,7 +39,8 @@ func _gui_input(event: InputEvent) -> void:
 			Sound.play_sfx("click")
 		accept_event()
 	elif event is InputEventMouseMotion and _dragging:
-		_move(event.position.x)
+		if not Fingers.is_gone(event.position):
+			_move(event.position.x)
 		accept_event()
 	elif event.is_action_pressed("ui_left", true):
 		value -= step * 2.0

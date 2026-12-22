@@ -33,6 +33,8 @@ var hud: Hud
 var hero: Hero
 ## "Tekrar dinle" düğmesinin okuyacağı son yönerge.
 var last_line := ""
+## Sürükleme ve yönlendirme oyunlarında açılır: yalnız sırası gelen parmak sayılır (bkz. Fingers).
+var follows_finger := false
 
 var _card: Control
 var _start_button: ToyButton
@@ -109,7 +111,8 @@ func ambient(_delta: float) -> void:
 	pass
 
 
-## Oyun alanına dokunma, sürükleme ve bırakma. id parmağın sırasıdır (fare: 0).
+## Oyun alanına dokunma, sürükleme ve bırakma. id parmağın sırasıdır (fare ve follows_finger: 0).
+## Sürükleme yarıda kesilirse release'e Vector2.INF gelir.
 func press(_id: int, _at: Vector2) -> void:
 	pass
 
@@ -182,29 +185,28 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if not playing():
 		return
-	# Telefonda her parmak ayrı gelir; parmaktan türetilen fare olayları ikinci kez sayılmaz.
-	if event is InputEventScreenTouch:
-		_pointer(event.index, event.position, event.pressed)
-	elif event is InputEventScreenDrag:
-		drag(event.index, event.position)
-	elif event.device == InputEvent.DEVICE_ID_EMULATION:
-		return
-	elif event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			_pointer(0, event.position, event.pressed)
-	elif event is InputEventMouseMotion:
-		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+	if event is InputEventKey:
+		if event.pressed and not event.echo:
+			_idle = 0.0
+			key_down(event.keycode if event.keycode != KEY_NONE else event.physical_keycode)
+	elif event is InputEventScreenTouch:
+		# Dokunma oyunlarında her parmak ayrı sayılır: iki elle balon patlatılabilir.
+		if event.pressed and not follows_finger:
+			press(event.index, event.position)
+	elif event is InputEventMouse and (follows_finger or event.device != InputEvent.DEVICE_ID_EMULATION):
+		_one_finger(event)
+
+
+func _one_finger(event: InputEventMouse) -> void:
+	var gone := Fingers.is_gone(event.position)
+	if event is InputEventMouseMotion:
+		if event.button_mask & MOUSE_BUTTON_MASK_LEFT and not gone:
 			drag(0, event.position)
-	elif event is InputEventKey and event.pressed and not event.echo:
-		_idle = 0.0
-		key_down(event.keycode if event.keycode != KEY_NONE else event.physical_keycode)
-
-
-func _pointer(id: int, at: Vector2, pressed: bool) -> void:
-	if pressed:
-		press(id, at)
-	else:
-		release(id, at)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			press(0, event.position)
+		else:
+			release(0, Vector2.INF if gone else event.position)
 
 
 ## Yedi saniye dokunulmazsa ne yapılacağını bir el gösterir.

@@ -4,6 +4,10 @@ extends RefCounted
 var game: Level
 ## Doluysa dokunuşlar oyunun işlevlerine değil, gerçek parmak olayları olarak bu pencereye gider.
 var window: Window
+## Oynayan parmağın numarası.
+var finger := 0
+## Doluysa tableti tutan elin baş parmağı (0 numara) burada durur ve oyun boyunca titrer.
+var thumb := Vector2.INF
 ## Arada bir bilerek yanlış yapar (yanlış cevap yollarını da denemek için).
 var clumsy := false
 var wait := 0.0
@@ -43,6 +47,7 @@ func _drag(at: Vector2) -> void:
 	if not _down:
 		_press(at)
 	var event := InputEventScreenDrag.new()
+	event.index = finger
 	event.relative = at - _last
 	event.position = window.get_final_transform() * at
 	_last = at
@@ -77,6 +82,7 @@ func let_go() -> void:
 
 func _touch(at: Vector2, pressed: bool) -> void:
 	var event := InputEventScreenTouch.new()
+	event.index = finger
 	event.position = window.get_final_transform() * at
 	event.pressed = pressed
 	_last = at
@@ -84,6 +90,17 @@ func _touch(at: Vector2, pressed: bool) -> void:
 
 
 func _send(event: InputEvent) -> void:
+	tremble()
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func tremble() -> void:
+	if thumb == Vector2.INF:
+		return
+	var event := InputEventScreenDrag.new()
+	event.relative = Vector2(randf_range(-6, 6), randf_range(-6, 6))
+	event.position = window.get_final_transform() * (thumb + event.relative)
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
@@ -129,8 +146,14 @@ func _balloon(_delta: float) -> void:
 func _worm(_delta: float) -> void:
 	var best: Variant = null
 	var near := 999.0
+	var from: Vector2 = game.get("_pos")
 	for item: Variant in game.get("_items"):
-		var far: float = item.at.distance_to(game.get("_pos"))
+		var far: float = item.at.distance_to(from)
+		if not clumsy:
+			# Yolu bir ekranın üstünden geçen yiyecek sona kalır.
+			for other: Variant in game.get("_items"):
+				if not other.good and Geometry2D.get_closest_point_to_segment(other.at, from, item.at).distance_to(other.at) < 1.1:
+					far += 8.0
 		if item.good != clumsy and far < near:
 			near = far
 			best = item

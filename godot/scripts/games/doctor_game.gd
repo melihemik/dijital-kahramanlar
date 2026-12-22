@@ -74,6 +74,7 @@ var _dust: Material
 
 
 func setup() -> void:
+	follows_finger = true
 	_plan = PLAN[skill - 1]
 	goal = 0.0
 	for count: int in _plan:

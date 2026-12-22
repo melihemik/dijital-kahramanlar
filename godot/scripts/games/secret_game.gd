@@ -23,6 +23,9 @@ var _hold := Vector3.ZERO
 var _speed := Vector3.ZERO
 var _finger := Vector2.ZERO
 var _from := Vector2.ZERO
+## Kartın yanına kısa dokunuş: -1 kasa, 1 pano, 0 yok.
+var _side := 0
+var _side_at := 0.0
 var _vault: Node3D
 var _door: Node3D
 var _wheel: Node3D
@@ -44,6 +47,7 @@ var _time := 0.0
 
 
 func setup() -> void:
+	follows_finger = true
 	var count := 7 + skill
 	var secrets := Content.shuffled(Content.words("private"))
 	var others := Content.shuffled(Content.words("public"))
@@ -314,10 +318,10 @@ func press(_id: int, at: Vector2) -> void:
 		_finger = at
 		_hold = _item.position - cam.on_wall(at, CARD_SPOT.z)
 		Sound.play_sfx("pick")
-	elif at.x < cam.to_screen(CARD_SPOT + Vector3(-1.6, 0, 0)).x:
-		send(true)
-	elif at.x > cam.to_screen(CARD_SPOT + Vector3(1.6, 0, 0)).x:
-		send(false)
+	else:
+		var off := at.x - cam.to_screen(CARD_SPOT).x
+		_side = int(signf(off)) if absf(off) > absf(cam.to_screen(CARD_SPOT + Vector3(1.6, 0, 0)).x - cam.to_screen(CARD_SPOT).x) else 0
+		_side_at = _time
 
 
 func drag(_id: int, at: Vector2) -> void:
@@ -331,6 +335,12 @@ func drag(_id: int, at: Vector2) -> void:
 
 
 func release(_id: int, at: Vector2) -> void:
+	if _phase == "choose" and _side != 0:
+		# Kartın yanına dokunmak da yollar; orada duran bir parmak (tableti tutan el) sayılmaz.
+		if _time - _side_at < 0.5 and at.distance_to(_from) < 60.0:
+			send(_side < 0)
+		_side = 0
+		return
 	if _phase != "drag":
 		return
 	# Hızlı bir itiş de yeter.

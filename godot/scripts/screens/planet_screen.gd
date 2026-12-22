@@ -560,6 +560,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _drop(at: Vector2) -> void:
+	if Fingers.is_gone(at):
+		_goal = roundf(_angle)
+		return
 	var slide := at - _press_at
 	if slide.length() < 34.0 and Time.get_ticks_msec() - _press_time < 600:
 		# Dokunuş: ortadaki oyuna girer, yandakine döner.

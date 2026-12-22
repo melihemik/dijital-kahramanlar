@@ -52,6 +52,7 @@ godot --path godot
 - Oyun sonunda en az bir yıldız kazanılır. Üç yıldız o oyunun zorluğunu bir artırır, bir yıldız bir azaltır (1–5).
 - Yıldızlar **11 şapka** açar (`scripts/core/wardrobe.gd`). Her oyun ayrıca üç öğüt **çıkartması** verir (toplam 42).
 - Çocuk bir süre dokunmazsa el işareti ne yapacağını gösterir. Sağ üstteki hoparlör son yönergeyi tekrar okur.
+- Tableti tutan elin parmağı ekrana değse de oyun şaşırmaz: sıra, en son basan ya da gerçekten kıpırdayan parmaktadır.
 - Telefonun geri hareketi oyunda duraklatır, gezegende "Çıkıyor musun?" diye sorar; oyun yanlışlıkla kapanmaz.
 - **Ebeveyn köşesi** (gezegendeki dişli, çarpma sorusuyla açılır): ses düzeyleri, titreşim, görüntü kalitesi, mola
   süresi ve ilerlemeyi sıfırlama. Seçilen süre dolunca oyun bölünmez; oyun bittiğinde mola ekranı açılır.
@@ -110,7 +111,8 @@ yeterlidir. Otomatik seslendirmeyi yenilemek için `art_src/build_voice.py` kull
 
 ## Denetimler
 
-Oyunun tamamını ekransız, kendi kendine oynayan deneme (bütün oyunlar, zorluk 1, 3 ve 5; doğru ve sakar oyuncu):
+Oyunun tamamını ekransız, kendi kendine oynayan deneme (bütün oyunlar, zorluk 1, 3 ve 5; doğru ve sakar oyuncu).
+Doğru oyuncu gerçek dokunma olayları gönderir; 3 ve 5'te bir baş parmak da ekranın kenarında durur:
 
 ```bash
 godot --headless --path godot --fixed-fps 30 -s res://tests/smoke.gd
@@ -127,7 +129,7 @@ godot --headless --path godot -s res://tests/content.gd
 ```
 scenes/main.tscn     Kök sahne (scripts/screens/main.gd: ekran akışı ve geçişler)
 scripts/autoload/    Progress (yıldız, zorluk, şapka, çıkartma), Quality (görüntü, ses ayarları), Sound (müzik,
-                     efekt, titreşim), Voice (anlatıcı), Assets (model, malzeme)
+                     efekt, titreşim), Voice (anlatıcı), Assets (model, malzeme), Fingers (parmak sırası)
 scripts/core/        Oyun kataloğu, içerik, renk paleti, şapkalar, çentik payı
 scripts/games/       Level (ortak iskelet) ve on dört oyun
 scripts/screens/     Açılış, gezegen, dolap, çıkartmalar, mola, duraklatma, ebeveyn köşesi, geçiş perdesi

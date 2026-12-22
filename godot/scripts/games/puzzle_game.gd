@@ -72,6 +72,7 @@ static func pictures() -> Array[String]:
 
 
 func setup() -> void:
+	follows_finger = true
 	_files = pictures()
 	_picture = _last_picture if _files.has(_last_picture) else _files[0]
 	_count = SIZES[[0, 1, 1, 2, 2][skill - 1]]
