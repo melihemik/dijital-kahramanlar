@@ -472,6 +472,8 @@ func tick(delta: float) -> void:
 					virus.status = "normal"
 			hero.speed_scale = 1.0
 	_move_parcel(delta)
+	if not playing():
+		return
 	_combo_left -= delta
 	if _combo_left <= 0.0:
 		_combo = 0
@@ -516,11 +518,9 @@ func _move_player(delta: float) -> void:
 
 func _arrive() -> void:
 	var cell := _player.cell
-	var at := _at(cell.x, cell.y) + Vector3(0, 0.5, 0)
-	if cell == _parcel_cell and _fall <= 0.0:
-		_take_shield(at)
-	if not playing() or not _dots.has(cell):
+	if not _dots.has(cell):
 		return
+	var at := _at(cell.x, cell.y) + Vector3(0, 0.5, 0)
 	_dot_size[_dots[cell]] = 0.0
 	_dots.erase(cell)
 	Sound.play_sfx("dot%d" % (_combo % 5), 1.0 + 0.02 * minf(_combo, 20), -5.0)
@@ -543,6 +543,10 @@ func _move_parcel(delta: float) -> void:
 			_fall = maxf(0.0, _fall - delta / FALL_TIME)
 			if _fall <= 0.0:
 				_land()
+		else:
+			var me := _player.spot()
+			if Vector2(me.x - _parcel_cell.x, me.y - _parcel_cell.y).length() < 0.5:
+				_take_shield(_at(_parcel_cell.x, _parcel_cell.y) + Vector3(0, 0.5, 0))
 	elif _shield_left <= 0.0:
 		_next_drop -= delta
 		if _next_drop <= 0.0:
@@ -614,6 +618,9 @@ func _move_virus(virus: Virus, delta: float) -> void:
 	virus.flee = maxf(0.0, virus.flee - delta)
 	if virus.wait > 0.0:
 		virus.wait -= delta
+		# Kalkan açıkken karantinadan kimse çıkmaz: kalkanlı çocuğa virüs değemez.
+		if virus.status == "locked" and _shield_left > 0.0:
+			virus.wait = maxf(virus.wait, 1.0)
 		if virus.wait <= 0.0 and virus.status == "locked":
 			virus.status = "normal"
 			Sound.play_sfx("pop", 0.8, -8.0)
@@ -752,6 +759,7 @@ func _bump_into(virus: Virus) -> void:
 	virus.flee = 3.0
 	virus.turn_back()
 	Sound.play_sfx("hurt")
+	Sound.play_sfx("giggle", 1.25, -5.0)
 	if mistakes % 2 == 1:
 		Voice.say("maze_hit")
 	Fx.puff(world, hero.position + Vector3(0, 0.6, 0), 14, 0.4, virus.info.color, 2.8)

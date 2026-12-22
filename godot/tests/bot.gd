@@ -10,6 +10,9 @@ var spin := 0.0
 var _slipping := false
 ## Labirentte bir virüs karantinaya girdi mi?
 var jailed := false
+## Labirentte kalkan açıkken virüs değdi mi? (Olmamalı.)
+var shield_failed := false
+var _mistakes := 0
 
 
 func _init(level: Level) -> void:
@@ -96,6 +99,8 @@ func _maze(_delta: float) -> void:
 	var dots: Dictionary = game.get("_dots")
 	var viruses: Array = game.get("_viruses")
 	var weak := {}
+	shield_failed = shield_failed or (game.mistakes > _mistakes and float(game.get("_shield_left")) > 0.0)
+	_mistakes = game.mistakes
 	for virus: Variant in viruses:
 		jailed = jailed or virus.status == "locked"
 		if virus.status == "scared" and not virus.in_den:

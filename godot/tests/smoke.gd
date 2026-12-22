@@ -211,6 +211,7 @@ func _play(game_id: String, level: int, sloppy: bool) -> void:
 		check(mistakes == 0 or game_id == "maze", label + " doğru oyuncuya %d yanlış yazıldı" % mistakes)
 		check(earned == 3, label + " doğru oyuncu %d yıldız aldı" % earned)
 		check(game_id != "maze" or bool(bot.get("jailed")), label + " hiçbir virüs karantinaya girmedi")
+	check(not bool(bot.get("shield_failed")), label + " kalkan açıkken virüs değdi")
 	check(int((progress.get("plays") as Dictionary).get(game_id, 0)) > 0, label + " sayılmadı")
 	print("  %-18s %5.1f sn  %d yıldız  %d yanlış" % [label, seconds, earned, mistakes])
 	if level == 1:
@@ -347,6 +348,34 @@ func _flow() -> void:
 	main.call("go_back")
 	await _arrive("planet", "albümden dönüş")
 	_errors("albüm")
+
+	# Labirent: duran kahramanın üstüne inen kalkan alınır, yakalanan virüs karantinada bekler.
+	main.call("go", "maze")
+	await _arrive("maze", "labirent")
+	var maze := _screen()
+	maze.call("_begin")
+	await _until(func() -> bool: return int(maze.get("state")) == 2, 8, "labirent başlamadı")
+	await _wait(3.0)
+	var player: Variant = maze.get("_player")
+	check(not player.moving, "kahraman köşede durmadı")
+	check(maze.call("hint_spot") != null, "labirentte el işareti yok")
+	maze.set("_parcel_cell", player.cell)
+	maze.set("_fall", 0.05)
+	await _wait(0.4)
+	check(float(maze.get("_shield_left")) > 0.0, "üstüne inen kalkan alınmadı")
+	var virus: Variant = maze.get("_viruses")[0]
+	maze.call("_catch", virus)
+	await _wait(1.8)
+	check(virus.status == "locked" and virus.in_den, "yakalanan virüs karantinaya gitmedi: " + String(virus.status))
+	await _until(func() -> bool: return float(maze.get("_shield_left")) <= 0.0, 12, "kalkan bitmedi")
+	check(virus.status == "locked", "virüs kalkan bitmeden karantinadan çıktı")
+	await _until(func() -> bool: return virus.status == "normal", 8, "virüs karantinada kaldı")
+	main.call("go_back")
+	await _wait(0.5)
+	(main.get("_modal") as Node).call("close", "planet")
+	await _wait(0.5)
+	await _arrive("planet", "labirentten dönüş")
+	_errors("labirent kuralları")
 
 	# Telefon ters çevrilince çentik payı yenilenir.
 	var safe: GDScript = load("res://scripts/core/safe.gd")
