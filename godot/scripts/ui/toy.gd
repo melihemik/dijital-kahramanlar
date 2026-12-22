@@ -52,8 +52,10 @@ static func _dress_forms(target: Theme) -> void:
 		target.set_font_size("font_size", type, 26)
 	target.set_constant("line_spacing", "TextEdit", -10)
 	var held := _sheet(Color("#f1ebff"), Pal.TEAM.A.main)
-	for state: String in ["normal", "hover", "pressed", "focus"]:
-		target.set_stylebox(state, "OptionButton", quiet if state == "normal" else (held if state != "focus" else StyleBoxEmpty.new()))
+	target.set_stylebox("normal", "OptionButton", quiet)
+	target.set_stylebox("hover", "OptionButton", held)
+	target.set_stylebox("pressed", "OptionButton", held)
+	target.set_stylebox("focus", "OptionButton", StyleBoxEmpty.new())
 	for tone: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		target.set_color(tone, "OptionButton", Pal.INK)
 	target.set_font_size("font_size", "OptionButton", 26)
@@ -254,6 +256,7 @@ static func conceal(node: CanvasItem) -> void:
 static func pop_out(node: CanvasItem, seconds: float = 0.22) -> Tween:
 	var tween := node.create_tween()
 	tween.tween_property(node, "scale", Vector2.ONE * 0.001, seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tween.tween_callback(conceal.bind(node))
 	return tween
 
 

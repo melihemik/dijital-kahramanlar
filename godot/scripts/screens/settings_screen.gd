@@ -8,9 +8,9 @@ signal closed
 const TABS := [
 	["general", "Genel", "gear", "blue"],
 	["balloon", "Balon", "g_balloon", "pink"],
-	["worm", "Solucan", "g_worm", "green"],
-	["bridge", "Boşluk Doldurma", "g_bridge", "orange"],
-	["puzzle", "Puzzle", "g_puzzle", "teal"],
+	["worm", "Solucan", "g_worm", "yellow"],
+	["bridge", "Boşluk Doldurma", "g_bridge", "green"],
+	["puzzle", "Puzzle", "g_puzzle", "purple"],
 ]
 const QUALITY := [["auto", "Otomatik"], ["low", "Düşük"], ["medium", "Orta"], ["high", "Yüksek"]]
 
@@ -147,7 +147,8 @@ func _open_tab(key: String) -> void:
 	_active = key
 	for other: String in _tab_buttons:
 		var button: ToyButton = _tab_buttons[other]
-		button.modulate = Color.WHITE if other == key else Color(0.82, 0.80, 0.92, 0.88)
+		# Yalnızca zemin koyulaşır; yazılar her sekmede okunaklı kalır.
+		button.panel.modulate = Color.WHITE if other == key else Color(0.76, 0.76, 0.86)
 		button.panel.param("glow_color", Color(1.0, 0.95, 0.6, 0.9 if other == key else 0.0))
 	if not _pages.has(key):
 		_pages[key] = _make_tab(key)
@@ -176,7 +177,7 @@ func _make_tab(key: String) -> Control:
 	return row
 
 
-func _option_row(icon_name: String, title: String, note: String, control: Control) -> Control:
+func _option_row(icon_name: String, title: String, hint: String, control: Control) -> Control:
 	var line := Toy.hbox(24, BoxContainer.ALIGNMENT_BEGIN)
 	line.add_child(_round_mark(icon_name))
 	var words := Toy.vbox(-8)
@@ -184,8 +185,8 @@ func _option_row(icon_name: String, title: String, note: String, control: Contro
 	var head := Toy.label(title, 36)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	words.add_child(head)
-	if note != "":
-		var small := Toy.label(note, 24, Pal.INK_SOFT, false)
+	if hint != "":
+		var small := Toy.label(hint, 24, Pal.INK_SOFT, false)
 		small.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		words.add_child(small)
 	line.add_child(words)
@@ -287,21 +288,33 @@ func _refresh_puzzles() -> void:
 	_puzzle_count.text = "%d özel puzzle görseli" % puzzles.size()
 	for child in _puzzle_grid.get_children():
 		child.queue_free()
-	if puzzles.is_empty():
-		_puzzle_grid.add_child(SettingsScreen.note("Kayıtlı puzzle görseli yok."))
 	for puzzle: Dictionary in puzzles:
-		var column := Toy.vbox(12)
-		var picture := TextureRect.new()
-		picture.texture = _thumbnail(String(puzzle.get("imageUrl", "")))
-		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		picture.custom_minimum_size = Vector2(214, 214)
-		column.add_child(picture)
 		var puzzle_id := String(puzzle.get("id", ""))
 		var remove := SettingsScreen.small_button("Sil", "red", "trash")
 		remove.pressed.connect(func() -> void: Game.remove_custom_puzzle(puzzle_id))
-		column.add_child(remove)
-		_puzzle_grid.add_child(Toy.card(column, "white", Vector2(16, 16), {"radius": 26.0, "depth": 7.0, "border": 4.0, "shadow": 8.0, "gloss": 0.0}))
+		_puzzle_grid.add_child(_picture_card(String(puzzle.get("imageUrl", "")), remove))
+	# Oyunla gelen resimler de görünür; kilitlidir, silinmez.
+	for group_key: String in QuestionBank.PUZZLE_IMAGE_POOLS:
+		for path: String in QuestionBank.PUZZLE_IMAGE_POOLS[group_key]:
+			var owner_row := Toy.hbox(10)
+			owner_row.custom_minimum_size.y = 52
+			owner_row.add_child(Toy.icon("avatar_%s" % group_key.to_lower(), 48))
+			owner_row.add_child(SettingsScreen.note(Game.group_name(group_key), 26))
+			owner_row.add_child(Toy.icon("lock", 34))
+			_puzzle_grid.add_child(_picture_card(path, owner_row))
+
+
+func _picture_card(path: String, footer: Control) -> Control:
+	var column := Toy.vbox(12)
+	var picture := TextureRect.new()
+	picture.texture = _thumbnail(path)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	picture.custom_minimum_size = Vector2(236, 236)
+	column.add_child(picture)
+	column.add_child(footer)
+	return Toy.card(column, "white", Vector2(16, 16), {"radius": 26.0, "depth": 7.0, "border": 4.0, "shadow": 8.0, "gloss": 0.0})
 
 
 func _thumbnail(path: String) -> Texture2D:

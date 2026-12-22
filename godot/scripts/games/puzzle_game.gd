@@ -44,7 +44,6 @@ var _prompt: Prompt
 var _count_card: Control
 var _count_label: Label
 var _time := 0.0
-var _idle := 0.0
 var _tray_size := 0.8
 
 
@@ -67,13 +66,13 @@ func build_world() -> void:
 	cam.sway = 0.08
 
 
-static func dress_desk(world: Node3D) -> void:
-	Decor.plane(world, Vector2(64, 30), Vector3(0, 0, 3.0), Decor.shader("stage_floor", {
+static func dress_desk(place: Node3D) -> void:
+	Decor.plane(place, Vector2(64, 30), Vector3(0, 0, 3.0), Decor.shader("stage_floor", {
 		"color_a": Color("#f4c184"), "color_b": Color("#ecb271"), "gap": Color("#c98a4e"), "plank": Vector2(2.6, 13.0), "gloss": 0.38,
 	}))
 	var rim := BoxMesh.new()
 	rim.size = Vector3(64, 0.5, 0.5)
-	Shapes.instance(world, rim, Decor.solid(Color("#d98f4c"), 0.4), Vector3(0, -0.13, -12.1))
+	Shapes.instance(place, rim, Decor.solid(Color("#d98f4c"), 0.4), Vector3(0, -0.13, -12.1))
 	var wall := MeshInstance3D.new()
 	var sheet := QuadMesh.new()
 	sheet.size = Vector2(90, 40)
@@ -81,13 +80,13 @@ static func dress_desk(world: Node3D) -> void:
 	wall.material_override = Decor.shader("wallpaper", {"dado": -30.0, "stripe_width": 2.6})
 	wall.position = Vector3(0, 8, -17.0)
 	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	world.add_child(wall)
-	Decor.put(world, "room_window", Vector3(-9.5, 6.6, -16.9), 0, 3.0)
-	Decor.put(world, "wall_shelf", Vector3(10.6, 6.0, -16.9), 0, 2.7)
-	Decor.put(world, "desk_lamp", Vector3(6.6, 0, -6.8), -30, 2.5)
-	Decor.put(world, "plant_pot", Vector3(-8.6, 0, -7.6), 0, 2.1)
-	Decor.put(world, "book_stack", Vector3(-12.0, 0, -4.6), 16, 2.6)
-	Decor.put(world, "toy_rocket", Vector3(11.6, 0, -5.4), -10, 2.0)
+	place.add_child(wall)
+	Decor.put(place, "room_window", Vector3(-9.5, 6.6, -16.9), 0, 3.0)
+	Decor.put(place, "wall_shelf", Vector3(10.6, 6.0, -16.9), 0, 2.7)
+	Decor.put(place, "desk_lamp", Vector3(6.6, 0, -6.8), -30, 2.5)
+	Decor.put(place, "plant_pot", Vector3(-8.6, 0, -7.6), 0, 2.1)
+	Decor.put(place, "book_stack", Vector3(-12.0, 0, -4.6), 16, 2.6)
+	Decor.put(place, "toy_rocket", Vector3(11.6, 0, -5.4), -10, 2.0)
 
 
 func _build_desk() -> void:
@@ -277,8 +276,7 @@ func stop_play() -> void:
 		for piece in _pieces:
 			if not piece.placed:
 				_settle(piece, 0.5)
-	cam.glide(Vector3(-0.6, 5.6, 9.6), Vector3(-0.8, 0.9, -1.6), 1.1, 34)
-	hero.face_direction(Vector3(0.15, 0, 1))
+	frame_hero(0.0, 0.42, 1.1, 6.4)
 
 
 ## Parçayı yerine uçurup oturtur.

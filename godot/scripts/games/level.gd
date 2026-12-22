@@ -273,7 +273,23 @@ func _on_turn_ended(info: Dictionary) -> void:
 		return
 	state = State.RESULT
 	result = info
+	if info.get("reason") == "time":
+		_flash_word("SÜRE DOLDU!", 170, 1.0, Pal.GOLD)
+		hud.dial.show_time(0.0, 1.0)
+		Sound.play_sfx("alarm", 1.0, -4.0)
 	stop_play()
+
+
+## Sonuç düzeni: kahraman solda yakın planda, yazılar sağda.
+## angle: kameranın kahramanın çevresindeki yönü (derece), rise: ne kadar yukarıdan baktığı.
+func frame_hero(angle: float = 0.0, rise: float = 0.16, seconds: float = 1.1, near: float = 5.6) -> void:
+	var size := hero.basis.get_scale().y
+	var toward := Vector3(sin(deg_to_rad(angle)), 0, cos(deg_to_rad(angle)))
+	var right := Vector3.UP.cross(toward)
+	var far := near * size
+	var middle := hero.position + Vector3(0, 0.98 * size, 0) + right * far * 0.27
+	cam.glide(middle + toward * far + Vector3(0, far * rise, 0), middle, seconds, 34)
+	hero.face_direction(toward + right * 0.22, 0.3)
 
 
 ## Sonuç balonu; bittiğinde Main sonraki sahneye geçer.
@@ -281,22 +297,21 @@ func show_result() -> void:
 	if result.is_empty():
 		return
 	var earned := int(result.get("earned", 0))
-	var word := "SÜRE DOLDU!" if result.get("reason") == "time" else "TAMAMLANDI!"
-	if earned >= 60:
-		word = "MUHTEŞEM!"
-	elif earned > 0:
-		word = "HARİKA!"
-	elif earned <= 0:
-		word = "İYİ DENEMEYDİ!"
-	await get_tree().create_timer(0.35, false).timeout
+	var word := "MUHTEŞEM!" if earned >= 60 else ("HARİKA!" if earned > 0 else "İYİ DENEMEYDİ!")
+	# Süre bittiyse önce "SÜRE DOLDU!" yazısı ekrandan geçer.
+	await get_tree().create_timer(1.0 if result.get("reason") == "time" else 0.35, false).timeout
 	if hero != null and is_instance_valid(hero):
 		hero.play(&"cheer" if earned > 0 else &"idle")
 		hero.mood("happy", 6.0)
 	var box := Toy.vbox(0)
 	ui.add_child(box)
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_top = -40
-	var banner := PopText.rainbow(word, 150)
+	# Kahraman solda durur; kutu ekranın sağ üçte ikisine ortalanır.
+	box.anchor_left = 0.36
+	box.anchor_right = 0.99
+	box.anchor_bottom = 1.0
+	box.offset_top = 10
+	var room := ui.size.x * 0.61
+	var banner := PopText.rainbow(word, minf(158.0, 158.0 * room / maxf(1.0, Toy.widest_line(word, 168))))
 	banner.wave = true
 	banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(banner)
@@ -304,19 +319,21 @@ func show_result() -> void:
 	box.add_child(stars)
 	var lit := 0 if earned <= 0 else (1 if earned < 30 else (2 if earned < 60 else 3))
 	for i in 3:
-		var star := Toy.icon("star" if i < lit else "star_off", 128 if i == 1 else 104)
+		var star := Toy.icon("star" if i < lit else "star_off", 176 if i == 1 else 146)
 		star.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		stars.add_child(star)
 		Toy.pop_in(star, 0.55 + 0.16 * i)
 	var row := Toy.hbox(18)
-	row.add_child(Toy.icon("avatar_%s%s" % [group_key.to_lower(), "_happy" if earned > 0 else ""], 96))
-	var line := Toy.title(("+%d PUAN" % earned) if earned > 0 else "%d PUAN" % earned, 70, Pal.GOLD.lightened(0.3), Pal.team(group_key, "deep"), 0.2)
+	row.add_child(Toy.icon("avatar_%s%s" % [group_key.to_lower(), "_happy" if earned > 0 else ""], 116))
+	var line := Toy.title(("+%d PUAN" % earned) if earned > 0 else "%d PUAN" % earned, 82, Pal.GOLD.lightened(0.3), Pal.team(group_key, "deep"), 0.2)
 	row.add_child(line)
 	var card := Toy.card(row, Pal.team_paint(group_key), Vector2(48, 0), {"radius": 50.0})
 	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(card)
+	Toy.conceal(card)
 	await get_tree().process_frame
 	banner.pop_in(0.0)
+	card.modulate.a = 1.0
 	Toy.pop_in(card, 0.35)
 	if earned > 0:
 		Sound.play_sfx("tada")

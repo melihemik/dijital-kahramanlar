@@ -8,13 +8,13 @@ signal jump_requested(key: String)
 const LINKS := [
 	["intro", "Başlık", "home", "purple"],
 	["balloon", "Balon", "g_balloon", "pink"],
-	["worm", "Solucan", "g_worm", "green"],
+	["worm", "Solucan", "g_worm", "yellow"],
 	["bridge", "Boşluk", "g_bridge", "blue"],
 	["cup", "Bardak", "g_cup", "purple"],
 	["match", "Eşleştir", "g_match", "orange"],
 	["maze", "Virüs Avı", "g_maze", "red"],
 	["puzzleSetup", "Puzzle Seç", "picture", "teal"],
-	["puzzle", "Puzzle", "g_puzzle", "teal"],
+	["puzzle", "Puzzle", "g_puzzle", "purple"],
 	["winner", "Kazanan", "trophy", "yellow"],
 ]
 

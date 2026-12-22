@@ -12,7 +12,7 @@ const LANES := 5
 class Floater:
 	var root: Node3D
 	var balloon: Node3D
-	var sign: Node3D
+	var plate: Node3D
 	var board: TextBoard
 	var color := Color.WHITE
 	var choice := {}
@@ -65,7 +65,7 @@ func build_world() -> void:
 	hero.scale = Vector3.ONE * 1.28
 	hero.rotation.y = -0.38 * _side
 	_build_background()
-	cam.place(home + Vector3(-2.3 * _side, 2.15, 9.6), home + Vector3(-1.1 * _side, 1.25, 0), 36)
+	cam.place(home + Vector3(-3.7 * _side, 2.15, 9.6), home + Vector3(-2.7 * _side, 1.25, 0), 36)
 	cam.sway = 0.1
 
 
@@ -113,7 +113,7 @@ func stop_play() -> void:
 	_set_hovered(null)
 	for f in _floaters:
 		f.leaving = true
-	cam.glide(hero.position + Vector3(-2.2 * _side, 1.9, 8.2), hero.position + Vector3(-1.3 * _side, 1.75, 0), 1.1)
+	frame_hero(0.0, 0.10)
 
 
 # ---------------------------------------------------------------------------
@@ -162,15 +162,15 @@ func _make_floater(choice: Dictionary, color: Color) -> Floater:
 	world.add_child(f.root)
 	f.balloon = Decor.put(f.root, "balloon", Vector3(0, 0.62, 0), randf_range(-25, 25), 1.42)
 	Assets.glow_model(f.balloon, color, 0.16)
-	f.sign = Node3D.new()
-	f.root.add_child(f.sign)
-	f.sign.position = Vector3(0, -0.36, 0)
+	f.plate = Node3D.new()
+	f.root.add_child(f.plate)
+	f.plate.position = Vector3(0, -0.36, 0)
 	f.board = TextBoard.create(String(choice.get("text", "")), {"width": 2.34, "max_height": 1.42, "letter": 0.40})
-	f.sign.add_child(f.board)
+	f.plate.add_child(f.board)
 	f.board.position = Vector3(0, -0.46 - f.board.height * 0.5, 0.06)
 	var rope := Assets.tinted("matte", Color("#7a4a2b"))
 	for side: float in [-1.0, 1.0]:
-		Shapes.rod(f.sign, Vector3.ZERO, Vector3(0.78 * side, -0.42, 0.0), 0.022, rope)
+		Shapes.rod(f.plate, Vector3.ZERO, Vector3(0.78 * side, -0.42, 0.0), 0.022, rope)
 	return f
 
 
@@ -248,7 +248,7 @@ func _float(f: Floater, delta: float) -> void:
 	f.last_x = x
 	f.swing_speed += (-f.swing * 26.0 - f.swing_speed * 2.6 - clampf(pull, -4.0, 4.0) * 1.1) * delta
 	f.swing = clampf(f.swing + f.swing_speed * delta, -0.5, 0.5)
-	f.sign.rotation.z = f.swing - f.root.rotation.z * 0.8
+	f.plate.rotation.z = f.swing - f.root.rotation.z * 0.8
 	f.hover = lerpf(f.hover, 1.0 if f == _hovered else 0.0, minf(1.0, delta * 14.0))
 	f.root.scale = Vector3.ONE * (1.0 + 0.09 * f.hover)
 
@@ -339,7 +339,7 @@ func _pop(f: Floater, at: Vector3) -> void:
 	# Cevap kartı yeşile döner ve soru afişine doğru uçar.
 	var card := f.board
 	var from := card.global_position
-	f.sign.remove_child(card)
+	f.plate.remove_child(card)
 	world.add_child(card)
 	card.global_position = from
 	card.set_face(Color("#7df08a"), Color("#0b5a26"))
@@ -362,7 +362,7 @@ func _deflate(f: Floater) -> void:
 	var root := f.root
 	var start := root.position
 	var turn := -1.0 if start.x > 0.0 else 1.0
-	var card := f.sign
+	var card := f.plate
 	var fall := card.create_tween().set_parallel(true)
 	fall.tween_property(card, "position:y", -9.0, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	fall.tween_property(card, "rotation:z", 1.6 * turn, 1.0)

@@ -1,5 +1,5 @@
 extends Node
-## Görüntü kalitesi. "auto" iken kare hızını ölçer, gerekirse kademe düşürür.
+## Görüntü kalitesi. "auto" iken kare hızını ölçer, akıcı değilse kademe düşürür.
 
 signal changed(level: int)
 
@@ -17,6 +17,9 @@ var _suns: Array[DirectionalLight3D] = []
 var _grace := 1.5
 var _sample_time := 0.0
 var _sample_frames := 0
+var _slow_samples := 0
+## Düşük kademe de yetmezse (çok eski bilgisayar) 3B görüntü daha küçük çizilir.
+var _lean := false
 var _locked := false
 
 
@@ -38,6 +41,7 @@ func load_options() -> void:
 		return
 	mode = String(config.get_value("video", "quality", "auto"))
 	level = clampi(int(config.get_value("video", "auto_level", 2)), 0, 2)
+	_lean = mode == "auto" and bool(config.get_value("video", "auto_lean", false))
 	fullscreen = bool(config.get_value("video", "fullscreen", true))
 	music_volume = clampf(float(config.get_value("audio", "music", 1.0)), 0.0, 1.0)
 	sfx_volume = clampf(float(config.get_value("audio", "sfx", 1.0)), 0.0, 1.0)
@@ -49,6 +53,7 @@ func save_options() -> void:
 	var config := ConfigFile.new()
 	config.set_value("video", "quality", mode)
 	config.set_value("video", "auto_level", level)
+	config.set_value("video", "auto_lean", _lean)
 	config.set_value("video", "fullscreen", fullscreen)
 	config.set_value("audio", "music", music_volume)
 	config.set_value("audio", "sfx", sfx_volume)
@@ -57,6 +62,7 @@ func save_options() -> void:
 
 func set_mode(value: String) -> void:
 	mode = value
+	_lean = false
 	if LEVELS.has(value):
 		level = LEVELS.find(value)
 	else:
@@ -71,6 +77,7 @@ func restart_measuring() -> void:
 	_grace = 1.5
 	_sample_time = 0.0
 	_sample_frames = 0
+	_slow_samples = 0
 
 
 func register(world: WorldEnvironment, sun: DirectionalLight3D) -> void:
@@ -87,7 +94,7 @@ func apply() -> void:
 		return
 	viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if level == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
-	viewport.scaling_3d_scale = [0.7, 0.9, 1.0][level]
+	viewport.scaling_3d_scale = 0.5 if _lean else [0.7, 0.9, 1.0][level]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][level], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([
 		RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,
@@ -113,7 +120,11 @@ func density() -> float:
 
 
 func _process(delta: float) -> void:
-	if _locked or mode != "auto" or level == 0 or get_tree().paused:
+	if _locked or mode != "auto" or _lean or get_tree().paused:
+		return
+	if not get_window().has_focus():
+		# Arka plandaki pencere yavaşlatılır; bu sayılmaz.
+		restart_measuring()
 		return
 	if _grace > 0.0:
 		_grace -= delta
@@ -125,8 +136,20 @@ func _process(delta: float) -> void:
 	var fps := _sample_frames / _sample_time
 	_sample_time = 0.0
 	_sample_frames = 0
-	if fps < 42.0:
+	# Hedef, ekranın yenileme hızının yüzde yetmişi (60 Hz ekranda 42 kare).
+	var rate := DisplayServer.screen_get_refresh_rate()
+	var goal := (clampf(rate, 30.0, 60.0) if rate > 0.0 else 60.0) * 0.7
+	if fps >= goal:
+		_slow_samples = 0
+		return
+	# Tek seferlik takılma kademe düşürmesin: iki ölçüm üst üste yavaş olmalı.
+	_slow_samples += 1
+	if _slow_samples < 2 and fps > goal * 0.55:
+		return
+	if level > 0:
 		level -= 1
-		restart_measuring()
-		apply()
-		save_options()
+	else:
+		_lean = true
+	restart_measuring()
+	apply()
+	save_options()

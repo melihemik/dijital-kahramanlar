@@ -90,9 +90,9 @@ static func apply(root: Node3D, preset: String, overrides: Dictionary = {}) -> D
 	sun.light_color = Color(p.sun)
 	sun.light_energy = float(p.sun_energy)
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
-		# Yedek (OpenGL) çizici yumuşak ışığı iki kat parlak hesaplar.
-		sun.light_energy *= 0.55
-		env.ambient_light_energy *= 0.8
+		# Yedek (OpenGL) çizici yumuşak güneş ışığını yaklaşık üç kat parlak hesaplar.
+		sun.light_energy *= 0.28
+		env.ambient_light_energy *= 0.82
 	sun.rotation_degrees = p.sun_rot
 	sun.shadow_enabled = true
 	sun.light_angular_distance = 0.0

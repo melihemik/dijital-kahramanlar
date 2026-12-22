@@ -69,6 +69,7 @@ func ask(text: String) -> void:
 	if _holder.scale.y > 0.05:
 		_tween.tween_property(_holder, "scale", Vector2(1.03, 0.001), 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_tween.tween_callback(func() -> void:
+		_holder.visible = true
 		_fit(text)
 		Sound.play_sfx("swish", 1.1, -8.0)
 	)
@@ -80,6 +81,7 @@ func leave() -> void:
 		_tween.kill()
 	_tween = create_tween()
 	_tween.tween_property(_holder, "scale", Vector2(1.03, 0.001), 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	_tween.tween_callback(_holder.hide)
 
 
 ## Doğru: yeşil parıltı; yanlış: kızarıp sallanma.

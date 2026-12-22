@@ -8,7 +8,8 @@ var _root: Control
 var _curtain: ColorRect
 var _surface: ShaderMaterial
 var _content: Control
-var _started := 0
+## Perde kapandığından beri geçen süre.
+var _closed_for := 0.0
 
 
 func _ready() -> void:
@@ -28,6 +29,10 @@ func _ready() -> void:
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_content)
 	_root.visible = false
+
+
+func _process(delta: float) -> void:
+	_closed_for += delta
 
 
 func _paint(style: Dictionary) -> void:
@@ -59,15 +64,18 @@ func cover(style: Dictionary) -> void:
 	var tween := create_tween()
 	tween.tween_method(_set_progress, 0.0, 1.0, 0.55 if int(style.get("kind", 0)) == 0 else 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tween.finished
-	_show_content(style)
-	_started = Time.get_ticks_msec()
+	_closed_for = 0.0
+	if _show_content(style):
+		# Yeni dünya kurulurken takılmasın diye önce yazı ve yüz yerine otursun.
+		await get_tree().create_timer(0.6, true).timeout
 
 
 func _set_progress(value: float) -> void:
 	_surface.set_shader_parameter("progress", value)
 
 
-func _show_content(style: Dictionary) -> void:
+## Perdenin üstündeki takım kartı; gösterilecek bir şey varsa true döner.
+func _show_content(style: Dictionary) -> bool:
 	for child in _content.get_children():
 		child.queue_free()
 	var center := _content.size * 0.5
@@ -95,15 +103,15 @@ func _show_content(style: Dictionary) -> void:
 		line.pivot_offset = line.size * 0.5
 		_content.add_child(line)
 		Toy.pop_in(line, 0.30, 0.4)
+	return picture != "" or title != "" or note != ""
 
 
 ## Yeni sahne kurulduktan sonra: en az `hold` saniye bekler, birkaç kare çizilsin diye oyalanır, açılır.
 func reveal(style: Dictionary, hold: float = 0.0) -> void:
 	for i in 4:
 		await get_tree().process_frame
-	var passed := (Time.get_ticks_msec() - _started) / 1000.0
-	if hold > passed:
-		await get_tree().create_timer(hold - passed, true).timeout
+	if hold > _closed_for:
+		await get_tree().create_timer(hold - _closed_for, true).timeout
 	for child in _content.get_children():
 		if child is PopText:
 			(child as PopText).pop_out(0.012)

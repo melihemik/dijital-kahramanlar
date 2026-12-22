@@ -18,7 +18,7 @@ Komut satırından:
 godot --path godot
 ```
 
-Oyun ilk açılışta bilgisayarın hızını ölçer ve görüntü kalitesini kendisi seçer; **Ayarlar → Ekran**
+Oyun ilk açılışta bilgisayarın hızını ölçer ve görüntü kalitesini kendisi seçer; **Ayarlar → Genel**
 bölümünden elle de değiştirilebilir. Ekran kartı Vulkan / Direct3D 12 desteklemiyorsa (eski akıllı tahtalar)
 Godot otomatik olarak OpenGL (Compatibility) moduna geçer. Elle denemek için:
 
@@ -60,7 +60,7 @@ Sıra `data/defaultSession.json` içindeki `games` dizisiyle belirlenir (web ile
 | Puzzle | `puzzle_game.gd` | Çalışma masası; gerçek yapboz kesimli parçalar |
 
 Akış: **başlık → harita → hazırlık → geri sayım → oyun → sonuç → sıradaki takım / harita → ödül töreni.**
-Takım değişimleri ve ekran geçişleri `scripts/ui/transition_layer.gd` ile yapılır; perde kapalıyken sahne değişir,
+Takım değişimleri ve ekran geçişleri `scripts/screens/transition_layer.gd` ile yapılır; perde kapalıyken sahne değişir,
 hiçbir anda boş zemin görünmez.
 
 Ekranlar (`scripts/screens/`): başlık, harita, puzzle zorluk seçimi, ödül töreni, duraklatma, ayarlar,
@@ -80,7 +80,7 @@ Resimler kareye **ortadan kırpılır**; önizleme ve parçalar aynı kırpımı
 
 - **Fare / dokunmatik** (akıllı tahta): bütün oyunlar.
 - **Ok tuşları veya WASD:** Solucan ve Virüs Avı. Fareyle ya da parmakla yön vermek de mümkündür.
-- **Esc** veya sağ üstteki düğme: duraklatma menüsü (devam, turu baştan başlat, ayarlar, ana menü, çıkış).
+- **Esc** veya sağ üstteki düğme: duraklatma menüsü (devam et, turu yenile, ayarlar, ana menü, oyundan çık).
 - **F11** veya **Alt+Enter:** tam ekran aç/kapat.
 - **Ayarlar:** ses ve görüntü, özel sorular, puzzle resimleri, Geliştirici Modu. Geliştirici Modu açıkken
   her ekrana doğrudan atlayan kısayollar görünür.
@@ -99,10 +99,10 @@ scenes/main.tscn     Kök sahne (scripts/screens/main.gd: ekran akışı ve geç
 scripts/autoload/    Game (oturum, tur, puan), Sound (müzik, efekt), Assets (model, malzeme), Quality (görüntü kalitesi)
 scripts/core/        Renk paleti, oyun bilgileri, soru bankası
 scripts/world/       Kahraman animasyonu, kamera, ışık takımları, parçacıklar, yapboz kesici, dekor
-scripts/ui/          Oyuncak düğme ve paneller, zıplayan yazılar, rozetler, süre göstergesi, geçiş perdesi
+scripts/ui/          Oyuncak düğme ve paneller, zıplayan yazılar, rozetler, süre göstergesi
 scripts/games/       Level (ortak iskelet) ve yedi oyun
-scripts/screens/     Başlık, harita, zorluk seçimi, ödül töreni, duraklatma, ayarlar, geliştirici paneli
-shaders/             Su, gökyüzü, zemin, kumaş, yaprak, yüz ekranı, sahne ışığı, arayüz paneli, geçiş perdesi
+scripts/screens/     Ekran akışı, geçiş perdesi, başlık, harita, zorluk seçimi, ödül töreni, duraklatma, ayarlar
+shaders/             Su, gökyüzü, zemin, kumaş, yaprak, yüz ekranı, sahne ışığı, arayüz paneli, geçiş perdesi, buzlu cam
 data/                Soru bankaları (web ile aynı JSON dosyaları)
 assets/              Modeller, resimler, sesler, yazı tipi
 art_src/             Modelleri, resimleri ve sesleri üreten kaynak betikler (oyuna dahil edilmez)

@@ -426,7 +426,7 @@ func start_play() -> void:
 func stop_play() -> void:
 	_pending = {}
 	_bar.leave()
-	cam.glide(_seat + Vector3(-_seat.x * 0.1, 3.0, 8.6), _seat + Vector3(-_seat.x * 0.1, 1.5, 0), 1.2, 34)
+	frame_hero(0.0, 0.26, 1.2)
 
 
 func ambient(delta: float) -> void:

@@ -1,6 +1,6 @@
 class_name PopText
 extends Control
-## Harf harf zıplayarak gelen başlık yazısı.
+## Harf harf zıplayarak gelen başlık yazısı. pop_in çağrılana dek görünmez.
 
 var text := ""
 var font_size := 96.0
@@ -55,6 +55,7 @@ func _build(colors: Array, outline: Color) -> void:
 	custom_minimum_size = Vector2(_width, height)
 	size = custom_minimum_size
 	pivot_offset = size * 0.5
+	modulate.a = 0.0
 	set_process(false)
 
 
@@ -69,6 +70,7 @@ func _shift() -> float:
 
 
 func pop_in(delay: float = 0.0, step: float = 0.035) -> void:
+	modulate.a = 1.0
 	for i in letters.size():
 		var letter := letters[i]
 		var home := _base[i] + Vector2(_shift(), 0)

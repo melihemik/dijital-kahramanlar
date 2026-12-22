@@ -5,7 +5,6 @@ extends Control
 const SIDE := 138.0
 
 var _label: Label
-var _icon: TextureRect
 var _last := -1
 var _fraction := 1.0
 var _color := Pal.GREEN

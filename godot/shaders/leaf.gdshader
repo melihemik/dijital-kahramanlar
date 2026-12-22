@@ -7,7 +7,11 @@ uniform float strength = 0.06;
 uniform float speed = 1.5;
 
 vec3 to_linear(vec3 c) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return c; // Yedek (OpenGL) çizici dönüşümü kendisi yapar.
+#else
 	return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
+#endif
 }
 
 void vertex() {
@@ -26,5 +30,10 @@ void fragment() {
 	SPECULAR = 0.25;
 	RIM = 0.30;
 	RIM_TINT = 0.75;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// Arkadan vuran ışık yedek çizicide ters işler; içten parlaklık elle verilir.
+	EMISSION = base * 0.42;
+#else
 	BACKLIGHT = base * 0.35;
+#endif
 }

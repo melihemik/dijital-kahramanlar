@@ -7,6 +7,7 @@ signal closed(action: String)
 var _on_title := false
 var _box: Control
 var _shade: ColorRect
+var _glass: ShaderMaterial
 var _leaving := false
 
 
@@ -21,11 +22,13 @@ func _ready() -> void:
 	Toy.full(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_shade = ColorRect.new()
-	_shade.color = Pal.with_alpha(Pal.NIGHT, 0.0)
+	_glass = ShaderMaterial.new()
+	_glass.shader = preload("res://shaders/frost.gdshader")
+	_shade.material = _glass
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Toy.full(_shade)
 	add_child(_shade)
-	create_tween().tween_property(_shade, "color:a", 0.62, 0.25)
+	create_tween().tween_method(_frost, 0.0, 1.0, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	var center := CenterContainer.new()
 	Toy.full(center)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -57,12 +60,17 @@ func _ready() -> void:
 	(column.get_child(2) as Control).grab_focus()
 
 
+## Arkadaki oyun ne kadar buzlu görünsün (0–1).
+func _frost(value: float) -> void:
+	_glass.set_shader_parameter("amount", value)
+
+
 func close(action: String = "resume") -> void:
 	if _leaving:
 		return
 	_leaving = true
 	var tween := create_tween().set_parallel(true)
-	tween.tween_property(_shade, "color:a", 0.0, 0.2)
+	tween.tween_method(_frost, 1.0, 0.0, 0.22)
 	tween.tween_property(_box, "scale", Vector2(0.001, 0.001), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	await tween.finished
 	closed.emit(action)

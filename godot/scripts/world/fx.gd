@@ -24,14 +24,14 @@ static func star_mesh() -> ArrayMesh:
 	if not _meshes.has("star"):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var ring: Array[Vector3] = []
+		var corners: Array[Vector3] = []
 		for i in 10:
 			var a := PI * 0.5 + TAU * i / 10.0
 			var r := 1.0 if i % 2 == 0 else 0.5
-			ring.append(Vector3(cos(a) * r, sin(a) * r, 0))
+			corners.append(Vector3(cos(a) * r, sin(a) * r, 0))
 		for i in 10:
-			var a := ring[i]
-			var b := ring[(i + 1) % 10]
+			var a := corners[i]
+			var b := corners[(i + 1) % 10]
 			for side: float in [1.0, -1.0]:
 				var tip := Vector3(0, 0, 0.34 * side)
 				var n := (a - tip).cross(b - tip).normalized()

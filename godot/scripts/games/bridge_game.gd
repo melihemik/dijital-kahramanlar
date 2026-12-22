@@ -161,15 +161,11 @@ func stop_play() -> void:
 	_banner.leave()
 	_locked = true
 	_arrow.visible = false
-	for word in _words:
+	# _sink listeyi değiştirir; kopyası üzerinde dolaş.
+	for word in _words.duplicate():
 		_sink(word)
 	Toy.pop_out(_track)
-	if _solved >= _steps:
-		var x := _goal_x()
-		cam.glide(Vector3(x - 0.4, 2.7, 7.6), Vector3(x - 0.4, 1.35, 0), 1.0, 36)
-	else:
-		cam.glide(hero.position + Vector3(0.0, 1.9, 6.6), hero.position + Vector3(0.0, 0.95, 0), 1.1, 36)
-		hero.face_direction(Vector3(0, 0, 1))
+	frame_hero(0.0, 0.20)
 
 
 func _ask() -> void:

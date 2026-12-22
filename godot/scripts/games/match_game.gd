@@ -230,8 +230,7 @@ func stop_play() -> void:
 	for tile in _tiles:
 		if not tile.open:
 			after(0.03 * tile.index, _flip.bind(tile, true, true))
-	cam.glide(Vector3(-3.2, 2.9, 10.4), Vector3(-2.7, 2.5, 0.6), 1.0, 34)
-	hero.face_direction(Vector3(0.25, 0, 1))
+	frame_hero(0.0, 0.10)
 
 
 ## Kart kalkar, döner ve yerine oturur.

@@ -15,7 +15,6 @@ var _ui: Control
 var _skip := false
 var _focus := Vector3.ZERO
 var _follow := true
-var _wheel: Node3D
 
 
 func _ready() -> void:

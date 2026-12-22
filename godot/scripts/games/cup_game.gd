@@ -219,7 +219,8 @@ func stop_play() -> void:
 	_phase = "over"
 	_set_hover(-1)
 	Toy.pop_out(_track)
-	cam.glide(Vector3(-2.2, 3.5, 6.2), Vector3(-2.9, 2.5, -3.0), 1.0, 36)
+	_wand.visible = false
+	frame_hero(0.0, 0.10)
 
 
 func _start_round() -> void:

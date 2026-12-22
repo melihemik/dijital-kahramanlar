@@ -151,7 +151,7 @@ func build_world() -> void:
 	hero = Hero.for_group(group_key)
 	world.add_child(hero)
 	hero.scale = Vector3.ONE * 1.55
-	hero.position = Vector3(-4.3, 0, 9.0)
+	hero.position = Vector3(-3.75, 0, 9.0)
 	hero.rotation.y = 0.45
 	_player.root = hero
 	var globe := SphereMesh.new()
@@ -367,8 +367,7 @@ func stop_play() -> void:
 	_shield_left = 0.0
 	hero.basis = Basis(Vector3.UP, 0.0).scaled(Vector3.ONE * HERO_SIZE)
 	hero.play(&"idle")
-	var at := hero.position
-	cam.glide(at + Vector3(0, 4.6, 6.6), at + Vector3(0, 0.75, -0.2), 1.1, 32)
+	frame_hero(0.0, 0.72, 1.1, 6.0)
 	for virus in _viruses:
 		Fx.puff(world, virus.root.position + Vector3(0, 0.5, 0), 8, 0.4, virus.info.color)
 		virus.root.create_tween().tween_property(virus.root, "scale", Vector3.ONE * 0.01, 0.25)
