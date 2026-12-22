@@ -20,6 +20,12 @@ var _last_played := {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Efektler üst üste gelince ses çatlamasın: ana hat biraz kısılır, tepeler yumuşakça sınırlanır.
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.pre_gain_db = -2.5
+	limiter.ceiling_db = -1.0
+	limiter.release = 0.12
+	AudioServer.add_bus_effect(0, limiter)
 	for bus_name: String in ["Music", "SFX", "Voice"]:
 		var index := AudioServer.bus_count
 		AudioServer.add_bus(index)

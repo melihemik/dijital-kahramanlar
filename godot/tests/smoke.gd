@@ -251,6 +251,7 @@ func _flow() -> void:
 	_press("OYNA")
 	await _until(func() -> bool: return int(planet.get("view")) == 2, 8, "gezegene iniş")
 	await _wait(1.0)
+	check(AudioServer.get_bus_effect_count(0) == 1, "ana ses hattında sınırlayıcı yok")
 	_errors("açılış")
 
 	# Gezegen: bütün oyunlar sırayla öne gelir, başa döner.

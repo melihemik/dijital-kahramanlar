@@ -131,7 +131,7 @@ scripts/games/       Level (ortak iskelet) ve on dört oyun
 scripts/screens/     Açılış, gezegen, dolap, çıkartmalar, mola, duraklatma, ebeveyn köşesi, geçiş perdesi
 scripts/ui/          Oyuncak düğme ve paneller, yıldız yolu, sonuç kartı, oyun seçici
 scripts/world/       Kahraman, arkadaşlar, cihazlar, kamera, ışık, parçacıklar, dekor
-shaders/             Su, gökyüzü, zemin, kumaş, yaprak, yüz ekranı, dans pisti, geçiş perdesi, buzlu cam
+shaders/             Su, gökyüzü, zemin, kumaş, yaprak, yüz ekranı, dans pisti, geçiş perdesi, buzlu cam, ışık sütunu
 data/                Sorular, sözler, öğütler, anlatıcı metinleri
 assets/              Modeller, resimler, müzik, efekt, anlatıcı sesleri, yazı tipi
 tests/               Baştan sona deneme ve içerik denetimi
