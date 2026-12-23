@@ -29,17 +29,27 @@ var _locked := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	Engine.max_fps = 60
+	Engine.max_fps = pace(DisplayServer.screen_get_refresh_rate())
 	if OS.has_feature("mobile"):
 		level = 1
 	load_options()
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("quality="):
 			mode = argument.trim_prefix("quality=")
+			_lean = false
 			_locked = true
 	if mode != "auto" and LEVELS.has(mode):
 		level = LEVELS.find(mode)
 	apply()
+
+
+## Ekranın yenileme hızına göre kare sınırı. 60 ve 90 Hz'te sınır ekrandan biraz yüksektir: ritmi ekran tutar,
+## iki saat birbiriyle yarışıp kare atlatmaz. 120 Hz ve üstünde pil için her iki (ya da daha çok) yenilemede bir çizilir.
+static func pace(rate: float) -> int:
+	if rate < 45.0:
+		return 60
+	var every := maxi(1, floori(rate / 56.0))
+	return ceili(rate) + 8 if every == 1 else roundi(rate / every)
 
 
 func load_options() -> void:
@@ -122,8 +132,13 @@ func apply() -> void:
 func _apply_world(world: WorldEnvironment, sun: DirectionalLight3D) -> void:
 	if is_instance_valid(world) and world.environment != null:
 		world.environment.glow_enabled = level >= 1
+		# Ortam gölgesi yalnız tam ölçekte doğru çalışır: 3B görüntü küçültülünce düz yüzeylerde yatay çizgiler bırakır.
+		# Kıvrımlardaki yumuşak gölge modellerin renklerine zaten işlenmiştir; kapalıyken telefon da rahatlar.
+		world.environment.ssao_enabled = level >= 2
 	if is_instance_valid(sun):
 		sun.shadow_blur = 1.6 if level >= 1 else 1.0
+		# Gölge haritası inceldikçe ve kenarı yumuşadıkça pay büyür; az kalırsa düz zeminde dokuma gibi izler çıkar.
+		sun.shadow_normal_bias = [2.0, 3.2, 4.5][level]
 
 
 ## Kalabalık süslemelerin (ot, konfeti) yoğunluk çarpanı.

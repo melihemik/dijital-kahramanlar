@@ -380,6 +380,17 @@ func _flow() -> void:
 	await _until(func() -> bool: return int(planet.get("view")) == 2, 8, "gezegene iniş")
 	await _wait(1.0)
 	check(AudioServer.get_bus_effect_count(0) == 1, "ana ses hattında sınırlayıcı yok")
+	var paces := [-1.0, 59.94, 60.0, 90.0, 120.0, 144.0, 240.0].map(func(rate: float) -> int: return quality.call("pace", rate))
+	check(paces == [60, 68, 68, 98, 60, 72, 60], "ekran hızına göre kare sınırı yanlış: %s" % [paces])
+	# Ortam gölgesi küçültülmüş 3B görüntüde yatay çizgiler bırakır: ancak tam ölçekte açık olabilir.
+	var level: int = quality.get("level")
+	for step in 3:
+		quality.set("level", step)
+		quality.call("apply")
+		for node: WorldEnvironment in root.find_children("*", "WorldEnvironment", true, false):
+			check(not node.environment.ssao_enabled or root.scaling_3d_scale >= 1.0, "kalite %d: küçültülmüş görüntüde ortam gölgesi açık" % step)
+	quality.set("level", level)
+	quality.call("apply")
 	_errors("açılış")
 
 	# Gezegen: bütün oyunlar sırayla öne gelir, başa döner.

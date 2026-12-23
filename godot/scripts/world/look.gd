@@ -98,7 +98,6 @@ static func apply(root: Node3D, preset: String, overrides: Dictionary = {}) -> D
 	sun.light_angular_distance = 0.0
 	sun.shadow_blur = 1.6
 	sun.shadow_bias = 0.05
-	sun.shadow_normal_bias = 2.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = float(p.get("shadow_distance", 40.0))
 	root.add_child(sun)

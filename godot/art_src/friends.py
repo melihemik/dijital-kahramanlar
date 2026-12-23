@@ -6,7 +6,8 @@ WHITE, INK = "#ffffff", "#2b1c57"
 HZ = 1.30
 
 
-WEAR = ("EarsCat", "EarsBear", "EarsBunny", "EarsDog", "EarsFrog", "EarsChick", "Glasses", "Bow", "Tie", "Scarf", "Beanie")
+# Oyunda gizlenebilen parçalar öbürlerine gölge bırakmaz (kurbağanın alnında olmayan gözlerin lekesi kalmasın).
+WEAR = ("Eyes", "EarsCat", "EarsBear", "EarsBunny", "EarsDog", "EarsFrog", "EarsChick", "Glasses", "Bow", "Tie", "Scarf", "Beanie")
 
 
 @opts(bake=dict(ground=0.0, skip=WEAR))

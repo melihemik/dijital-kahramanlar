@@ -5,6 +5,13 @@ extends Node
 
 const MODEL_DIR := "res://assets/models/"
 const PICTURE_DIRS: Array[String] = ["res://assets/images/ui/", "res://assets/images/cards/"]
+## Yüzü olan modeller. Çocuk onları yüzünden tanır: uzaktan bakınca öbürleri kadar sadeleştirilmezler.
+const FACES := [
+	"hero_a", "hero_b", "friend", "teddy", "worm_head", "vault", "mail_robot", "crab", "car",
+	"virus_chase", "virus_patrol", "virus_ambush", "virus_corner",
+	"pal_tablet", "pal_phone", "pal_laptop", "pal_console", "pal_watch",
+]
+const FACE_DETAIL := 3.0
 
 var _scenes := {}
 var _pictures := {}
@@ -21,7 +28,11 @@ func model(model_name: String) -> Node3D:
 	if scene == null:
 		push_error("Model bulunamadı: " + model_name)
 		return Node3D.new()
-	return scene.instantiate() as Node3D
+	var copy := scene.instantiate() as Node3D
+	if model_name in FACES or model_name.begins_with("hat_"):
+		for part in _mesh_nodes(copy):
+			part.lod_bias = FACE_DETAIL
+	return copy
 
 
 ## Tek parçalı modellerin ağını verir (MultiMesh ve parçacıklar için).
