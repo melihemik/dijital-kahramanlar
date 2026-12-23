@@ -1,0 +1,103 @@
+/* Dijital Kahramanlar sitesi: renkler, yazı tipi ve kabarık düğmeler oyunun arayüzünden gelir. */
+@font-face { font-family: "Baloo 2"; font-weight: 800; font-display: swap; src: url("font/baloo2-extrabold.woff2") format("woff2"); }
+@font-face { font-family: "Baloo 2"; font-weight: 600; font-display: swap; src: url("font/baloo2-semibold.woff2") format("woff2"); }
+
+:root {
+  --ink: #2b1c57;
+  --cream: #fff7e6;
+  --gold: #ffcf33;
+  --gap: clamp(1rem, 2.4vw, 1.75rem);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--cream); color: var(--ink); font: 600 1.15rem/1.45 "Baloo 2", system-ui, sans-serif; }
+img { display: block; max-width: 100%; height: auto; }
+h1, h2, h3 { margin: 0; font-weight: 800; line-height: 1.1; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+
+/* Oyundaki başlıklar gibi kalın konturlu beyaz yazı */
+h1, h2 {
+  color: #fff;
+  -webkit-text-stroke: .2em var(--ink);
+  paint-order: stroke fill;
+  text-align: center;
+}
+h1 { font-size: clamp(2.7rem, 9vw, 6.2rem); }
+h2 { font-size: clamp(2.1rem, 5.6vw, 3.6rem); }
+
+/* Açılış: gece gökyüzü */
+.hero {
+  padding: 1rem var(--gap) clamp(3.5rem, 8vw, 6rem);
+  text-align: center;
+  color: #fff;
+  background:
+    radial-gradient(circle at 12% 30%, #fff 0 2px, transparent 3px),
+    radial-gradient(circle at 82% 18%, #fff 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 46%, #ffffffb0 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 26% 62%, #ffffffb0 0 1.5px, transparent 2.5px),
+    linear-gradient(#3d1691, #8147f0 58%, #ff9ad0);
+}
+nav { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem .5rem; margin-bottom: clamp(1.5rem, 5vw, 3.5rem); }
+nav a { padding: .65rem 1rem; border-radius: 99px; color: #fff; text-decoration: none; }
+nav a:hover { background: #ffffff2b; }
+a:focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; }
+.lead { max-width: 32ch; margin: 1rem auto 1.5rem; font-size: clamp(1.25rem, 2.8vw, 1.7rem); line-height: 1.3; }
+
+.soon {
+  display: inline-block;
+  padding: .7rem 2.2rem .55rem;
+  border: 4px solid #fff;
+  border-radius: 99px;
+  background: linear-gradient(#6be36b, #22b14c);
+  box-shadow: 0 9px 0 #0f7a35, 0 18px 24px #1b114055;
+  font-weight: 800;
+  font-size: clamp(1.25rem, 3vw, 1.65rem);
+  text-shadow: 0 2px 0 #0c5c2a, 0 0 6px #0c5c2a;
+}
+.screen { width: min(100%, 62rem); margin: clamp(2.2rem, 5vw, 3.5rem) auto 0; border: clamp(6px, 1vw, 12px) solid #fff; border-radius: clamp(20px, 3.4vw, 44px); box-shadow: 0 14px 0 #4f1fb3, 0 34px 50px #1b114066; }
+
+section { padding: clamp(3rem, 8vw, 6rem) var(--gap); }
+section > * { max-width: 74rem; margin-inline: auto; }
+.intro { margin-top: .9rem; text-align: center; font-size: 1.3rem; }
+
+/* Oyun kartları: her oyun kendi boyasıyla */
+.games { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--gap) * 1.2); margin-top: 2.5rem; padding: 0; list-style: none; }
+.game { --top: #6fc0ff; --low: #2f7dff; --edge: #1b49bd; flex: 1 1 19rem; max-width: 23.4rem; display: flex; flex-direction: column; padding: .7rem; border: 4px solid #fff; border-radius: 30px; background: linear-gradient(var(--top), var(--low)); box-shadow: 0 9px 0 var(--edge), 0 18px 26px #2b1c5730; color: #fff; }
+.game img { width: 100%; border-radius: 20px; }
+.game h3 { margin: .8rem .5rem .45rem; font-size: 1.6rem; -webkit-text-stroke: .2em var(--edge); paint-order: stroke fill; }
+.game p { flex: 1; padding: .7rem .9rem .55rem; border-radius: 18px; background: #fffaf0; color: var(--ink); line-height: 1.3; }
+.pink { --top: #ffb0d6; --low: #ff5fa3; --edge: #a81a5a; }
+.teal { --top: #7df0dc; --low: #17b8a6; --edge: #07665e; }
+.red { --top: #ff8a7a; --low: #f0344f; --edge: #a81237; }
+.yellow { --top: #ffe46b; --low: #ffb31f; --edge: #a35200; }
+.green { --top: #6be36b; --low: #22b14c; --edge: #0c662c; }
+.orange { --top: #ffc25c; --low: #ff7d1f; --edge: #a8360a; }
+.purple { --top: #c79bff; --low: #8147f0; --edge: #4f1fb3; }
+
+/* Özellikler: bahçe */
+.meadow { background: linear-gradient(#9fe0ff, #d8f5c9 55%, #7ed34f); }
+.feature { display: grid; grid-template-columns: 3fr 2fr; align-items: center; gap: clamp(1.25rem, 4vw, 3.5rem); margin-top: clamp(2.5rem, 6vw, 4.5rem); }
+.feature img, .pair img { border: 8px solid #fff; border-radius: 30px; box-shadow: 0 10px 0 #2b1c5730; }
+.feature h3 { margin-bottom: .6rem; font-size: clamp(1.7rem, 3.4vw, 2.5rem); }
+.feature p { max-width: 34ch; font-size: 1.25rem; }
+.flip { grid-template-columns: 2fr 3fr; }
+.flip > img { order: 2; }
+
+/* Ebeveynler */
+.parents { background: linear-gradient(#8147f0, #3d1691); color: #fff; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: calc(var(--gap) * 1.6); margin-top: 2.5rem; }
+figure { margin: 0; }
+figcaption { margin-top: 1.4rem; font-size: 1.2rem; }
+.promises { display: flex; flex-wrap: wrap; justify-content: center; gap: .9rem; margin-top: 2.75rem; padding: 0; list-style: none; }
+.promises li { padding: .55rem 1.3rem .4rem; border-radius: 99px; background: linear-gradient(#fffdf5, #ffeecb); box-shadow: 0 6px 0 #e0ab66; color: var(--ink); font-weight: 800; }
+
+footer { padding: 2.5rem var(--gap) 3rem; text-align: center; }
+footer img { margin: 0 auto .6rem; }
+
+@media (max-width: 46rem) {
+  .feature, .flip { grid-template-columns: 1fr; }
+  .game { max-width: 30rem; }
+  .flip > img { order: 0; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
