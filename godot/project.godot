@@ -16,7 +16,7 @@ config/version="3.0.0"
 run/main_scene="res://scenes/main.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.8", "GL Compatibility")
-boot_splash/bg_color=Color(0.0902, 0.0431, 0.2392, 1)
+boot_splash/bg_color=Color(0.2314, 0.1216, 0.5608, 1)
 boot_splash/image="res://assets/images/splash.png"
 config/icon="res://icon.png"
 

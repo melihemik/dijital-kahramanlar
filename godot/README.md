@@ -172,7 +172,7 @@ kenarı yırtık görünmez. Dekorlar yere değmelidir; deneme havada duran bir 
 ## Görsel, müzik ve sesleri yeniden üretme
 
 Python 3.13 ortamında `bpy`, `numpy` ve `Pillow`; müzik ve ses için ayrıca `ffmpeg`, yazı tipi için `fonttools` ve
-`skia-pathops` gerekir. Komutlar `art_src` içinde çalıştırılır:
+`skia-pathops`, logo için `scipy` ve `contourpy` gerekir. Komutlar `art_src` içinde çalıştırılır:
 
 | Ne? | Komut |
 | --- | --- |
@@ -188,8 +188,9 @@ Python 3.13 ortamında `bpy`, `numpy` ve `Pillow`; müzik ve ses için ayrıca `
 
 Ardından bir kez `godot --headless --path godot --import` çalıştırın.
 
-Noirlang işareti `scripts/ui/noirlang_mark.gd` içinde çizilir (konuşma balonu ve gülen hilal). Resmî logo geldiğinde
-bu dosyayı değiştirip simge ve açılışı yeniden üretin.
+Noirlang logosunun aslı `art_src/noirlang_logo.png` dosyasıdır; `brand.py` ondan 3B modeli ve arayüzdeki çıkartmayı
+üretir. Logo değişirse bu dosyayı değiştirip `python brand.py`, `python build.py noirlang_logo` ve `render_brand.gd -- splash`
+komutlarını çalıştırın.
 
 ## Kayıt ve gizlilik
 

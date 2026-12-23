@@ -1,55 +1,44 @@
 class_name SplashScreen
 extends Control
-## Noirlang açılışı: gece mavisi üstünde konuşan ay işareti ve harf harf düşen ad.
-## Arkada modeller yüklenir; ilerlemeyi alttaki yıldızlar gösterir.
+## Yükleme ekranı: 3B Noirlang logosu, modeller yüklendikçe alttan yukarı dolar.
+## İlk karesi motorun açılış resmiyle aynıdır; düz mor, yavaşça oyunun geçiş perdesine döner.
 
-const NIGHT := Color("#170b3d")
-const LEAST := 2.3
-const DOTS := 7
+const FLAT := Color("#3b1f8f")
+## Logo, yükleme anında bitse bile en az bu kadar saniyede dolar.
+const FILL_TIME := 1.7
 
-var _mark: Control
-var _name: PopText
-var _note: Label
-var _dots: Array[TextureRect] = []
+var _stage: LogoStage
+var _picture: TextureRect
+var _veil: ColorRect
 var _progress := 0.0
+var _level := 0.0
 var _time := 0.0
-var _sky: Array = []
+var _swing := 1.0
+var _finished := false
 
 
 func _ready() -> void:
 	theme = Toy.theme()
 	Toy.full(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
-	for i in 70:
-		_sky.append([Vector2(rng.randf(), rng.randf()), rng.randf_range(1.5, 4.5), rng.randf() * TAU])
-	var middle := get_viewport().get_visible_rect().size * 0.5
-	_mark = NoirlangMark.create()
-	_mark.position = middle - _mark.size * 0.5
-	add_child(_mark)
-	_name = PopText.create("noirlang", 190, Color.WHITE, Color("#3a1f8a"))
-	_name.wave = true
-	_name.center_at(middle + Vector2(0, 120))
-	add_child(_name)
-	_note = Toy.title("sunar", 62, Color("#c9b6ff"), NIGHT, 0.2)
-	_note.size = Vector2(600, 90)
-	_note.position = middle + Vector2(-300, 215)
-	_note.modulate.a = 0.0
-	add_child(_note)
-	for i in DOTS:
-		var dot := Toy.icon("star_off", 62)
-		dot.position = middle + Vector2((i - (DOTS - 1) * 0.5) * 78.0 - 31.0, 350)
-		dot.modulate.a = 0.0
-		add_child(dot)
-		_dots.append(dot)
-	var tween := create_tween().set_parallel(true)
-	tween.tween_property(_mark, "position:y", _mark.position.y - 150.0, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN_OUT).set_delay(0.25)
-	tween.tween_callback(Sound.play_sfx.bind("noirlang")).set_delay(0.45)
-	tween.tween_callback(_name.pop_in.bind(0.0, 0.06)).set_delay(0.75)
-	tween.tween_property(_note, "modulate:a", 1.0, 0.4).set_delay(1.4)
-	for i in DOTS:
-		tween.tween_property(_dots[i], "modulate:a", 1.0, 0.25).set_delay(1.0 + 0.05 * i)
+	_veil = ColorRect.new()
+	_veil.color = FLAT
+	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Toy.full(_veil)
+	add_child(_veil)
+	_stage = LogoStage.new()
+	add_child(_stage)
+	_picture = TextureRect.new()
+	_picture.texture = _stage.get_texture()
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var paint := CanvasItemMaterial.new()
+	paint.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	_picture.material = paint
+	add_child(_picture)
+	_picture.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	_picture.pivot_offset = _picture.size * 0.5
+	create_tween().tween_property(_veil, "modulate:a", 0.0, 0.7).set_delay(0.15).set_trans(Tween.TRANS_SINE)
+	get_tree().create_timer(0.35, true).timeout.connect(Sound.play_sfx.bind("noirlang"))
 
 
 func set_progress(value: float) -> void:
@@ -57,30 +46,43 @@ func set_progress(value: float) -> void:
 
 
 func _process(delta: float) -> void:
-	_time += minf(delta, 0.1)
-	for i in DOTS:
-		if _progress >= float(i + 1) / DOTS and _time > 1.1 + 0.1 * i and not _dots[i].has_meta("lit"):
-			_dots[i].set_meta("lit", true)
-			_dots[i].texture = Assets.picture("star")
-			Toy.bump(_dots[i], 1.5, 0.4)
-	queue_redraw()
+	var step := minf(delta, 0.05)
+	_time += step
+	if _time > 0.3 and _level < 1.0:
+		_level = move_toward(_level, _progress, step / FILL_TIME)
+		_stage.letters.set_shader_parameter("level", _level)
+		if _level >= 1.0:
+			_finish()
+	# Salınım durgun başlar; ilk kare açılış resmiyle birebir aynı kalır.
+	var ease_in := smoothstep(0.0, 0.9, _time) * _swing
+	_stage.holder.rotation = Vector3(0.10 * sin(_time * 1.7), 0.42 * sin(_time * 2.1), 0.03 * sin(_time * 1.3)) * ease_in
+	_stage.holder.position.y = 0.05 * sin(_time * 2.6) * ease_in
 
 
-func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), NIGHT)
-	for item: Array in _sky:
-		var glow := 0.35 + 0.3 * sin(_time * 2.2 + float(item[2]))
-		draw_circle((item[0] as Vector2) * size, float(item[1]), Color(0.85, 0.8, 1.0, glow), true, -1.0, true)
+## Logo doldu: parıltı geçer, logo sevinçle bir tur dönüp zıplar.
+func _finish() -> void:
+	Sound.play_sfx("sparkle")
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(self, "_swing", 0.0, 0.35)
+	tween.tween_method(func(value: float) -> void: _stage.letters.set_shader_parameter("gleam", value), 0.0, 1.0, 0.75).set_delay(0.45)
+	tween.tween_property(_picture, "scale", Vector2(1.12, 0.88), 0.12).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(_picture, "scale", Vector2(0.95, 1.07), 0.14).set_delay(0.12)
+	tween.tween_property(_picture, "scale", Vector2.ONE, 0.5).set_delay(0.26).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(_stage.logo, "rotation:y", TAU, 0.75).set_delay(0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await tween.finished
+	_finished = true
 
 
-## Yıldızların hepsi yanana ve ad okunana kadar bekler.
+## Logo dolana ve sevinci bitene kadar bekler.
 func done() -> void:
-	while _time < LEAST or not _dots[DOTS - 1].has_meta("lit"):
+	while not _finished:
 		await get_tree().process_frame
 
 
 func leave() -> void:
+	_veil.visible = false
 	var tween := create_tween()
-	tween.tween_property(self, "modulate:a", 0.0, 0.3)
+	tween.tween_property(_picture, "scale", Vector2.ONE * 1.1, 0.1).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(_picture, "scale", Vector2.ZERO, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	await tween.finished
 	queue_free()

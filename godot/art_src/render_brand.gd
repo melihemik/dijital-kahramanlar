@@ -130,19 +130,21 @@ func _icons() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Açılış görseli: SplashScreen'in ilk karesiyle aynı yerde Noirlang işareti
+# Açılış görseli: SplashScreen'in ilk karesiyle aynı yerde, henüz dolmamış 3B Noirlang logosu
 # ---------------------------------------------------------------------------
 
 func _splash() -> void:
-	var view := SubViewport.new()
-	view.size = Vector2i(1920, 1080)
-	view.transparent_bg = true
-	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	root.add_child(view)
-	var mark: Control = (load("res://scripts/ui/noirlang_mark.gd") as GDScript).create()
-	view.add_child(mark)
-	mark.position = Vector2(960, 540) - mark.size * 0.5
-	var image := await _shoot(view, 8)
+	var stage: SubViewport = (load("res://scripts/ui/logo_stage.gd") as GDScript).new()
+	root.add_child(stage)
+	var logo := await _shoot(stage, 8)
+	# Saydam sahnenin kenar renkleri saydamlıkla çarpılmış gelir; açılış resmi düz ister.
+	for y in logo.get_height():
+		for x in logo.get_width():
+			var c := logo.get_pixel(x, y)
+			if c.a > 0.0 and c.a < 1.0:
+				logo.set_pixel(x, y, Color(minf(c.r / c.a, 1.0), minf(c.g / c.a, 1.0), minf(c.b / c.a, 1.0), c.a))
+	var image := Image.create_empty(1920, 1080, false, Image.FORMAT_RGBA8)
+	image.blit_rect(logo, Rect2i(Vector2i.ZERO, logo.get_size()), (image.get_size() - logo.get_size()) / 2)
 	image.save_png("res://assets/images/splash.png")
 	print("açılış görseli yazıldı")
 

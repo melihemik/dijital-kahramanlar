@@ -13,7 +13,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 MODULES = ["characters"]
-for extra in ("props", "worlds", "icons", "tiles", "hats", "gadgets", "friends", "planet"):
+for extra in ("props", "worlds", "icons", "tiles", "hats", "gadgets", "friends", "planet", "brand"):
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), extra + ".py")):
         MODULES.append(extra)
 
