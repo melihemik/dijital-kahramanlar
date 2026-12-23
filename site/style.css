@@ -11,7 +11,7 @@
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; background: var(--cream); color: var(--ink); font: 600 1.15rem/1.45 "Baloo 2", system-ui, sans-serif; }
+body { position: relative; margin: 0; background: var(--cream); color: var(--ink); font: 600 1.15rem/1.45 "Baloo 2", system-ui, sans-serif; }
 img { display: block; max-width: 100%; height: auto; }
 h1, h2, h3 { margin: 0; font-weight: 800; line-height: 1.1; text-wrap: balance; }
 p { margin: 0; text-wrap: pretty; }
@@ -62,8 +62,10 @@ section > * { max-width: 74rem; margin-inline: auto; }
 .intro { margin-top: .9rem; text-align: center; font-size: 1.3rem; }
 
 /* Oyun kartları: her oyun kendi boyasıyla */
+.step { display: flex; flex: 1 1 19rem; max-width: 23.4rem; }
+.ada, .son-durak { display: none; }
 .games { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--gap) * 1.2); margin-top: 2.5rem; padding: 0; list-style: none; }
-.game { --top: #6fc0ff; --low: #2f7dff; --edge: #1b49bd; flex: 1 1 19rem; max-width: 23.4rem; display: flex; flex-direction: column; padding: .7rem; border: 4px solid #fff; border-radius: 30px; background: linear-gradient(var(--top), var(--low)); box-shadow: 0 9px 0 var(--edge), 0 18px 26px #2b1c5730; color: #fff; }
+.game { --top: #6fc0ff; --low: #2f7dff; --edge: #1b49bd; flex: 1; display: flex; flex-direction: column; padding: .7rem; border: 4px solid #fff; border-radius: 30px; background: linear-gradient(var(--top), var(--low)); box-shadow: 0 9px 0 var(--edge), 0 18px 26px #2b1c5730; color: #fff; }
 .game img { width: 100%; border-radius: 20px; }
 .game h3 { margin: .8rem .5rem .45rem; font-size: 1.6rem; -webkit-text-stroke: .2em var(--edge); paint-order: stroke fill; }
 .game p { flex: 1; padding: .7rem .9rem .55rem; border-radius: 18px; background: #fffaf0; color: var(--ink); line-height: 1.3; }
@@ -97,7 +99,35 @@ footer img { margin: 0 auto .6rem; }
 
 @media (max-width: 46rem) {
   .feature, .flip { grid-template-columns: 1fr; }
-  .game { max-width: 30rem; }
+  .step { max-width: 30rem; }
   .flip > img { order: 0; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* 3B sahne: robot kaydırdıkça adadan adaya zıplar. Tuval bütün sayfanın üstünde, dokunmayı engellemez. */
+#sahne { position: absolute; inset: 0; z-index: 2; overflow: clip; pointer-events: none; }
+#sahne canvas { position: absolute; left: 0; top: 0; display: block; will-change: transform; }
+
+.uc-boyut #oyunlar { background: linear-gradient(#ff9ad0, #ffd3e6 9%, #c9ecff 24%, #8fd6ff 62%, #9fe0ff); }
+.uc-boyut .games { display: block; max-width: 66rem; margin-top: 4.5rem; }
+.uc-boyut .step { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 1.5rem; max-width: none; }
+.uc-boyut .step + .step { margin-top: -1.5rem; }
+.uc-boyut .step:nth-child(even) .ada { order: -1; }
+.uc-boyut .ada { display: block; height: 27rem; }
+.uc-boyut .screen { margin-top: clamp(7rem, 15vw, 11rem); }
+.uc-boyut .feature { margin-top: clamp(9rem, 17vw, 12rem); }
+.uc-boyut .parents .pair { margin-top: clamp(7rem, 15vw, 10rem); }
+.uc-boyut .son-durak { display: block; height: clamp(8rem, 16vw, 12rem); }
+
+/* Robot inince kart yaylanır */
+.kondu { animation: yaylan .55s cubic-bezier(.3, .7, .4, 1); }
+@keyframes yaylan { 0%, 100% { transform: none; } 25% { transform: translateY(9px) scale(1.012, .975); } 60% { transform: translateY(-4px) scale(.995, 1.01); } }
+
+@media (max-width: 46rem) {
+  .uc-boyut .step { grid-template-columns: 1fr; gap: 0; }
+  .uc-boyut .games { margin-top: 3rem; }
+  .uc-boyut .step + .step { margin-top: 1rem; }
+  .uc-boyut .step .ada { order: -1; width: 17rem; height: 17.5rem; }
+  .uc-boyut .step:nth-child(even) .ada { justify-self: end; }
+}
+@media (prefers-reduced-motion: reduce) { .kondu { animation: none; } }

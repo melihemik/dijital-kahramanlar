@@ -8,8 +8,14 @@
   <meta name="theme-color" content="#4f1fb3">
   <link rel="icon" href="img/simge.png">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // 3B sahne yalnızca WebGL varsa kurulur; yoksa sayfa sade kart düzeniyle açılır.
+    try { if (document.createElement("canvas").getContext("webgl2")) document.documentElement.classList.add("uc-boyut"); } catch (e) {}
+  </script>
+  <script src="uc-boyut/sahne.js" defer></script>
 </head>
 <body>
+  <div id="sahne" aria-hidden="true"></div>
   <header class="hero">
     <nav aria-label="Sayfa bölümleri">
       <a href="#oyunlar">Oyunlar</a>
@@ -19,7 +25,7 @@
     <h1>Dijital Kahramanlar</h1>
     <p class="lead">Küçük çocuklar interneti güvenle kullanmayı 14 sesli oyunla öğreniyor.</p>
     <p class="soon">Google Play’de yakında</p>
-    <img class="screen" src="img/gezegen.webp" width="1600" height="900" alt="Oyunun açılışı: kahraman Bit, oyunların bulunduğu Dijital Gezegen’in üstünde duruyor">
+    <img class="screen" data-durak="0.13" src="img/gezegen.webp" width="1600" height="900" alt="Oyunun açılışı: kahraman Bit, oyunların bulunduğu Dijital Gezegen’in üstünde duruyor">
   </header>
 
   <main>
@@ -27,75 +33,117 @@
       <h2>Oyunlar</h2>
       <p class="intro">Sıra yok, kaybetmek yok. Çocuk istediği oyunu istediği an açar.</p>
       <ul class="games">
-        <li class="game pink">
-          <img src="img/balloon.webp" width="800" height="450" loading="lazy" alt="Nazik Balonlar oyunundan bir an">
-          <h3>Nazik Balonlar</h3>
-          <p>Kötü sözü patlat, güzel sözü uçur.</p>
+        <li class="step">
+          <article class="game pink">
+            <img src="img/balloon.webp" width="800" height="450" loading="lazy" alt="Nazik Balonlar oyunundan bir an">
+            <h3>Nazik Balonlar</h3>
+            <p>Kötü sözü patlat, güzel sözü uçur.</p>
+          </article>
+          <span class="ada" data-ada="balloon" aria-hidden="true"></span>
         </li>
-        <li class="game teal">
-          <img src="img/doctor.webp" width="800" height="450" loading="lazy" alt="Tablet Doktoru oyunundan bir an">
-          <h3>Tablet Doktoru</h3>
-          <p>Doğru aleti seç, cihazı iyileştir.</p>
+        <li class="step">
+          <article class="game teal">
+            <img src="img/doctor.webp" width="800" height="450" loading="lazy" alt="Tablet Doktoru oyunundan bir an">
+            <h3>Tablet Doktoru</h3>
+            <p>Doğru aleti seç, cihazı iyileştir.</p>
+          </article>
+          <span class="ada" data-ada="doctor" aria-hidden="true"></span>
         </li>
-        <li class="game red">
-          <img src="img/maze.webp" width="800" height="450" loading="lazy" alt="Virüs Avı oyunundan bir an">
-          <h3>Virüs Avı</h3>
-          <p>Verileri topla, virüsleri karantinaya gönder.</p>
+        <li class="step">
+          <article class="game red">
+            <img src="img/maze.webp" width="800" height="450" loading="lazy" alt="Virüs Avı oyunundan bir an">
+            <h3>Virüs Avı</h3>
+            <p>Verileri topla, virüsleri karantinaya gönder.</p>
+          </article>
+          <span class="ada" data-ada="maze" aria-hidden="true"></span>
         </li>
-        <li class="game yellow">
-          <img src="img/secret.webp" width="800" height="450" loading="lazy" alt="Sır Kasası oyunundan bir an">
-          <h3>Sır Kasası</h3>
-          <p>Sırrı kasaya, ötekini panoya koy.</p>
+        <li class="step">
+          <article class="game yellow">
+            <img src="img/secret.webp" width="800" height="450" loading="lazy" alt="Sır Kasası oyunundan bir an">
+            <h3>Sır Kasası</h3>
+            <p>Sırrı kasaya, ötekini panoya koy.</p>
+          </article>
+          <span class="ada" data-ada="secret" aria-hidden="true"></span>
         </li>
-        <li class="game green">
-          <img src="img/worm.webp" width="800" height="450" loading="lazy" alt="Dengeli Solucan oyunundan bir an">
-          <h3>Dengeli Solucan</h3>
-          <p>Bol oyun, az ekran: gözlerin yorulmasın.</p>
+        <li class="step">
+          <article class="game green">
+            <img src="img/worm.webp" width="800" height="450" loading="lazy" alt="Dengeli Solucan oyunundan bir an">
+            <h3>Dengeli Solucan</h3>
+            <p>Bol oyun, az ekran: gözlerin yorulmasın.</p>
+          </article>
+          <span class="ada" data-ada="worm" aria-hidden="true"></span>
         </li>
-        <li class="game orange">
-          <img src="img/door.webp" width="800" height="450" loading="lazy" alt="Kapıdaki Kim? oyunundan bir an">
-          <h3>Kapıdaki Kim?</h3>
-          <p>Arkadaşına aç, yabancıya açma.</p>
+        <li class="step">
+          <article class="game orange">
+            <img src="img/door.webp" width="800" height="450" loading="lazy" alt="Kapıdaki Kim? oyunundan bir an">
+            <h3>Kapıdaki Kim?</h3>
+            <p>Arkadaşına aç, yabancıya açma.</p>
+          </article>
+          <span class="ada" data-ada="door" aria-hidden="true"></span>
         </li>
-        <li class="game blue">
-          <img src="img/tower.webp" width="800" height="450" loading="lazy" alt="Şifre Kulesi oyunundan bir an">
-          <h3>Şifre Kulesi</h3>
-          <p>Güçlüyü kuleye bırak, kolay tahmin edileni geçir.</p>
+        <li class="step">
+          <article class="game blue">
+            <img src="img/tower.webp" width="800" height="450" loading="lazy" alt="Şifre Kulesi oyunundan bir an">
+            <h3>Şifre Kulesi</h3>
+            <p>Güçlüyü kuleye bırak, kolay tahmin edileni geçir.</p>
+          </article>
+          <span class="ada" data-ada="tower" aria-hidden="true"></span>
         </li>
-        <li class="game orange">
-          <img src="img/match.webp" width="800" height="450" loading="lazy" alt="Hafıza Kartları oyunundan bir an">
-          <h3>Hafıza Kartları</h3>
-          <p>Aynı kartları bul, dijital kelimeler öğren.</p>
+        <li class="step">
+          <article class="game orange">
+            <img src="img/match.webp" width="800" height="450" loading="lazy" alt="Hafıza Kartları oyunundan bir an">
+            <h3>Hafıza Kartları</h3>
+            <p>Aynı kartları bul, dijital kelimeler öğren.</p>
+          </article>
+          <span class="ada" data-ada="match" aria-hidden="true"></span>
         </li>
-        <li class="game red">
-          <img src="img/trap.webp" width="800" height="450" loading="lazy" alt="Tuzak Kapanı oyunundan bir an">
-          <h3>Tuzak Kapanı</h3>
-          <p>Tuzak pencereleri kapat, dosta dokunma.</p>
+        <li class="step">
+          <article class="game red">
+            <img src="img/trap.webp" width="800" height="450" loading="lazy" alt="Tuzak Kapanı oyunundan bir an">
+            <h3>Tuzak Kapanı</h3>
+            <p>Tuzak pencereleri kapat, dosta dokunma.</p>
+          </article>
+          <span class="ada" data-ada="trap" aria-hidden="true"></span>
         </li>
-        <li class="game blue">
-          <img src="img/bridge.webp" width="800" height="450" loading="lazy" alt="Hazine Yolu oyunundan bir an">
-          <h3>Hazine Yolu</h3>
-          <p>Soruyu dinle, doğru taşa bas.</p>
+        <li class="step">
+          <article class="game blue">
+            <img src="img/bridge.webp" width="800" height="450" loading="lazy" alt="Hazine Yolu oyunundan bir an">
+            <h3>Hazine Yolu</h3>
+            <p>Soruyu dinle, doğru taşa bas.</p>
+          </article>
+          <span class="ada" data-ada="bridge" aria-hidden="true"></span>
         </li>
-        <li class="game green">
-          <img src="img/photo.webp" width="800" height="450" loading="lazy" alt="Foto Dedektifi oyunundan bir an">
-          <h3>Foto Dedektifi</h3>
-          <p>Değiştirilmiş yeri bul.</p>
+        <li class="step">
+          <article class="game green">
+            <img src="img/photo.webp" width="800" height="450" loading="lazy" alt="Foto Dedektifi oyunundan bir an">
+            <h3>Foto Dedektifi</h3>
+            <p>Değiştirilmiş yeri bul.</p>
+          </article>
+          <span class="ada" data-ada="photo" aria-hidden="true"></span>
         </li>
-        <li class="game purple">
-          <img src="img/dance.webp" width="800" height="450" loading="lazy" alt="Mola Dansı oyunundan bir an">
-          <h3>Mola Dansı</h3>
-          <p>Hareketi izle, aynısını yap.</p>
+        <li class="step">
+          <article class="game purple">
+            <img src="img/dance.webp" width="800" height="450" loading="lazy" alt="Mola Dansı oyunundan bir an">
+            <h3>Mola Dansı</h3>
+            <p>Hareketi izle, aynısını yap.</p>
+          </article>
+          <span class="ada" data-ada="dance" aria-hidden="true"></span>
         </li>
-        <li class="game purple">
-          <img src="img/cup.webp" width="800" height="450" loading="lazy" alt="Anahtar Nerede? oyunundan bir an">
-          <h3>Anahtar Nerede?</h3>
-          <p>Bardakları izle, anahtarını koru.</p>
+        <li class="step">
+          <article class="game purple">
+            <img src="img/cup.webp" width="800" height="450" loading="lazy" alt="Anahtar Nerede? oyunundan bir an">
+            <h3>Anahtar Nerede?</h3>
+            <p>Bardakları izle, anahtarını koru.</p>
+          </article>
+          <span class="ada" data-ada="cup" aria-hidden="true"></span>
         </li>
-        <li class="game teal">
-          <img src="img/puzzle.webp" width="800" height="450" loading="lazy" alt="Yapboz oyunundan bir an">
-          <h3>Yapboz</h3>
-          <p>Resmini seç, parçaları yerine koy.</p>
+        <li class="step">
+          <article class="game teal">
+            <img src="img/puzzle.webp" width="800" height="450" loading="lazy" alt="Yapboz oyunundan bir an">
+            <h3>Yapboz</h3>
+            <p>Resmini seç, parçaları yerine koy.</p>
+          </article>
+          <span class="ada" data-ada="puzzle" aria-hidden="true"></span>
         </li>
       </ul>
     </section>
@@ -103,21 +151,21 @@
     <section id="ozellikler" class="meadow">
       <h2>Oynadıkça açılır</h2>
       <article class="feature">
-        <img src="img/ogretici.webp" width="1100" height="618" loading="lazy" alt="Yönlendirme kolunu gösteren öğretici">
+        <img data-durak="0.85" src="img/ogretici.webp" width="1100" height="618" loading="lazy" alt="Yönlendirme kolunu gösteren öğretici">
         <div>
           <h3>Önce gösterir, sonra oynatır</h3>
           <p>Bir oyuna ilk girişte bir el nasıl oynandığını gösterir, anlatıcı da sesli anlatır. Okuma bilmek gerekmez.</p>
         </div>
       </article>
       <article class="feature flip">
-        <img src="img/sapkalar.webp" width="1100" height="618" loading="lazy" alt="Kahramanın şapka dolabı">
+        <img data-durak="0.15" src="img/sapkalar.webp" width="1100" height="618" loading="lazy" alt="Kahramanın şapka dolabı">
         <div>
           <h3>Yıldız topla, şapka tak</h3>
           <p>Yıldızlar 11 şapkayı açar. Bit ya da Bayt’ı seç, korsan şapkasından altın taca kadar istediğini giydir.</p>
         </div>
       </article>
       <article class="feature">
-        <img src="img/cikartmalar.webp" width="1100" height="618" loading="lazy" alt="Çıkartma albümü">
+        <img data-durak="0.85" src="img/cikartmalar.webp" width="1100" height="618" loading="lazy" alt="Çıkartma albümü">
         <div>
           <h3>42 çıkartma, 42 öğüt</h3>
           <p>Her çıkartmaya dokununca güvenli internet için kısa bir öğüt duyulur.</p>
@@ -129,7 +177,7 @@
       <h2>Anneler ve babalar için</h2>
       <div class="pair">
         <figure>
-          <img src="img/ebeveyn.webp" width="1100" height="618" loading="lazy" alt="Ebeveyn köşesindeki ses, mola ve görüntü ayarları">
+          <img data-durak="0.14" src="img/ebeveyn.webp" width="1100" height="618" loading="lazy" alt="Ebeveyn köşesindeki ses, mola ve görüntü ayarları">
           <figcaption>Ebeveyn köşesi bir çarpma sorusuyla açılır. Sesleri, titreşimi ve mola süresini buradan ayarlarsınız.</figcaption>
         </figure>
         <figure>
@@ -148,6 +196,7 @@
   </main>
 
   <footer>
+    <span class="son-durak" data-durak="0.5" aria-hidden="true"></span>
     <img src="img/noirlang.webp" width="120" height="120" alt="Noirlang logosu">
     <p><strong>Bir Noirlang oyunu, bir UNİDES projesi</strong></p>
   </footer>

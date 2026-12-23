@@ -86,3 +86,7 @@ godot --headless --path godot -s res://tests/content.gd                # every t
 ```
 
 `godot/tests/ci.sh` runs both side by side. `.github/workflows/android.yml` runs it on every push that changes `godot/`, then builds the APK and publishes it as a GitHub release; `version/code` comes from the run number.
+
+## Web Site (`site/`)
+
+Plain HTML and CSS intro page in Turkish, no external requests; it also opens from disk by double click. `uc-boyut/sahne.js` (three.js) makes Bit hop from game to game while the page scrolls; every `data-ada` span gets the island of that game and every `data-durak` element is a stop for Bit. Without WebGL the page falls back to a plain card grid. `uc-boyut/three.js` and `uc-boyut/modeller.js` are generated: change the scripts in `site/araclar/` and run `npm i && npm run uret` there.

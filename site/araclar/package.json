@@ -1,0 +1,16 @@
+{
+  "name": "dijital-kahramanlar-site-araclari",
+  "private": true,
+  "type": "module",
+  "description": "Sitedeki 3B sahnenin modellerini ve three.js paketini üretir. Site yayında bunlara ihtiyaç duymaz.",
+  "scripts": { "uret": "node modeller.mjs && node paket.mjs" },
+  "dependencies": {
+    "@gltf-transform/core": "^4.0.0",
+    "@gltf-transform/extensions": "^4.0.0",
+    "@gltf-transform/functions": "^4.0.0",
+    "esbuild": "^0.25.0",
+    "meshoptimizer": "^0.22.0",
+    "sharp": "^0.34.0",
+    "three": "0.188.0"
+  }
+}
