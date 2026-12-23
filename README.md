@@ -4,6 +4,8 @@ Dijital Kahramanlar; öğrencilerin güvenli internet kullanımı, siber güvenl
 
 Okul sınıflarında akıllı tahta kullanımına tam uyumlu olarak tasarlanmıştır. İki takımlı (A Grubu ve B Grubu) rekabet yapısıyla öğrencilerin takım çalışmasını, süreyi verimli kullanmasını ve hızlı karar vermesini destekler.
 
+> **Mobil oyun:** Küçük çocuklar için, tek oyunculu telefon ve tablet sürümü [`godot/`](godot/README.md) klasöründedir.
+
 ---
 
 ## Hedef Yaş Grubu

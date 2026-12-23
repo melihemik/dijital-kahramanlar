@@ -1,0 +1,572 @@
+[
+	{
+		"q": "Şifreni kime söyleyebilirsin?",
+		"why": "Şifreni yalnızca annen ve baban bilir.",
+		"options": [
+			{
+				"icon": "parent",
+				"text": "Anneme babama"
+			},
+			{
+				"icon": "multiplayer",
+				"text": "Oyundaki herkese"
+			},
+			{
+				"icon": "stranger",
+				"text": "Yeni tanıştığıma"
+			}
+		],
+		"id": 1
+	},
+	{
+		"q": "Tanımadığın biri sana mesaj attı. Ne yaparsın?",
+		"why": "Tanımadığın kişiye cevap verme, büyüğüne göster.",
+		"options": [
+			{
+				"icon": "parent",
+				"text": "Büyüğüme gösteririm"
+			},
+			{
+				"icon": "phone",
+				"text": "Cevap yazarım"
+			},
+			{
+				"icon": "address",
+				"text": "Adresimi veririm"
+			}
+		],
+		"id": 2
+	},
+	{
+		"q": "Gözlerin yoruldu. Ne yaparsın?",
+		"why": "Gözlerin uzağa bakınca dinlenir.",
+		"options": [
+			{
+				"icon": "tree",
+				"text": "Dışarı çıkarım"
+			},
+			{
+				"icon": "screen",
+				"text": "Televizyon açarım"
+			},
+			{
+				"icon": "phone",
+				"text": "Telefona bakarım"
+			}
+		],
+		"id": 3
+	},
+	{
+		"q": "Hangisi cihazını virüsten korur?",
+		"why": "Antivirüs programı cihazının kalkanıdır.",
+		"options": [
+			{
+				"icon": "antivirus",
+				"text": "Antivirüs kalkanı"
+			},
+			{
+				"icon": "icecream",
+				"text": "Dondurma"
+			},
+			{
+				"icon": "headphones",
+				"text": "Kalın bir kulaklık"
+			}
+		],
+		"id": 4
+	},
+	{
+		"q": "Ekranda bedava telefon kazandın yazıyor. Ne yaparsın?",
+		"why": "Bu bir tuzak! Bedava ödül pencerelerini kapat.",
+		"options": [
+			{
+				"icon": "no",
+				"text": "Pencereyi kapatırım"
+			},
+			{
+				"icon": "tap",
+				"text": "Hemen dokunurum"
+			},
+			{
+				"icon": "phone",
+				"text": "Numaramı yazarım"
+			}
+		],
+		"id": 5
+	},
+	{
+		"q": "Arkadaşının fotoğrafını paylaşmadan önce ne yaparsın?",
+		"why": "Fotoğraf onun. Önce izin iste.",
+		"options": [
+			{
+				"icon": "ask",
+				"text": "İzin isterim"
+			},
+			{
+				"icon": "megaphone",
+				"text": "Herkese yollarım"
+			},
+			{
+				"icon": "pencil",
+				"text": "Üstünü çizerim"
+			}
+		],
+		"id": 6
+	},
+	{
+		"q": "Hangisi güçlü bir şifre?",
+		"why": "Harf, sayı ve işaret karışınca şifre güçlenir.",
+		"options": [
+			{
+				"icon": "symbol",
+				"text": "Karışık işaretler"
+			},
+			{
+				"icon": "number",
+				"text": "Bir iki üç dört"
+			},
+			{
+				"icon": "profile",
+				"text": "Benim adım"
+			}
+		],
+		"id": 7
+	},
+	{
+		"q": "Biri sana kötü söz yazdı. Ne yaparsın?",
+		"why": "Kötü mesajları saklama, büyüğüne anlat.",
+		"options": [
+			{
+				"icon": "parent",
+				"text": "Büyüğüme gösteririm"
+			},
+			{
+				"icon": "insult",
+				"text": "Ben de yazarım"
+			},
+			{
+				"icon": "lock",
+				"text": "Kimseye söylemem"
+			}
+		],
+		"id": 8
+	},
+	{
+		"q": "Hangisi bir sırdır?",
+		"why": "Adresin sırdır, internette söyleme.",
+		"options": [
+			{
+				"icon": "address",
+				"text": "Ev adresim"
+			},
+			{
+				"icon": "palette",
+				"text": "Sevdiğim renk"
+			},
+			{
+				"icon": "cat",
+				"text": "Sevdiğim hayvan"
+			}
+		],
+		"id": 9
+	},
+	{
+		"q": "Uyku vakti geldi. Ne yaparsın?",
+		"why": "Uyurken ekranlar da uyur.",
+		"options": [
+			{
+				"icon": "moon",
+				"text": "Tableti kapatırım"
+			},
+			{
+				"icon": "tablet",
+				"text": "Bir video daha"
+			},
+			{
+				"icon": "player",
+				"text": "Oyun oynarım"
+			}
+		],
+		"id": 10
+	},
+	{
+		"q": "Yeni bir oyun indirmek istiyorsun. Önce ne yaparsın?",
+		"why": "İndirmeden önce büyüğüne sor.",
+		"options": [
+			{
+				"icon": "parent",
+				"text": "Büyüğüme sorarım"
+			},
+			{
+				"icon": "tap",
+				"text": "Hemen indiririm"
+			},
+			{
+				"icon": "url",
+				"text": "Bağlantıya tıklarım"
+			}
+		],
+		"id": 11
+	},
+	{
+		"q": "Ellerin ıslak. Tablete dokunmadan önce ne yaparsın?",
+		"why": "Su cihazları bozar. Ellerin kuru olsun.",
+		"options": [
+			{
+				"icon": "cloth",
+				"text": "Ellerimi kurularım"
+			},
+			{
+				"icon": "tap",
+				"text": "Hemen dokunurum"
+			},
+			{
+				"icon": "water",
+				"text": "Tableti de ıslatırım"
+			}
+		],
+		"id": 12
+	},
+	{
+		"q": "Arkadaşın üzgün. Ona ne yazarsın?",
+		"why": "Güzel sözler arkadaşını mutlu eder.",
+		"options": [
+			{
+				"icon": "love",
+				"text": "Yanındayım"
+			},
+			{
+				"icon": "tease",
+				"text": "Çok komiksin"
+			},
+			{
+				"icon": "insult",
+				"text": "Ağlama artık"
+			}
+		],
+		"id": 13
+	},
+	{
+		"q": "Oyunda biri sana okulunu sordu. Ne yaparsın?",
+		"why": "Okulun sırdır. Büyüğüne anlat.",
+		"options": [
+			{
+				"icon": "lock",
+				"text": "Söylemem"
+			},
+			{
+				"icon": "school",
+				"text": "Hemen söylerim"
+			},
+			{
+				"icon": "pin",
+				"text": "Yerini gösteririm"
+			}
+		],
+		"id": 14
+	},
+	{
+		"q": "İnternette gördüğün her şey doğru mudur?",
+		"why": "Her gördüğüne inanma, önce sor.",
+		"options": [
+			{
+				"icon": "ask",
+				"text": "Hayır, sorarım"
+			},
+			{
+				"icon": "like",
+				"text": "Evet, hepsi doğru"
+			},
+			{
+				"icon": "megaphone",
+				"text": "Herkese yayarım"
+			}
+		],
+		"id": 15
+	},
+	{
+		"q": "Cihazın çok ısındı. Ne yaparsın?",
+		"why": "Cihazların da dinlenmeye ihtiyacı var.",
+		"options": [
+			{
+				"icon": "clock",
+				"text": "Mola veririm"
+			},
+			{
+				"icon": "player",
+				"text": "Oynamaya devam"
+			},
+			{
+				"icon": "water",
+				"text": "Suya sokarım"
+			}
+		],
+		"id": 16
+	},
+	{
+		"q": "Oyun senden para istedi. Ne yaparsın?",
+		"why": "Satın almadan önce mutlaka sor.",
+		"options": [
+			{
+				"icon": "parent",
+				"text": "Büyüğüme sorarım"
+			},
+			{
+				"icon": "coin",
+				"text": "Parayı öderim"
+			},
+			{
+				"icon": "tap",
+				"text": "Hemen dokunurum"
+			}
+		],
+		"id": 17
+	},
+	{
+		"q": "Oyunda kendine hangi adı seçersin?",
+		"why": "Takma ad kullanmak seni korur.",
+		"options": [
+			{
+				"icon": "star",
+				"text": "Süper Yıldız"
+			},
+			{
+				"icon": "profile",
+				"text": "Adım ve soyadım"
+			},
+			{
+				"icon": "school",
+				"text": "Okulumun adı"
+			}
+		],
+		"id": 18
+	},
+	{
+		"q": "Ekran başında nasıl oturursun?",
+		"why": "Dik otur, ekrana uzaktan bak.",
+		"options": [
+			{
+				"icon": "child",
+				"text": "Dik otururum"
+			},
+			{
+				"icon": "glasses",
+				"text": "Burnumu dayarım"
+			},
+			{
+				"icon": "moon",
+				"text": "Karanlıkta yatarım"
+			}
+		],
+		"id": 19
+	},
+	{
+		"q": "Nerede olduğunu kim bilebilir?",
+		"why": "Yerini yalnız ailen bilsin.",
+		"options": [
+			{
+				"icon": "parent",
+				"text": "Ailem"
+			},
+			{
+				"icon": "internet",
+				"text": "Bütün dünya"
+			},
+			{
+				"icon": "multiplayer",
+				"text": "Oyuncular"
+			}
+		],
+		"id": 20
+	},
+	{
+		"q": "Bilmediğin bir bağlantı geldi. Ne yaparsın?",
+		"why": "Bilmediğin bağlantı tuzak olabilir.",
+		"options": [
+			{
+				"icon": "no",
+				"text": "Ona dokunmam"
+			},
+			{
+				"icon": "url",
+				"text": "Tıklarım"
+			},
+			{
+				"icon": "megaphone",
+				"text": "Arkadaşıma yollarım"
+			}
+		],
+		"id": 21
+	},
+	{
+		"q": "Dışarıda hava çok güzel! Ne yapalım?",
+		"why": "Güneşli günde dışarıda oynamak harikadır.",
+		"options": [
+			{
+				"icon": "activity",
+				"text": "Top oynayalım"
+			},
+			{
+				"icon": "screen",
+				"text": "Video izleyelim"
+			},
+			{
+				"icon": "player",
+				"text": "Konsol açalım"
+			}
+		],
+		"id": 22
+	},
+	{
+		"q": "Videoda korkunç bir şey gördün. Ne yaparsın?",
+		"why": "Seni korkutan şeyi kapat ve büyüğüne anlat.",
+		"options": [
+			{
+				"icon": "parent",
+				"text": "Kapatır, anlatırım"
+			},
+			{
+				"icon": "screen",
+				"text": "İzlemeye devam"
+			},
+			{
+				"icon": "multiplayer",
+				"text": "Arkadaşıma izletirim"
+			}
+		],
+		"id": 23
+	},
+	{
+		"q": "Arkadaşın şifreni sordu. Ne dersin?",
+		"why": "En yakın arkadaşın bile şifreni bilmemeli.",
+		"options": [
+			{
+				"icon": "lock",
+				"text": "Şifre sırdır"
+			},
+			{
+				"icon": "password",
+				"text": "Hemen söylerim"
+			},
+			{
+				"icon": "signature",
+				"text": "Kâğıda yazarım"
+			}
+		],
+		"id": 24
+	},
+	{
+		"q": "Ekranı neyle temizlersin?",
+		"why": "Ekranı yumuşak ve kuru bezle sil.",
+		"options": [
+			{
+				"icon": "cloth",
+				"text": "Yumuşak bezle"
+			},
+			{
+				"icon": "water",
+				"text": "Çok suyla"
+			},
+			{
+				"icon": "icecream",
+				"text": "Dondurmayla"
+			}
+		],
+		"id": 25
+	},
+	{
+		"q": "Yemek yerken telefon nerede olmalı?",
+		"why": "Yemekte sohbet etmek ekrandan güzeldir.",
+		"options": [
+			{
+				"icon": "no",
+				"text": "Uzakta"
+			},
+			{
+				"icon": "phone",
+				"text": "Tabağın yanında"
+			},
+			{
+				"icon": "tap",
+				"text": "Elimde"
+			}
+		],
+		"id": 26
+	},
+	{
+		"q": "Tanımadığın biri buluşalım mı yazdı. Ne yaparsın?",
+		"why": "Tanımadığın biriyle asla buluşma.",
+		"options": [
+			{
+				"icon": "parent",
+				"text": "Büyüğüme söylerim"
+			},
+			{
+				"icon": "like",
+				"text": "Tamam derim"
+			},
+			{
+				"icon": "pin",
+				"text": "Yerimi söylerim"
+			}
+		],
+		"id": 27
+	},
+	{
+		"q": "Hangisini herkesle paylaşabilirsin?",
+		"why": "Çizdiğin resmi gösterebilirsin. Ötekiler sırdır.",
+		"options": [
+			{
+				"icon": "drawing",
+				"text": "Çizdiğim resim"
+			},
+			{
+				"icon": "password",
+				"text": "Şifrem"
+			},
+			{
+				"icon": "address",
+				"text": "Ev adresim"
+			}
+		],
+		"id": 28
+	},
+	{
+		"q": "Cihazına güncelleme geldi. Ne yaparsın?",
+		"why": "Güncelleme cihazını daha güçlü yapar.",
+		"options": [
+			{
+				"icon": "parent",
+				"text": "Büyüğümle yüklerim"
+			},
+			{
+				"icon": "trash_color",
+				"text": "Cihazı atarım"
+			},
+			{
+				"icon": "virus",
+				"text": "Virüs çağırırım"
+			}
+		],
+		"id": 29
+	},
+	{
+		"q": "Kulaklıkla müzik dinliyorsun. Ses nasıl olsun?",
+		"why": "Yüksek ses kulaklarını yorar.",
+		"options": [
+			{
+				"icon": "song",
+				"text": "Kısık sesle"
+			},
+			{
+				"icon": "megaphone",
+				"text": "Sonuna kadar açık"
+			},
+			{
+				"icon": "insult",
+				"text": "Bağırır gibi"
+			}
+		],
+		"id": 30
+	}
+]

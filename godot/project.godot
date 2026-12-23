@@ -1,0 +1,52 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Dijital Kahramanlar"
+config/description="Küçük çocuklar için dijital farkındalık oyunları. Noirlang."
+config/version="3.0.0"
+run/main_scene="res://scenes/main.tscn"
+config/quit_on_go_back=false
+config/features=PackedStringArray("4.8", "GL Compatibility")
+boot_splash/bg_color=Color(0.0902, 0.0431, 0.2392, 1)
+boot_splash/image="res://assets/images/splash.png"
+config/icon="res://icon.png"
+
+[autoload]
+
+Quality="*res://scripts/autoload/quality.gd"
+Assets="*res://scripts/autoload/assets.gd"
+Progress="*res://scripts/autoload/progress.gd"
+Sound="*res://scripts/autoload/sound.gd"
+Voice="*res://scripts/autoload/voice.gd"
+Fingers="*res://scripts/autoload/fingers.gd"
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[gui]
+
+common/drop_mouse_on_gui_input_disabled=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=2
+environment/defaults/default_clear_color=Color(0.0902, 0.0431, 0.2392, 1)

@@ -1,0 +1,8 @@
+# Godot 4 cache and exports
+.godot/
+/android/
+*.tmp
+# Çıktı klasörü depoya girmez; yalnız Godot'nun onu taramasını engelleyen işaret dosyası girer.
+!/build/
+/build/*
+!/build/.gdignore
