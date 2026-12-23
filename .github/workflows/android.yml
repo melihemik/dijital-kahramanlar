@@ -1,0 +1,100 @@
+# Oyunu dener, Android APK'sını derler ve GitHub sürümü (release) olarak yayımlar.
+name: Android APK
+
+on:
+  push:
+    branches: [main, claude/exciting-volta-qhkbp3]
+    paths: ["godot/**", "!godot/**.md", "!godot/art_src/**", ".github/workflows/android.yml", ".github/android/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+
+env:
+  GODOT: 4.8-stable
+  GODOT_TEMPLATES: 4.8.stable
+  GODOT_SHA: "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b"
+  TEMPLATES_SHA: "1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307"
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Godot önbelleği
+        id: godot
+        uses: actions/cache@v5
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT }}-android
+
+      - name: Godot'yu indir
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          url="https://github.com/godotengine/godot-builds/releases/download/$GODOT"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 5 -o godot.zip "$url/Godot_v${GODOT}_linux.x86_64.zip"
+          curl -fsSL --retry 5 -o templates.tpz "$url/Godot_v${GODOT}_export_templates.tpz"
+          echo "$GODOT_SHA  godot.zip" | sha512sum -c
+          echo "$TEMPLATES_SHA  templates.tpz" | sha512sum -c
+          mkdir -p ~/godot
+          unzip -q godot.zip && mv "Godot_v${GODOT}_linux.x86_64" ~/godot/godot
+          unzip -qj templates.tpz templates/version.txt templates/android_debug.apk templates/android_release.apk -d ~/godot/templates
+          rm godot.zip templates.tpz
+
+      - name: Godot'yu kur
+        run: |
+          echo "$HOME/godot" >> "$GITHUB_PATH"
+          mkdir -p ~/.config/godot ~/.local/share/godot/export_templates
+          ln -s ~/godot/templates ~/.local/share/godot/export_templates/"$GODOT_TEMPLATES"
+          cat > ~/.config/godot/editor_settings-4.8.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME_17_X64"
+          EOF
+
+      - name: Modelleri, resimleri ve sesleri içe aktar
+        run: godot --headless --path godot --import
+
+      - name: Oyunu dene
+        run: godot/tests/ci.sh
+
+      # Yapım numarası her çalışmada artar; Android yeni APK'yı ancak böyle eskisinin üstüne kurar.
+      - name: APK'yı derle
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/.github/android/deneme.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        run: |
+          code=$((300 + GITHUB_RUN_NUMBER))
+          name=$(sed -n 's/^version\/name="\(.*\)"/\1/p' godot/export_presets.cfg | head -1)
+          sed -i "s/^version\/code=.*/version\/code=$code/" godot/export_presets.cfg
+          mkdir -p godot/build/android
+          apk="godot/build/android/DijitalKahramanlar-$name-$code.apk"
+          godot --headless --path godot --export-release Android "${apk#godot/}"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose "$apk"
+          "$tools/aapt" dump badging "$apk" | grep -F "versionCode='$code'"
+          echo "APK=$apk" >> "$GITHUB_ENV"
+          echo "TAG=v$name-$code" >> "$GITHUB_ENV"
+          echo "TITLE=Dijital Kahramanlar $name ($code)" >> "$GITHUB_ENV"
+
+      - name: Sürüm olarak yayımla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Android 7 ve üstü telefon ve tabletler için deneme sürümü. APK'yı telefona indirip açın; telefon sorarsa bu kaynaktan yüklemeye izin verin."
+            echo
+            echo "**Son değişiklik:** $(git log -1 --format=%s)"
+            echo
+            echo "SHA-256: \`$(sha256sum "$APK" | cut -d' ' -f1)\`"
+          } > notes.md
+          gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "$TITLE" --notes-file notes.md

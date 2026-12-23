@@ -77,6 +77,15 @@ mkdir -p godot/build/android && godot --headless --path godot --export-debug "An
 anahtarı seçin (şifreler `.godot/export_credentials.cfg` içinde kalır, git'e girmez), **Gradle Build** açıp biçimi
 AAB yapın ve **Export Project** deyin. Her yayında `version/code` değerini artırın.
 
+### Otomatik APK (GitHub)
+
+`main` ya da `claude/exciting-volta-qhkbp3` dalına `godot/` altında bir değişiklik gönderilince GitHub
+(`.github/workflows/android.yml`) oyunu dener, APK'yı derler ve deponun **Releases** sayfasına koyar. Bir denetim
+başarısız olursa sürüm çıkmaz. `version/code` kendiliğinden artar; yeni APK eskisinin üstüne kurulur, ilerleme silinmez.
+
+Bu APK'lar `.github/android/deneme.keystore` ile imzalanır. Şifresi herkesçe bilinen bir **deneme** anahtarıdır; Google
+Play için kullanmayın.
+
 ## iOS
 
 **iOS** ayarı Xcode projesi üretir; derlemek için Mac, Xcode ve Apple geliştirici hesabı gerekir. Dışa aktarmadan önce

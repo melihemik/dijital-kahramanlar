@@ -82,3 +82,5 @@ Checks (both must report 0 problems):
 godot --headless --path godot --fixed-fps 30 -s res://tests/smoke.gd   # plays all games by itself; after "--": part=flow|games games=… levels=… seed=… screen=1024x768
 godot --headless --path godot -s res://tests/content.gd                # every text has its voice, icon and sticker
 ```
+
+`godot/tests/ci.sh` runs both side by side. `.github/workflows/android.yml` runs it on every push that changes `godot/`, then builds the APK and publishes it as a GitHub release; `version/code` comes from the run number.
