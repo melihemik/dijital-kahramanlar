@@ -134,7 +134,7 @@ func _apply_world(world: WorldEnvironment, sun: DirectionalLight3D) -> void:
 		world.environment.glow_enabled = level >= 1
 		# Ortam gölgesi yalnız tam ölçekte doğru çalışır: 3B görüntü küçültülünce düz yüzeylerde yatay çizgiler bırakır.
 		# Kıvrımlardaki yumuşak gölge modellerin renklerine zaten işlenmiştir; kapalıyken telefon da rahatlar.
-		world.environment.ssao_enabled = level >= 2
+		world.environment.ssao_enabled = level >= 2 and not _lean
 	if is_instance_valid(sun):
 		sun.shadow_blur = 1.6 if level >= 1 else 1.0
 		# Gölge haritası inceldikçe ve kenarı yumuşadıkça pay büyür; az kalırsa düz zeminde dokuma gibi izler çıkar.

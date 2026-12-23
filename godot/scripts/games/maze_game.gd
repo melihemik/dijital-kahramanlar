@@ -381,9 +381,13 @@ func _make_virus(info: Dictionary) -> Virus:
 
 ## Kamera kahramanı izler ama şehrin dışına taşmaz.
 func _aim() -> Vector3:
+	return _aim_at(hero.position)
+
+
+func _aim_at(spot: Vector3) -> Vector3:
 	# Sol alt köşede kamera biraz daha kayar ki kahraman yönlendirme kolunun altında kalmasın.
-	var corner := smoothstep(0.0, 5.0, -hero.position.x) * smoothstep(-1.0, 3.5, hero.position.z)
-	return Vector3(clampf(hero.position.x * 0.42, -2.2, 2.2) - 2.6 * corner, 0, clampf(hero.position.z * 0.62 + 0.1, -1.9, 1.7) + 1.5 * corner)
+	var corner := smoothstep(0.0, 5.0, -spot.x) * smoothstep(-1.0, 3.5, spot.z)
+	return Vector3(clampf(spot.x * 0.42, -2.2, 2.2) - 2.6 * corner, 0, clampf(spot.z * 0.62 + 0.1, -1.9, 1.7) + 1.5 * corner)
 
 
 func _offset() -> Vector3:
@@ -393,7 +397,7 @@ func _offset() -> Vector3:
 
 func go_to_play_view(seconds: float) -> void:
 	var start := _at(PLAYER_START.x, PLAYER_START.y)
-	var aim := Vector3(0, 0, clampf(start.z * 0.62 + 0.1, -1.9, 1.7))
+	var aim := _aim_at(start)
 	cam.glide(aim + _offset(), aim, seconds + 0.6, 28)
 	hero.play_once(&"jump", 0.4)
 	after(0.35, func() -> void:
@@ -855,7 +859,7 @@ func ambient(delta: float) -> void:
 		_show_player(delta)
 		for virus in _viruses:
 			_show_virus(virus, delta)
-		cam.follow(_aim() + _offset(), _aim(), delta)
+		cam.follow(_aim() + _offset(), _aim(), delta, 4.5)
 		_gauge.value = _shield_left / _shield_time
 		_show_gauge(_shield_left > 0.0)
 	else:
