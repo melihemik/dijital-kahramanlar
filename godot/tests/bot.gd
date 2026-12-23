@@ -19,6 +19,8 @@ var jailed := false
 ## Labirentte kalkan açıkken virüs değdi mi? (Olmamalı.)
 var shield_failed := false
 var _mistakes := 0
+## Şifre Kulesi'nde sakar oyuncu kolay bloğu kuleye bıraktı mı?
+var cracked := false
 var _down := false
 var _last := Vector2.ZERO
 
@@ -72,6 +74,17 @@ func _swipe(way: Vector2) -> void:
 	_press(from)
 	_drag(from + way * 90.0)
 	_release(from + way * 90.0)
+
+
+## Yönlendirme kolunu verilen yöne iter; parmak kolda kalır.
+func _steer(way: Vector2) -> void:
+	var stick: Joystick = game.get("_stick")
+	if window == null:
+		stick.push(way)
+		return
+	if not _down:
+		_press(stick.middle())
+	_drag(stick.middle() + way.normalized() * Joystick.REACH * 1.2)
 
 
 ## Ekranda kalan parmağı kaldırır.
@@ -161,11 +174,7 @@ func _worm(_delta: float) -> void:
 		var to: Vector2 = best.at
 		if not clumsy:
 			to = _around_screens(from, to)
-		var at := _on_screen(Vector3(to.x, 0.3, to.y))
-		if _down:
-			_drag(at)
-		else:
-			_press(at)
+		_steer(to - from)
 
 
 ## Solucanın yolundaki en yakın ekranın çevresinden dolaşan ara nokta; yol açıksa yiyeceğin kendisi.
@@ -256,7 +265,7 @@ func _maze(_delta: float) -> void:
 			# Virüs karantinadan çıkana kadar iki kare arasında gidip gelir.
 			if wait <= 0.0:
 				wait = 0.4
-				_swipe(Vector2(-player.dir))
+				_steer(Vector2(-player.dir))
 			return
 	if player.moving and (player.t < 0.6 or dots.has(player.next)):
 		return
@@ -267,7 +276,7 @@ func _maze(_delta: float) -> void:
 		var cell: Vector2i = queue.pop_front()
 		if dots.has(cell) and cell != here:
 			if game.get("_wish") != seen[cell]:
-				_swipe(Vector2(seen[cell]))
+				_steer(Vector2(seen[cell]))
 			return
 		for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 			var next: Vector2i = game.call("_wrap", cell + way)
@@ -372,6 +381,12 @@ func _secret(_delta: float) -> void:
 ## Şifre Kulesi: blok kulenin üstüne gelince bırakır.
 func _tower(_delta: float) -> void:
 	if game.get("_phase") != "swing":
+		return
+	if game.get("_next_brick").kind == "easy":
+		# Kolay bloğa dokunulmaz; sakar oyuncu ilkine basar.
+		if clumsy and not cracked:
+			cracked = true
+			_tap(_middle())
 		return
 	var off: float = absf(game.get("_claw").position.x - float(game.call("_top_x")))
 	if (off > 1.6) if _slipping else (off < 0.16):

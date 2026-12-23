@@ -56,7 +56,6 @@ const LEAN_BACK := 0.40
 const TOUCH := 0.60
 const WARNING := 2.4
 const MINT := Color("#3df0ae")
-const SWIPE := 34.0
 
 class Mover:
 	var cell := Vector2i.ZERO
@@ -169,12 +168,10 @@ var _gauge_on := false
 ## Kahramanın kameraya doğru yatışı: şehre inince yavaşça yatar.
 var _lean := 0.0
 var _roads: Array[Dictionary] = []
-var _swipe_from := Vector2.INF
-var _swiped := false
+var _stick: Joystick
 
 
 func setup() -> void:
-	follows_finger = true
 	goal = 54.0 + 6.0 * skill
 	time_limit = 80.0
 	_step = 0.225 - 0.008 * skill
@@ -384,7 +381,9 @@ func _make_virus(info: Dictionary) -> Virus:
 
 ## Kamera kahramanı izler ama şehrin dışına taşmaz.
 func _aim() -> Vector3:
-	return Vector3(clampf(hero.position.x * 0.42, -2.2, 2.2), 0, clampf(hero.position.z * 0.62 + 0.1, -1.9, 1.7))
+	# Sol alt köşede kamera biraz daha kayar ki kahraman yönlendirme kolunun altında kalmasın.
+	var corner := smoothstep(0.0, 5.0, -hero.position.x) * smoothstep(-1.0, 3.5, hero.position.z)
+	return Vector3(clampf(hero.position.x * 0.42, -2.2, 2.2) - 2.6 * corner, 0, clampf(hero.position.z * 0.62 + 0.1, -1.9, 1.7) + 1.5 * corner)
 
 
 func _offset() -> Vector3:
@@ -432,6 +431,8 @@ func start_play() -> void:
 	_gauge = RingGauge.create("shield", 216).in_corner(play_ui)
 	_gauge.good_when_full = true
 	_gauge.visible = false
+	_stick = Joystick.create().in_corner(play_ui)
+	Toy.pop_in(_stick)
 	_player.cell = PLAYER_START
 	_player.next = PLAYER_START
 	_player.yaw = hero.rotation.y
@@ -442,6 +443,7 @@ func start_play() -> void:
 func stop_play() -> void:
 	_shield_left = 0.0
 	_show_gauge(false)
+	Toy.pop_out(_stick)
 	_parcel_cell = NOWHERE
 	hero.visible = true
 	hero.play(&"idle")
@@ -472,6 +474,7 @@ func _open(cell: Vector2i) -> bool:
 
 
 func tick(delta: float) -> void:
+	_read_stick()
 	_safe = maxf(0.0, _safe - delta)
 	if _frozen > 0.0:
 		_frozen -= delta
@@ -783,39 +786,17 @@ func _bump_into(virus: Virus) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Dokunma: kaydırma yön verir, dokunma o yana koşturur
+# Yönlendirme: sol alttaki kol (ya da klavye okları)
 # ---------------------------------------------------------------------------
 
-func press(_id: int, at: Vector2) -> void:
-	_swipe_from = at
-	_swiped = false
-
-
-func drag(_id: int, at: Vector2) -> void:
-	if _swipe_from == Vector2.INF:
-		_swipe_from = at
-	var way := at - _swipe_from
-	if maxf(absf(way.x), absf(way.y)) < SWIPE:
+## Kolun baskın yönü geçerlidir. Çaprazda titremesin diye eski yön, öteki belirgin biçimde ağır basana dek korunur.
+func _read_stick() -> void:
+	var way := _stick.value
+	if way.length() < 0.35:
 		return
-	_swipe_from = at
-	_swiped = true
-	_turn(way)
-
-
-func release(_id: int, at: Vector2) -> void:
-	var tapped := not _swiped and _swipe_from != Vector2.INF and at != Vector2.INF
-	_swipe_from = Vector2.INF
-	if not tapped:
-		return
-	var hit: Variant = cam.on_ground(at, 0.3)
-	if hit != null:
-		var off := Vector2(hit.x - hero.position.x, hit.z - hero.position.z)
-		if off.length() > 0.5:
-			_turn(off)
-
-
-func _turn(way: Vector2) -> void:
-	if absf(way.x) > absf(way.y):
+	var across := absf(way.x) * (1.25 if _wish.x != 0 else 1.0)
+	var along := absf(way.y) * (1.25 if _wish.y != 0 else 1.0)
+	if across > along:
 		_wish = RIGHT if way.x > 0.0 else LEFT
 	else:
 		_wish = DOWN if way.y > 0.0 else UP
@@ -827,18 +808,18 @@ func key_down(key: Key) -> void:
 		_wish = keys[key]
 
 
-## El işareti, inen kalkana ya da en yakın veriye doğru kaydırma hareketi yapar.
 func later_paints() -> Array[Material]:
 	return [_viruses[0].pale]
 
 
+## El, kolu inen kalkana ya da en yakın veriye doğru iter.
 func hint_spot() -> Variant:
-	if _player.moving:
+	if _stick == null or _stick.held or _player.moving:
 		return null
 	var way := _first_step(_player.cell, {_parcel_cell: true} if _parcel_cell != NOWHERE else _dots)
 	if way == Vector2i.ZERO:
 		return null
-	return cam.to_screen(hero.position) + Vector2(way) * (60.0 + 220.0 * fmod(_time * 0.8, 1.0))
+	return _stick.hint(Vector2(way))
 
 
 # ---------------------------------------------------------------------------

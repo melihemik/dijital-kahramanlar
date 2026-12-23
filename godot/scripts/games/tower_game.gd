@@ -1,6 +1,7 @@
 class_name TowerGame
 extends Level
-## Şifre Kulesi: vinç harf, sayı ve işaret bloklarını sallar; dokununca blok düşer. Karışık ve
+## Şifre Kulesi: vinç harf, sayı ve işaret bloklarını sallar; dokununca blok düşer. Arada doğum günü,
+## ad ya da telefon gibi kolay tahmin edilen bir blok gelir: ona basılmaz, vinç alıp götürür. Karışık ve
 ## uzun şifre sağlam kule demektir. Sonunda virüsler saldırır ama güçlü şifre yıkılmaz.
 
 const BLOCK := 1.32
@@ -10,6 +11,12 @@ const LETTERS := "AKMRTSBDZEYL"
 const DIGITS := "2345679"
 const SIGNS := "!?#+&%*"
 const PAINTS := {"letter": [Color("#8f63ff"), Color("#ff6fa8")], "digit": [Color("#ffa52e"), Color("#ffcf3a")], "sign": [Color("#25c2ac"), Color("#5cd35f")]}
+## Şifreye konmayacak, kolay tahmin edilen şeyler
+const EASY := ["birthday", "child", "cat", "phone", "address"]
+const EASY_PAINT := Color("#ffe3ea")
+## Kolay bloğun gelme olasılığı ve dokunulmazsa vinçte kaldığı süre
+const EASY_ODDS := [0.45, 0.48, 0.5, 0.52, 0.55]
+const EASY_WAIT := [3.6, 3.3, 3.0, 2.7, 2.4]
 const GRAVITY := 26.0
 ## Kameranın baktığı yükseklik; vinç üstteki yıldız yolunun altında kalır.
 const LOOK_Y := 3.15
@@ -17,12 +24,13 @@ const LOOK_Y := 3.15
 class Brick:
 	var node: Node3D
 	var letter := "A"
+	## letter, digit, sign ya da easy (şifreye konmaz)
 	var kind := "letter"
 	var x := 0.0
 	var squash := 0.0
 
 
-## "swing", "drop", "land", "lost", "probe", "attack", "over"
+## "swing", "drop", "land", "lost", "leave", "probe", "attack", "over"
 var _phase := ""
 var _bricks: Array[Brick] = []
 var _next_brick: Brick
@@ -51,12 +59,19 @@ var _shield_left := 0.0
 var _prompt: Prompt
 var _time := 0.0
 var _misses := 0
+## Kolay bloğun vinçte kaldığı süre, üst üste kaç kez geldiği ve torbası
+var _hang := 0.0
+var _easy_run := 0
+var _easy_seen := 0
+var _easy_bag: Array = []
+## Vinç kolay bloğu götürürken (0..1)
+var _away := 0.0
 
 
 func setup() -> void:
 	_count = COUNTS[skill - 1]
 	goal = _count
-	_swing_speed = 1.35 + 0.22 * skill
+	_swing_speed = 1.65 + 0.27 * skill
 
 
 func build_world() -> void:
@@ -133,6 +148,11 @@ func _make_brick(letter: String, kind: String) -> Brick:
 
 ## Türler sırayla karışır: harf, sayı, işaret; aynı karakter üst üste gelmez.
 func _pick_brick() -> Brick:
+	# İlk iki blok hep iyidir; kolay blok en çok iki kez üst üste gelir. Üçüncü sırada mutlaka bir tane görülür.
+	var hard := _bricks.size() < 2 or _easy_run >= 2
+	if not hard and (_easy_seen == 0 or randf() < EASY_ODDS[skill - 1]):
+		return _make_easy()
+	_easy_run = 0
 	var kinds := ["letter", "digit", "sign"]
 	var kind: String = kinds[(_bricks.size() + (1 if randf() < 0.3 else 0)) % 3]
 	var pool: String = {"letter": LETTERS, "digit": DIGITS, "sign": SIGNS}[kind]
@@ -143,6 +163,23 @@ func _pick_brick() -> Brick:
 			break
 		letter = pool[randi() % pool.length()]
 	return _make_brick(letter, kind)
+
+
+func _make_easy() -> Brick:
+	_easy_run += 1
+	_easy_seen += 1
+	if _easy_bag.is_empty():
+		_easy_bag = Content.shuffled(EASY)
+	var brick := Brick.new()
+	brick.kind = "easy"
+	brick.node = Blocks.pictured(_easy_bag.pop_back(), EASY_PAINT)
+	world.add_child(brick.node)
+	brick.node.scale = Vector3.ONE * BLOCK
+	return brick
+
+
+func later_paints() -> Array[Material]:
+	return [Assets.tinted("satin", EASY_PAINT), Blocks.picture_paint(EASY[0])]
 
 
 func password() -> String:
@@ -181,7 +218,6 @@ func go_to_play_view(seconds: float) -> void:
 func start_play() -> void:
 	_prompt = Prompt.new()
 	play_ui.add_child(_prompt)
-	_prompt.say("Dokun, bloğu bırak!", "blue", "tap")
 	_build_strip()
 	_hang_next()
 
@@ -227,10 +263,54 @@ func _hang_next() -> void:
 		return
 	_next_brick = _pick_brick()
 	_grip = 0.0
+	_away = 0.0
 	_phase = "swing"
 	_hold()
 	Toyland.grow(_next_brick.node, 0.0, BLOCK)
 	Sound.play_sfx("pick", 0.9, -6.0)
+	_hang = 0.0
+	if _next_brick.kind != "easy":
+		_prompt.say("" if not _bricks.is_empty() else "Dokun, bloğu bırak!", "blue", "tap")
+	elif _easy_seen <= 2:
+		_prompt.say("Kolay bilinir! Dokunma.", "red", "stop")
+		if _easy_seen == 1:
+			# İlk seferinde anlatıcının sözü bitene kadar beklenir.
+			_hang = -tell("tower_easy")
+	else:
+		_prompt.say("")
+
+
+## Kolay blok beklendi: vinç onu alıp götürür.
+func _send_away() -> void:
+	_phase = "leave"
+	_away = 0.0
+	_prompt.say("")
+	var at := _next_brick.node.position
+	streak += 1
+	Sound.play_sfx("correct")
+	Fx.stars(world, at, 12, 3.6, 0.24)
+	hero.play_once(&"cheer", 0.9)
+	if _easy_seen % 2 == 1:
+		Voice.chirp("tower_pass")
+	var node := _next_brick.node
+	after(0.75, func() -> void:
+		node.queue_free()
+		_hang_next()
+	)
+
+
+## Kolay blok şifreye bırakıldı: kuleye değince çatlayıp dağılır, kule sallanır.
+func _crack(brick: Brick) -> void:
+	_phase = "lost"
+	miss()
+	_wobble = 1.0
+	Voice.say("tower_crack")
+	hero.mood("wow", 1.4)
+	var at := brick.node.position
+	Sound.play_sfx("pop", 0.7)
+	Fx.puff(world, at, 20, 0.6, EASY_PAINT, 3.4)
+	Toyland.shrink(brick.node, 0.16)
+	after(1.2, _hang_next)
 
 
 ## Sıradaki blok kıskacın altında asılı durur.
@@ -269,6 +349,9 @@ func drop() -> void:
 func _land() -> void:
 	_phase = "land"
 	var brick := _next_brick
+	if brick.kind == "easy":
+		_crack(brick)
+		return
 	var off := brick.node.position.x - _top_x()
 	if absf(off) > BLOCK * (0.62 if not _bricks.is_empty() else 0.9):
 		_topple(brick, signf(off))
@@ -295,7 +378,7 @@ func _land() -> void:
 		hero.play_once(&"cheer", 0.8)
 	# Son bloktan sonra virüs saldırısı gelir; yol orada dolar.
 	if _bricks.size() >= _count:
-		points = minf(points + (1.0 if perfect else 0.85), goal - 1.01)
+		points = minf(points + (1.0 if perfect else 0.85), goal - 1.01 - _loss())
 		hud.road.set_value(points / goal)
 		hud.fly_star(cam.to_screen(at), 1)
 		_attack()
@@ -377,9 +460,14 @@ func _attack() -> void:
 		Fx.confetti(world, Vector3(0, middle + 1.0, 1.0), 140, 10.0, 0.28)
 		for i in 3:
 			Fx.firework(world, Vector3([-4.0, 4.0, 0.0][i], middle + [1.0, 2.0, 4.0][i], -2.0), Pal.CONFETTI[i * 2])
-		gain(goal, Vector3(0, middle, 0), 3)
+		gain(goal - points - _loss(), Vector3(0, middle, 0), 3)
 		finish(2.0)
 	)
+
+
+## Çok yanlış basılınca yıldız yolunun sonu biraz eksik kalır; ilk yanlış bedavadır.
+func _loss() -> float:
+	return goal * clampf(0.09 * (mistakes - 1), 0.0, 0.5)
 
 
 func _charge(virus: Dictionary) -> void:
@@ -413,7 +501,13 @@ func _charge(virus: Dictionary) -> void:
 func tick(delta: float) -> void:
 	_height = lerpf(_height, _bricks.size() * BLOCK, 1.0 - exp(-delta * 5.0))
 	if _phase == "swing":
-		_swing += delta * _swing_speed * (1.0 + 0.035 * _bricks.size())
+		_swing += delta * _swing_speed * (1.0 + 0.045 * _bricks.size())
+		if _next_brick.kind == "easy":
+			_hang += delta
+			if _hang >= EASY_WAIT[skill - 1]:
+				_send_away()
+	if _phase == "leave":
+		_away = minf(1.0, _away + delta * 1.5)
 	if _phase == "drop":
 		_fall += delta
 		_grip = minf(1.0, _grip + delta * 8.0)
@@ -442,12 +536,12 @@ func ambient(delta: float) -> void:
 		brick.node.rotation.z = -sway * 0.10
 		brick.node.scale = Vector3(BLOCK * (1.0 + press_down * 0.7), BLOCK * (1.0 - press_down), BLOCK * (1.0 + press_down * 0.7))
 	# Vinç oyun başlayınca yukarıdan iner, son sahnede yukarı çekilir.
-	_claw_in = move_toward(_claw_in, 1.0 if _phase in ["swing", "drop", "land", "lost", "probe"] else 0.0, delta * 2.4)
+	_claw_in = move_toward(_claw_in, 1.0 if _phase in ["swing", "drop", "land", "lost", "leave", "probe"] else 0.0, delta * 2.4)
 	_claw.visible = _claw_in > 0.0
 	_rope.visible = _claw.visible
 	if _claw.visible:
 		var x := 2.75 * sin(_swing)
-		var y := _top() + 3.35 + 7.0 * pow(1.0 - _claw_in, 2.0)
+		var y := _top() + 3.35 + 7.0 * pow(1.0 - _claw_in, 2.0) + 6.0 * _away * _away
 		_claw.position = _claw.position.lerp(Vector3(x, y, 0), 1.0 - exp(-delta * 26.0))
 		_claw.rotation.z = 0.12 * cos(_swing)
 		_rope.position = _claw.position + Vector3(0.0, 8.2, 0)
@@ -455,7 +549,7 @@ func ambient(delta: float) -> void:
 		_grip_r.rotation.z = -0.55 * _grip
 		if _phase != "drop":
 			_grip = maxf(0.0, _grip - delta * 5.0)
-		if _phase == "swing" and is_instance_valid(_next_brick.node):
+		if _phase in ["swing", "leave"] and is_instance_valid(_next_brick.node):
 			_hold()
 	for virus in _viruses:
 		if is_instance_valid(virus.node) and _phase == "attack":
@@ -472,6 +566,6 @@ func ambient(delta: float) -> void:
 
 
 func hint_spot() -> Variant:
-	if _phase != "swing":
+	if _phase != "swing" or _next_brick.kind == "easy":
 		return null
 	return cam.to_screen(Vector3(_top_x(), _top() + 1.0, 0))

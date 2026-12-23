@@ -27,6 +27,12 @@ Komut satırından:
 godot --path godot
 ```
 
+## Kontroller ve öğretici
+
+- **Dengeli Solucan** ve **Virüs Avı** sol alttaki yönlendirme koluyla (`scripts/ui/joystick.gd`) oynanır.
+- Bir oyuna ilk girişte `scripts/ui/tutorial.gd` nasıl oynandığını hareketli resimler ve sesle gösterir. Hazırlık
+  ekranındaki soru işareti öğreticiyi yeniden açar.
+
 ## Oyunlar
 
 | Oyun | Çocuk ne yapar? | Ne öğrenir? | Betik |
@@ -37,7 +43,7 @@ godot --path godot
 | Sır Kasası | Sır olanı kasaya, olmayanı panoya fırlatır | Kişisel bilgi | `secret_game.gd` |
 | Dengeli Solucan | Solucanı oyuncak ve meyveye götürür, ekranı azaltır | Ekran süresi dengesi | `worm_game.gd` |
 | Kapıdaki Kim? | Gelene bakar, arkadaşına açar, yabancıya açmaz | Yabancı ve sahte hesap | `door_game.gd` |
-| Şifre Kulesi | Vinçteki harf, sayı ve işaretleri üst üste bırakır | Güçlü şifre | `tower_game.gd` |
+| Şifre Kulesi | Her blokta karar verir: harf, sayı ve işareti kuleye bırakır; ad, doğum günü gibi kolay tahmin edilene dokunmaz | Güçlü şifre | `tower_game.gd` |
 | Hafıza Kartları | Aynı iki kartı bulur | Dijital dünyanın kavramları | `match_game.gd` |
 | Tuzak Kapanı | Tuşlardan çıkan tuzak pencereleri kapatır | Oltalama, sahte hediye | `trap_game.gd` |
 | Hazine Yolu | Sesli soruyu dinler, doğru taşa basar | Günlük doğru davranışlar | `bridge_game.gd` |
@@ -161,7 +167,8 @@ art_src/             Modelleri, resimleri, müziği ve sesleri üreten betikler 
 ```
 
 Yeni oyun eklemek: `Level`'dan türeyen bir betik yazın, `scripts/core/game_info.gd` içindeki `ORDER`, `INFO` ve
-`create()` bölümlerine ekleyin, `tips.json`'a üç öğüt, `lines.json`'a `<oyun>_intro` cümlesini yazın. Oyun sürerken
+`create()` bölümlerine ekleyin, `tips.json`'a üç öğüt, `lines.json`'a `<oyun>_intro` cümlesini yazın. İlk girişte açılan
+öğreticinin adımları `scripts/core/how_to.gd` içindedir; her adımın `<oyun>_how_<sıra>` cümlesi olmalıdır. Oyun sürerken
 kurulan özel malzemeleri `later_paints()` ile bildirin; perde kapalıyken derlenir, oyun ortasında takılmaz.
 
 Yeni model eklemek: yüzü olan ya da yakından görünen modelin adını `scripts/autoload/assets.gd` içindeki `DETAILED`

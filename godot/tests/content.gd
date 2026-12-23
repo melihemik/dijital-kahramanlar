@@ -91,6 +91,17 @@ func _scripts() -> void:
 		for rule: Array in info.INFO[id].rules:
 			_icon(rule[0], id)
 	var lines: Dictionary = content.file("lines")
+	var how: GDScript = load("res://scripts/core/how_to.gd")
+	for id: String in info.ORDER:
+		var steps: Array = how.call("of", id)
+		if steps.size() < 2:
+			problems.append("öğreticisi eksik oyun: " + id)
+		for i in steps.size():
+			if not lines.has(how.call("line", id, i)):
+				problems.append("öğretici cümlesi yok: %s" % how.call("line", id, i))
+			for picture: Variant in steps[i][1]:
+				if picture is String and not picture in ["hero", "watch", "find", "copy", "look"]:
+					_icon(picture, "öğretici " + id)
 	var call_icon := RegEx.create_from_string("Toy\\.icon\\(\"([a-z0-9_]+)\"|round_icon\\(\"([a-z0-9_]+)\"")
 	var call_voice := RegEx.create_from_string("Voice\\.(?:say|then|chirp|random)\\(\"([a-z0-9_]+)\"|tell\\(\"([a-z0-9_]+)\"")
 	for path in _files("res://scripts"):

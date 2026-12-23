@@ -29,7 +29,7 @@ const INFO := {
 	"secret": {"title": "Sır Kasası", "icon": "g_secret", "paint": "yellow", "track": "sneaky",
 		"rules": [["g_secret", "Sırrı\nkasaya at"], ["megaphone", "Ötekini\npanoya at"]]},
 	"tower": {"title": "Şifre Kulesi", "icon": "g_tower", "paint": "blue", "track": "party",
-		"rules": [["tap", "Dokun,\nbloğu bırak"], ["g_tower", "Kuleyi\nyükselt"]]},
+		"rules": [["g_tower", "Harfe, sayıya\nbas"], ["birthday", "Kolay olana\nbasma"]]},
 	"door": {"title": "Kapıdaki Kim?", "icon": "g_door", "paint": "orange", "track": "sneaky",
 		"rules": [["multiplayer", "Arkadaşına\naç"], ["mask", "Yabancıya\naçma"]]},
 	"dance": {"title": "Mola Dansı", "icon": "g_dance", "paint": "purple", "track": "dance",

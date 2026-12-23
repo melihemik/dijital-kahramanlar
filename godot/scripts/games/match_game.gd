@@ -1,6 +1,6 @@
 class_name MatchGame
 extends Level
-## Hafıza Kartları: önce küçük, sonra daha büyük bir pano. Bulunan her çiftte kartın adı ve
+## Hafıza Kartları: önce 12 kart, sonra daha büyük bir pano (en çok 24 kart). Bulunan her çiftte kartın adı ve
 ## kısa öğüdü okunur ("Şifre! Kimseye söyleme.").
 
 const LEAN := 12.0
@@ -9,8 +9,8 @@ const ROOM := Vector2(8.35, 5.28)
 const PASTELS := [Color("#ffa9c9"), Color("#8fcbff"), Color("#9be58c"), Color("#ffd24d"), Color("#c3a2ff"), Color("#ffb27d"), Color("#7fe3d6")]
 const FLIP := 0.34
 ## Zorluğa göre iki panonun çift sayısı ve çift sayısına göre sütunlar.
-const PLAN := [[3, 4], [4, 6], [6, 8], [8, 10], [10, 10]]
-const COLUMNS := {3: 3, 4: 4, 6: 4, 8: 4, 10: 5}
+const PLAN := [[6, 8], [8, 10], [10, 10], [10, 12], [12, 12]]
+const COLUMNS := {6: 4, 8: 4, 10: 5, 12: 6}
 
 class Tile:
 	var root: Node3D
@@ -73,9 +73,9 @@ func build_world() -> void:
 	_board.rotation_degrees.x = -LEAN
 	world.add_child(_board)
 	Decor.put(_board, "match_board", Vector3.ZERO)
-	for i in 10:
+	for i in 12:
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var star := Decor.put(_board, "star", Vector3(4.565 * side, -1.96 + 0.98 * floorf(i / 2.0), 0.34), 0, 0.30)
+		var star := Decor.put(_board, "star", Vector3(4.565 * side, -1.96 + 0.784 * floorf(i / 2.0), 0.34), 0, 0.30)
 		Assets.tint_model(star, Color("#8a76d8"))
 		_stars.append(star)
 	_lay_out()

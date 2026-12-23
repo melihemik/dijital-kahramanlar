@@ -16,7 +16,7 @@ const PALETTES := {
 	"Chick": [Color("#ffe05c"), Color("#ffb347"), Color("#fff3b0")],
 }
 const SHIRTS := [Color("#ff6f8f"), Color("#5b9dff"), Color("#35c98a"), Color("#a45bff"), Color("#ff9a2c"), Color("#ffd23f")]
-const FRAMES := [Color("#ff8fb8"), Color("#6ec1ff"), Color("#8fdc6a"), Color("#ffc24a")]
+const FRAMES := [Color("#ff8fb8"), Color("#6ec1ff"), Color("#8fdc6a"), Color("#ffc24a"), Color("#c49bff"), Color("#5fd8c8")]
 const VIRUSES := ["virus_ambush", "virus_corner", "virus_patrol", "virus_chase"]
 
 ## "wait", "walk", "ask", "act", "over"
@@ -29,6 +29,8 @@ var _turn := -1
 var _visitor: Friend
 var _known := true
 var _which := 0
+## Sırası gelmeyen arkadaşlar; torba boşalmadan aynı arkadaş yeniden gelmez.
+var _bag: Array[int] = []
 var _plan: Array[bool] = []
 var _leaf: Node3D
 var _open := 0.0
@@ -42,7 +44,8 @@ var _time := 0.0
 
 
 func setup() -> void:
-	_count = 6 + skill
+	# En az beş arkadaş vardır; her biri en az bir kez kapıya gelir.
+	_count = [9, 9, 11, 12, 13][skill - 1]
 	goal = _count
 	patience = 9.0
 	for i in _count:
@@ -62,8 +65,8 @@ func build_world() -> void:
 	shirts.shuffle()
 	var wears := Friend.WEARS.duplicate()
 	wears.shuffle()
-	for i in int([2, 3, 3, 4, 4][skill - 1]):
-		_friends.append({"ears": ears[i], "fur": (PALETTES[ears[i]] as Array).pick_random(), "shirt": shirts[i], "wear": wears[i], "wear_color": SHIRTS[(i * 2 + 3) % SHIRTS.size()]})
+	for i in int([5, 5, 6, 6, 6][skill - 1]):
+		_friends.append({"ears": ears[i], "fur": (PALETTES[ears[i]] as Array).pick_random(), "shirt": shirts[i], "wear": wears[i] if i < wears.size() else "", "wear_color": SHIRTS[(i * 2 + 3) % SHIRTS.size()]})
 	_build_pano()
 	hero = Hero.mine()
 	world.add_child(hero)
@@ -105,8 +108,7 @@ func _build_street() -> void:
 
 ## Arkadaş fotoğraflarının panosu: küçük kuklalar çerçevelerin içinde durur.
 func _build_pano() -> void:
-	var small := _friends.size() <= 2
-	var size := Vector2(2.3 if small else 4.0, 4.3)
+	var size := Vector2(5.3, 3.9)
 	Shapes.instance(world, Shapes.slab(Shapes.rounded(size.x, size.y, 0.3), 0.22, 0.07), Assets.tinted("satin", Color("#e0954e")), PANO)
 	Shapes.instance(world, Shapes.slab(Shapes.rounded(size.x - 0.3, size.y - 0.3, 0.2), 0.06, 0.02), Assets.tinted("matte", Color("#f3c98a")), PANO + Vector3(0, 0, 0.12))
 	for side: float in [-1.0, 1.0]:
@@ -115,19 +117,20 @@ func _build_pano() -> void:
 	world.add_child(title)
 	title.position = PANO + Vector3(0, size.y * 0.5 + 0.12, 0.2)
 	for i in _friends.size():
-		var spot := Vector3(0, 0.98 - 1.98 * i, 0.22) if small else Vector3(-0.94 + 1.88 * (i % 2), 0.98 - 1.98 * int(i / 2.0), 0.22)
-		if _friends.size() == 3 and i == 2:
-			spot.x = 0.0
+		# Üstte üç, altta kalanlar ortalanır.
+		var row := int(i / 3.0)
+		var many := mini(3, _friends.size() - 3 * row)
+		var spot := Vector3((i % 3 - (many - 1) * 0.5) * 1.68, 0.86 - 1.74 * row, 0.22)
 		var frame := Node3D.new()
 		world.add_child(frame)
 		frame.position = PANO + spot
-		Decor.tinted(frame, "photo_card", Vector3.ZERO, FRAMES[i], 0, 0.80)
-		var back := Shapes.instance(frame, Shapes.slab(Shapes.rounded(1.58, 1.58, 0.1), 0.02, 0.005), Assets.glowing("satin", FRAMES[i].lightened(0.6), 0.35), Vector3(0, 0, 0.0))
+		Decor.tinted(frame, "photo_card", Vector3.ZERO, FRAMES[i], 0, 0.72)
+		var back := Shapes.instance(frame, Shapes.slab(Shapes.rounded(1.42, 1.42, 0.09), 0.02, 0.005), Assets.glowing("satin", FRAMES[i].lightened(0.6), 0.35), Vector3(0, 0, 0.0))
 		back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var pal := Friend.create(_friends[i])
 		frame.add_child(pal)
-		pal.scale = Vector3(0.66, 0.66, 0.30)
-		pal.position = Vector3(0, -0.78, 0.16)
+		pal.scale = Vector3(0.595, 0.595, 0.27)
+		pal.position = Vector3(0, -0.70, 0.16)
 		_photos.append(frame)
 		_photo_pals.append(pal)
 
@@ -195,14 +198,15 @@ func _place_buttons() -> void:
 
 ## Arkadaşa benzeyen ama küçük bir farkı olan (ya da hiç benzemeyen) ziyaretçi.
 func _stranger() -> Dictionary:
-	if skill <= 2:
-		var ears := Friend.EARS.filter(func(ear: String) -> bool: return _friends.all(func(pal: Dictionary) -> bool: return pal.ears != ear))
-		var kind: String = ears.pick_random()
+	var other := Friend.EARS.filter(func(ear: String) -> bool: return _friends.all(func(pal: Dictionary) -> bool: return pal.ears != ear))
+	if skill <= 2 and randf() < 0.5:
+		var kind: String = other.pick_random()
 		return {"ears": kind, "fur": (PALETTES[kind] as Array).pick_random(), "shirt": SHIRTS.pick_random(), "wear": Friend.WEARS.pick_random() if randf() < 0.5 else "", "wear_color": SHIRTS.pick_random()}
 	var fake: Dictionary = _friends.pick_random().duplicate()
 	var changes := ["fur", "wear", "shirt"]
 	changes.shuffle()
-	for i in 2 if skill <= 3 else 1:
+	# Kolayda her şeyi farklıdır, zorda tek bir ayrıntı ele verir.
+	for i in 3 if skill <= 2 else (2 if skill == 3 else 1):
 		match changes[i]:
 			"fur":
 				var furs := (PALETTES[fake.ears] as Array).filter(func(color: Color) -> bool: return color != fake.fur)
@@ -222,7 +226,10 @@ func _next() -> void:
 		return
 	_phase = "walk"
 	_known = _plan[_turn]
-	_which = randi() % _friends.size()
+	if _bag.is_empty():
+		_bag.assign(range(_friends.size()))
+		_bag.shuffle()
+	_which = _bag.pop_back() if _known else -1
 	_visitor = Friend.create(_friends[_which] if _known else _stranger())
 	world.add_child(_visitor)
 	_visitor.scale = Vector3.ONE * 1.28
@@ -366,7 +373,8 @@ func _unmask() -> void:
 
 func _leave(seconds: float) -> void:
 	after(seconds, func() -> void:
-		_photo_pals[_which].anim = "idle"
+		if _which >= 0:
+			_photo_pals[_which].anim = "idle"
 		if _turn + 1 >= _count:
 			finish(0.3)
 		else:
@@ -381,7 +389,7 @@ func _leave(seconds: float) -> void:
 func press(_id: int, at: Vector2) -> void:
 	# Fotoğrafa dokununca arkadaş el sallar.
 	for i in _photos.size():
-		if cam.to_screen(_photos[i].position).distance_to(at) < 130.0:
+		if cam.to_screen(_photos[i].position).distance_to(at) < 100.0:
 			Toyland.bump(_photos[i], 1.22, 0.5)
 			Sound.play_sfx("pop", 1.0 + 0.12 * i)
 			_photo_pals[i].anim = "wave"

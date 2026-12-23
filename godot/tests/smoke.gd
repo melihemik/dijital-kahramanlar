@@ -297,10 +297,19 @@ func _play(game_id: String, level: int, sloppy: bool) -> void:
 	(progress.get("levels") as Dictionary)[game_id] = level
 	# Peş peşe onlarca oyun mola süresini doldurur; mola ayrıca akış denemesinde denenir.
 	main.set("screen_time", 0.0)
+	# Öğretici yalnızca oyuna ilk girişte çıkar; burada her oyun için bir kez denenir.
+	var first := level == 1 and not sloppy
+	var learned: Array = progress.get("learned")
+	learned.erase(game_id)
+	if not first:
+		progress.call("learn", game_id)
 	main.call("go", game_id)
 	if not await _arrive(game_id, label + " açılmadı"):
 		return
 	var game := _screen()
+	check((game.get("_tutorial") != null) == first, label + " öğretici yalnız ilk girişte çıkmalı")
+	if first:
+		await _tutorial(game, label)
 	check(int(game.get("skill")) == level, label + " zorluk")
 	# Üst zorluklarda tableti tutan elin baş parmağı, hazırlıktan oyunun sonuna dek ekrana değer.
 	var thumbed := not sloppy and level > 1
@@ -361,6 +370,33 @@ func _play(game_id: String, level: int, sloppy: bool) -> void:
 		if not sloppy:
 			check(_screen() != game and int(_screen().get("state")) == 0, label + " tekrar baştan kurulmadı")
 	_errors(label)
+
+
+## Öğretici: her adımda cümle okunur, el oynar; son adımdan sonra hazırlık kartı gelir.
+func _tutorial(game: Node, label: String) -> void:
+	var guide: Node = game.get("_tutorial")
+	if guide == null:
+		return
+	var steps: Array = (load("res://scripts/core/how_to.gd") as GDScript).call("of", game.get("game_id"))
+	check(steps.size() >= 2, label + " öğreticisi kısa")
+	game.call("_begin")
+	check(int(game.get("state")) == 0, label + " öğretici açıkken oyun başladı")
+	for i in steps.size():
+		check(int(guide.get("step")) == i, label + " öğretici adımı atladı")
+		await _wait(0.6)
+		check(bool(root.get_node("Voice").call("talking")), label + " öğretici cümlesi okunmadı")
+		_press("TAMAM" if i == steps.size() - 1 else "DEVAM", guide)
+		await _wait(0.2)
+	await _wait(1.0)
+	check(game.get("_tutorial") == null and bool(progress.call("knows", game.get("game_id"))), label + " öğretici bitmedi")
+	check((game.get("_card") as Control).visible, label + " öğreticiden sonra hazırlık kartı yok")
+	_press("HowTo", game)
+	await _wait(0.6)
+	guide = game.get("_tutorial")
+	if check(guide != null, label + " soru işareti öğreticiyi açmadı"):
+		_press("Close", guide)
+		await _wait(0.6)
+		check(game.get("_tutorial") == null, label + " öğretici kapanmadı")
 
 
 ## Yere konan her süsün altı bir yüzeye değmeli; değmeyen havada asılı görünür.
@@ -429,6 +465,9 @@ func _finger(game: Node, label: String) -> void:
 # ---------------------------------------------------------------------------
 
 func _flow() -> void:
+	# Öğreticiler oyun denemelerinde ayrıca denenir; burada görülmüş sayılır.
+	for id: String in (load("res://scripts/core/game_info.gd") as GDScript).get("ORDER"):
+		progress.call("learn", id)
 	await _until(func() -> bool: return main.get("place") == "planet" and _settled(), 40, "açılış")
 	var planet := _screen()
 	check(int(planet.get("view")) == 0, "açılış uzaydan başlamalı")

@@ -45,6 +45,7 @@ var _idle := 0.0
 var _hand: TextureRect
 var _hand_spot := Vector2.ZERO
 var _hand_time := 0.0
+var _tutorial: Tutorial
 
 
 func _ready() -> void:
@@ -154,12 +155,30 @@ func playing() -> bool:
 
 ## Sahne görünmeye başlayınca Main çağırır.
 func shown() -> void:
-	_show_card()
 	Quality.restart_measuring()
+	# Oyuna ilk kez girilince önce nasıl oynandığı gösterilir.
+	if not Progress.knows(game_id):
+		open_tutorial()
+		return
+	_show_card()
 	after(0.7, func() -> void:
-		if state == State.READY:
+		if state == State.READY and _tutorial == null:
 			Voice.say(game_id + "_intro")
 	)
+
+
+## Öğretici; hazırlık kartındaki soru işaretiyle yeniden açılabilir.
+func open_tutorial() -> void:
+	if _tutorial != null or state != State.READY:
+		return
+	_tutorial = Tutorial.create(game_id)
+	_tutorial.closed.connect(func() -> void:
+		_tutorial = null
+		Progress.learn(game_id)
+		if not _card.visible:
+			_show_card()
+	)
+	ui.add_child(_tutorial)
 
 
 func _process(delta: float) -> void:
@@ -190,7 +209,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if state == State.READY and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 			get_viewport().set_input_as_handled()
-			_begin()
+			if _tutorial != null:
+				_tutorial.forward()
+			elif _card.visible:
+				_begin()
 			return
 	if not playing():
 		return
@@ -349,6 +371,13 @@ func _build_card() -> void:
 	_card.add_child(listen)
 	listen.size = listen.get_combined_minimum_size()
 	listen.position = Vector2(0, 152)
+	var how := ToyButton.round_icon("ask", "orange", 124)
+	how.name = "HowTo"
+	how.focus_mode = Control.FOCUS_NONE
+	how.pressed.connect(open_tutorial)
+	_card.add_child(how)
+	how.size = how.get_combined_minimum_size()
+	how.position = Vector2(0, 304)
 	_card.visible = false
 
 
@@ -384,20 +413,21 @@ func _show_card() -> void:
 	Toy.pop_in(_start_button, 0.8)
 	Toy.pop_in(_card.get_node("Back"), 0.3)
 	Toy.pop_in(_card.get_node("Listen"), 0.4)
+	Toy.pop_in(_card.get_node("HowTo"), 0.5)
 	await get_tree().create_timer(1.3, false).timeout
 	if is_instance_valid(_start_button) and state == State.READY:
 		_start_button.pulse = true
 
 
 func _begin() -> void:
-	if state != State.READY:
+	if state != State.READY or _tutorial != null:
 		return
 	state = State.COUNTDOWN
 	_start_button.pulse = false
 	_start_button.disabled = true
 	Voice.stop()
 	(_card.find_child("Title", true, false) as PopText).pop_out(0.01)
-	for node: Control in _card.find_child("Rules", true, false).get_children() + [_start_button, _card.get_node("Back"), _card.get_node("Listen")]:
+	for node: Control in _card.find_child("Rules", true, false).get_children() + [_start_button, _card.get_node("Back"), _card.get_node("Listen"), _card.get_node("HowTo")]:
 		Toy.pop_out(node, 0.22)
 	go_to_play_view(1.3)
 	hud.slide_in(0.35)

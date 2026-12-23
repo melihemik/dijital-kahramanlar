@@ -21,6 +21,8 @@ var plays := {}
 ## oyun -> 1..5; iyi oynadıkça artar, zorlandıkça azalır
 var levels := {}
 var stickers: Array[String] = []
+## Öğreticisi görülen oyunlar
+var learned: Array[String] = []
 var last_game := "balloon"
 ## Kazanılıp henüz dolapta görülmeyen şapkalar ve albümde bakılmayan çıkartmalar.
 var fresh: Array[String] = []
@@ -84,6 +86,17 @@ func finish(game_id: String, earned: int) -> Dictionary:
 	return {"tip": tip, "new_tip": is_new, "hat": opened}
 
 
+## Oyunun nasıl oynandığı gösterildi mi?
+func knows(game_id: String) -> bool:
+	return learned.has(game_id)
+
+
+func learn(game_id: String) -> void:
+	if not learned.has(game_id):
+		learned.append(game_id)
+		touch()
+
+
 func has_hat(hat_id: String) -> bool:
 	return hat_id == "" or stars >= Wardrobe.price(hat_id)
 
@@ -112,6 +125,7 @@ func reset() -> void:
 	plays = {}
 	levels = {}
 	stickers = []
+	learned = []
 	fresh = []
 	last_game = "balloon"
 	touch()
@@ -133,7 +147,7 @@ func save_now() -> void:
 		return
 	file.store_string(JSON.stringify({
 		"version": VERSION, "hero": hero, "hat": hat, "stars": stars, "best": best, "plays": plays,
-		"levels": levels, "stickers": stickers, "fresh": fresh, "last_game": last_game,
+		"levels": levels, "stickers": stickers, "fresh": fresh, "learned": learned, "last_game": last_game,
 	}, "\t"))
 	file.close()
 	# Yarım kalan yazma eski kaydı bozmasın.
@@ -160,6 +174,9 @@ func _load() -> void:
 			stickers.append(str(id))
 	for key: Variant in _list(data, "fresh"):
 		fresh.append(str(key))
+	for id: Variant in _list(data, "learned"):
+		if GameInfo.ORDER.has(str(id)):
+			learned.append(str(id))
 	if GameInfo.ORDER.has(str(data.get("last_game"))):
 		last_game = str(data.last_game)
 	var wanted := str(data.get("hat"))

@@ -152,7 +152,7 @@ func _show_settings() -> void:
 	about.add_child(mark)
 	var version := String(ProjectSettings.get_setting("application/config/version", ""))
 	var words := Toy.vbox(-10)
-	words.add_child(_left("Dijital Kahramanlar %s — bir Noirlang oyunu" % version, 46, Color("#7a3df0"), true))
+	words.add_child(_left("Dijital Kahramanlar %s — Bir Noirlang oyunu, bir UNİDES projesi" % version, 46, Color("#7a3df0"), true))
 	words.add_child(_left("İnternet gerekmez. Reklam ve satın alma yoktur. Hiçbir kişisel bilgi toplanmaz;", 40, Pal.INK, false))
 	words.add_child(_left("yıldızlar ve çıkartmalar yalnızca bu cihazda saklanır.", 40, Pal.INK, false))
 	about.add_child(words)

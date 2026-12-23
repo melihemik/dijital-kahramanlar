@@ -27,16 +27,16 @@ static func create(icon_name: String, side: float = 210.0) -> RingGauge:
 	return gauge
 
 
-## Güvenli alanın sol alt köşesine yerleştirir.
+## Güvenli alanın sağ alt köşesine yerleştirir; sol alt köşe yönlendirme kolunundur.
 func in_corner(parent: Control) -> RingGauge:
 	var area := Control.new()
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area.add_child(self)
 	parent.add_child(Safe.fit(area))
-	set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	offset_left = 6
+	set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	offset_left = -_side - 6
 	offset_top = -_side - 6
-	offset_right = 6 + _side
+	offset_right = -6
 	offset_bottom = -6
 	return self
 

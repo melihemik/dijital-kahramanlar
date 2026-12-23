@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Dijital Kahramanlar"
 config/description="Küçük çocuklar için dijital farkındalık oyunları. Noirlang."
-config/version="3.0.0"
+config/version="3.1.0"
 run/main_scene="res://scenes/main.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.8", "GL Compatibility")

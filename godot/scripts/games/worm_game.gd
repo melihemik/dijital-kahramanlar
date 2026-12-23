@@ -11,7 +11,7 @@ const GOOD := {
 	"fruit_blue": [1.6, Color("#5f7dff")], "fruit_green": [1.55, Color("#7be04a")], "toy_rocket": [0.95, Color("#ff7ab8")],
 }
 const SCREENS := {"pal_tablet": 0.86, "pal_phone": 0.78, "pal_console": 0.80}
-const VIEW := [Vector3(0, 17.4, 12.3), Vector3(0, 0, -0.75)]
+const VIEW := [Vector3(-0.7, 18.3, 13.0), Vector3(-0.7, 0, -0.55)]
 
 class Part:
 	var node: Node3D
@@ -34,9 +34,7 @@ var _trail: Array[Vector2] = []
 var _speed := 4.2
 var _length := 1.9
 var _target_length := 2.2
-var _aim := Vector2(6.0, 1.2)
-var _steering := false
-var _finger := -1
+var _stick: Joystick
 var _items: Array[Item] = []
 var _tired := 0.0
 var _dizzy := 0.0
@@ -62,7 +60,6 @@ var _bag: Array = []
 
 
 func setup() -> void:
-	follows_finger = true
 	goal = 12.0 + 2.0 * skill
 	time_limit = 75.0
 	_speed = 3.9 + 0.35 * skill
@@ -248,7 +245,7 @@ func _spawn(good: bool) -> void:
 	item.phase = randf() * TAU
 	for attempt in 60:
 		item.at = Vector2(randf_range(-HALF.x + 0.7, HALF.x - 0.7), randf_range(-HALF.y + 0.6, HALF.y - 0.6))
-		var free := item.at.distance_to(_pos) > 2.6
+		var free := item.at.distance_to(_pos) > 2.6 and not _covered(item.at)
 		for other in _items:
 			free = free and other.at.distance_to(item.at) > 2.4
 		if free:
@@ -284,6 +281,12 @@ func _spawn(good: bool) -> void:
 	tween.tween_property(item.root, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_callback(func() -> void: item.ready = true)
 	Sound.play_sfx("pop", randf_range(1.1, 1.3), -9.0)
+
+
+## Kolun ya da göz göstergesinin altında kalan yere bir şey konmaz.
+func _covered(at: Vector2) -> bool:
+	var seen := cam.to_screen(_spot(at, 0.4))
+	return seen.distance_to(_stick.middle()) < 265.0 or seen.distance_to(_gauge.get_global_transform_with_canvas() * (_gauge.size * 0.5)) < 190.0
 
 
 func _fill_board() -> void:
@@ -387,6 +390,8 @@ func go_to_play_view(seconds: float) -> void:
 	)
 	_gauge = RingGauge.create("eye", 216).in_corner(play_ui)
 	Toy.pop_in(_gauge, seconds)
+	_stick = Joystick.create().in_corner(play_ui)
+	Toy.pop_in(_stick, seconds)
 
 
 func start_play() -> void:
@@ -395,6 +400,7 @@ func start_play() -> void:
 
 func stop_play() -> void:
 	Toy.pop_out(_gauge)
+	Toy.pop_out(_stick)
 	frame_hero(0.0, 0.26, 1.2)
 
 
@@ -412,12 +418,9 @@ func tick(delta: float) -> void:
 		return
 	_gauge.value = _tired
 	var keys := Vector2(float(Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_LEFT)), float(Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_UP)))
-	var want := _aim - _pos
-	if keys != Vector2.ZERO:
-		want = keys
-		_steering = false
-	elif not _steering or (_finger < 0 and want.length() < 0.5):
-		_steering = false
+	var want := keys if keys != Vector2.ZERO else _stick.value
+	# Kol bırakılınca solucan son yönünde gider.
+	if want == Vector2.ZERO:
 		want = Vector2(sin(_heading), cos(_heading))
 	# Çite yaklaşınca kendiliğinden içeri döner.
 	var edge := HALF - Vector2(0.35, 0.35)
@@ -442,35 +445,16 @@ func tick(delta: float) -> void:
 				return
 
 
-func press(id: int, at: Vector2) -> void:
-	_finger = id
-	_point_to(at)
-
-
-func drag(id: int, at: Vector2) -> void:
-	if id == _finger or _finger < 0:
-		_finger = id
-		_point_to(at)
-
-
-func release(id: int, _at: Vector2) -> void:
-	if id == _finger:
-		_finger = -1
-
-
-func _point_to(at: Vector2) -> void:
-	var ground: Variant = cam.on_ground(at, 0.3)
-	if ground != null:
-		_aim = Vector2(ground.x, ground.z).clamp(-HALF, HALF)
-		_steering = true
-
-
 func later_paints() -> Array[Material]:
 	return [Decor.shader("apps_screen")]
 
 
+## El, kolu en yakın iyi şeye doğru iter.
 func hint_spot() -> Variant:
+	if _stick == null or _stick.held:
+		return null
+	var way := Vector2.ZERO
 	for item in _items:
-		if item.good:
-			return cam.to_screen(item.root.position + Vector3(0, 0.5, 0))
-	return null
+		if item.good and (way == Vector2.ZERO or item.at.distance_to(_pos) < way.length()):
+			way = item.at - _pos
+	return _stick.hint(way) if way != Vector2.ZERO else null

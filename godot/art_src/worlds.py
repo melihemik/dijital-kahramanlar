@@ -593,8 +593,8 @@ def match_board():
               tube([(x, -0.292, y) for x, y in rrect2(8.70, 5.60, 0.36, 9)], 0.030, 8, 1, closed=True, smooth=False).col("#ffd23f")]
     caps = []
     for sx in (1, -1):
-        for i in range(5):
-            caps.append(cyl(0.205, 0.05, bev=0.015, seg=24, bseg=2).rot(90, 0, 0).move(4.565 * sx, -0.300, -1.96 + 0.98 * i).col("#34158a"))
+        for i in range(6):
+            caps.append(cyl(0.205, 0.05, bev=0.015, seg=24, bseg=2).rot(90, 0, 0).move(4.565 * sx, -0.300, -1.96 + 0.784 * i).col("#34158a"))
     rail = []
     legs = []
     for s in (1, -1):
