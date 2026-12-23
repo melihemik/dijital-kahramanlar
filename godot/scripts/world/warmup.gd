@@ -129,6 +129,7 @@ static func _paints(screen: Node) -> Array:
 		_want(found, Assets.glowing(kind, Color.WHITE))
 	for lit: bool in [true, false]:
 		_want(found, Fx.paint(lit), true)
+	_want(found, Fx.paper(), true)
 	_want(found, Fx.ring_paint())
 	_want(found, Decor.solid(Color.WHITE))
 	if screen.has_method("later_paints"):

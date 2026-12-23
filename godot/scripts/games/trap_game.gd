@@ -15,6 +15,8 @@ const FRIENDS := [["love", "Merhaba!"], ["book", "Masal"], ["family", "Ailen"], 
 const MONITOR := Vector3(0, 5.35, -5.6)
 const BOSS_HITS := [9, 11, 13, 15, 17]
 const HUNT_SECONDS := 60.0
+## Tuşun üstünde duran pencerenin yarı eni ve yarı boyu.
+const HALF := Vector2(1.45, 1.05)
 
 class Key3D:
 	var node: Node3D
@@ -31,6 +33,9 @@ class Window3D:
 	var life := 3.0
 	var gone := false
 	var shake := 0.0
+	## Yandaki pencereyi örtmemek için yana kayma: varacağı yer ve şimdiki yeri.
+	var aside := 0.0
+	var shift := 0.0
 
 
 ## "hunt", "boss_in", "boss", "over"
@@ -181,17 +186,25 @@ func _make_window(trap: bool, disguised: bool, content: Array) -> Window3D:
 	return window
 
 
+## Yeni pencerenin çıkacağı tuş. Pencereler tuştan geniş olduğu için dolu bir sütun hiç seçilmez,
+## yanındaki sütunlar da ancak başka yer kalmayınca seçilir (yoksa pencereler birbirini örter).
 func _free_key() -> Key3D:
 	var open: Array[Key3D] = []
+	var least := 9
 	for i in _keys.size():
-		if _keys[i].window != null:
-			continue
-		# Aynı sütunda önde ya da arkada pencere varsa birbirini örter.
-		var blocked := false
+		var crowd := 0
 		for j in _keys.size():
-			if j % COLUMNS == i % COLUMNS and _keys[j].window != null:
-				blocked = true
-		if not blocked:
+			if _keys[j].window == null:
+				continue
+			match absi(i % COLUMNS - j % COLUMNS):
+				0:
+					crowd = 99
+				1:
+					crowd += 2 if absi(i - j) == 1 else 1
+		if crowd < least:
+			least = crowd
+			open.clear()
+		if crowd == least:
 			open.append(_keys[i])
 	return open.pick_random() if not open.is_empty() else null
 
@@ -216,7 +229,29 @@ func _spawn() -> void:
 	key.window = window
 	key.press = 1.0
 	_windows.append(window)
+	_make_room()
 	Sound.play_sfx("boing" if trap else "pop", randf_range(0.95, 1.2), -7.0)
+
+
+## Ekranda üst üste binecek pencereler birbirini yana iter. Yalnızca yeni pencere çıkarken hesaplanır;
+## çocuk dokunmak üzereyken pencereler yer değiştirmesin.
+func _make_room() -> void:
+	var up := _windows.filter(func(window: Window3D) -> bool: return not window.gone)
+	for turn in 6:
+		for i in up.size():
+			for j in range(i + 1, up.size()):
+				var seats: Array[Vector2] = []
+				var units: Array[float] = []
+				for window: Window3D in [up[i], up[j]]:
+					var place := window.key.home + Vector3(window.aside, KEY_TOP * 0.4 + 1.46, 0.1)
+					seats.append(cam.to_screen(place))
+					units.append(cam.to_screen(place + Vector3.RIGHT).x - seats[-1].x)
+				var apart := seats[1] - seats[0]
+				var over := HALF.x * (units[0] + units[1]) - absf(apart.x)
+				if over > 0.0 and absf(apart.y) < HALF.y * (units[0] + units[1]):
+					var way := signf(up[j].key.home.x - up[i].key.home.x)
+					up[i].aside -= way * over * 0.5 / units[0]
+					up[j].aside += way * over * 0.5 / units[1]
 
 
 ## Pencereye dokunuldu: tuzaksa patlar, dostsa üzülür.
@@ -455,7 +490,8 @@ func _move_window(window: Window3D, delta: float) -> void:
 	var leave := smoothstep(window.life, window.life + 0.24, window.age)
 	var out := spring * (1.0 - leave)
 	node.scale = Vector3.ONE * maxf(0.001, 1.42 * out)
-	node.position = window.key.home + Vector3(0, KEY_TOP * 0.4 + 1.46 * out + 0.05 * sin(_time * 3.0 + window.key.home.x), 0.1)
+	window.shift = lerpf(window.shift, window.aside, 1.0 - exp(-9.0 * delta))
+	node.position = window.key.home + Vector3(window.shift * out, KEY_TOP * 0.4 + 1.46 * out + 0.05 * sin(_time * 3.0 + window.key.home.x), 0.1)
 	node.rotation.x = -0.26
 	if window.age > window.life + 0.26:
 		window.gone = true

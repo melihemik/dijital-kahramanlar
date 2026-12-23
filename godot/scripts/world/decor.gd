@@ -69,7 +69,10 @@ static func shader(path: String, params: Dictionary = {}) -> ShaderMaterial:
 
 
 static func sea(parent: Node, height: float = 0.0, params: Dictionary = {}, side: float = 260.0) -> MeshInstance3D:
-	return plane(parent, Vector2(side, side), Vector3(0, height, 0), shader("water_toon", params), 90)
+	var water := shader("water_toon", params)
+	# Saydamların hepsinden önce çizilir; yoksa uzaktaki halka ve parıltıların üstünü boyar.
+	water.render_priority = -100
+	return plane(parent, Vector2(side, side), Vector3(0, height, 0), water, 90)
 
 
 static func ground(parent: Node, side: float, height: float, a: Color, b: Color, c: Color) -> MeshInstance3D:

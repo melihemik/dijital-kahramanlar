@@ -98,7 +98,9 @@ static func apply(root: Node3D, preset: String, overrides: Dictionary = {}) -> D
 	sun.light_angular_distance = 0.0
 	sun.shadow_blur = 1.6
 	sun.shadow_bias = 0.05
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	# Tek bölüm: kameranın hemen önü her sahnede boş olduğundan ikinci bölüm haritanın yarısını boşa harcar,
+	# gölge kenarları da tarak gibi dişli çıkardı.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = float(p.get("shadow_distance", 40.0))
 	root.add_child(sun)
 	Quality.register(world, sun)

@@ -1,6 +1,7 @@
 shader_type spatial;
-render_mode diffuse_lambert_wrap, specular_schlick_ggx, cull_back;
+render_mode diffuse_lambert_wrap, specular_schlick_ggx, cull_back, depth_draw_always;
 // Çizgi film denizi: iki tonlu su, kıvrılan ışık çizgileri ve kıyıda köpük.
+// Derinliğe baktığı için saydamlarla çizilir; derinlik yazmazsa batan yazılar suyun üstünden görünür.
 
 uniform vec4 shallow : source_color = vec4(0.36, 0.86, 0.92, 1.0);
 uniform vec4 deep : source_color = vec4(0.10, 0.56, 0.90, 1.0);

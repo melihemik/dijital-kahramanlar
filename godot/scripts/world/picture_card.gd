@@ -11,7 +11,7 @@ var icon: Sprite3D
 var label: Label3D
 
 
-## Seçenekler: width, height, letter, picture (simgenin boyu), color, border, depth, radius.
+## Seçenekler: width, height, letter, picture (simgenin boyu), color, border, depth, radius, back (arka yüzün simgesi).
 static func create(icon_name: String, text: String, options: Dictionary = {}) -> PictureCard:
 	var card := PictureCard.new()
 	card._build(icon_name, text, options)
@@ -39,6 +39,11 @@ func _build(icon_name: String, text: String, options: Dictionary) -> void:
 	icon = Stickers.sprite(icon_name, side)
 	icon.position = Vector3(0, words + 0.10 + room * 0.5, front + 0.01)
 	add_child(icon)
+	if options.has("back"):
+		var mark := Stickers.sprite(String(options.back), minf(width, height) * 0.66)
+		mark.position = middle + Vector3(0, 0, -depth * 0.5 - 0.02)
+		mark.rotation.y = PI
+		add_child(mark)
 
 
 func set_face(color: Color, ink: Color = Pal.INK) -> void:

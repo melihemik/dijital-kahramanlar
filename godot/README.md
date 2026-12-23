@@ -143,7 +143,8 @@ scripts/games/       Level (ortak iskelet) ve on dört oyun
 scripts/screens/     Açılış, gezegen, dolap, çıkartmalar, mola, duraklatma, ebeveyn köşesi, geçiş perdesi
 scripts/ui/          Oyuncak düğme ve paneller, yıldız yolu, sonuç kartı, oyun seçici
 scripts/world/       Kahraman, arkadaşlar, cihazlar, kamera, ışık, parçacıklar, dekor
-shaders/             Su, gökyüzü, zemin, kumaş, yaprak, yüz ekranı, dans pisti, geçiş perdesi, buzlu cam, ışık sütunu
+shaders/             Su, gökyüzü, zemin, kumaş, yaprak, yüz ekranı, dans pisti, aynalı top, konfeti, geçiş perdesi,
+                     buzlu cam, ışık sütunu
 data/                Sorular, sözler, öğütler, anlatıcı metinleri
 assets/              Modeller, resimler, müzik, efekt, anlatıcı sesleri, yazı tipi
 tests/               Baştan sona deneme ve içerik denetimi
@@ -153,6 +154,11 @@ art_src/             Modelleri, resimleri, müziği ve sesleri üreten betikler 
 Yeni oyun eklemek: `Level`'dan türeyen bir betik yazın, `scripts/core/game_info.gd` içindeki `ORDER`, `INFO` ve
 `create()` bölümlerine ekleyin, `tips.json`'a üç öğüt, `lines.json`'a `<oyun>_intro` cümlesini yazın. Oyun sürerken
 kurulan özel malzemeleri `later_paints()` ile bildirin; perde kapalıyken derlenir, oyun ortasında takılmaz.
+
+Yeni model eklemek: yüzü olan ya da yakından görünen modelin adını `scripts/autoload/assets.gd` içindeki `DETAILED`
+listesine ekleyin; yoksa motor onu telefonda sadeleştirir ve yuvarlakları köşeli görünür. Asılı kumaşlar `drape`, dik
+ışığın altında duran parlak ve dik gövdeler `shine` malzemesini kullanır: ikisi de gölge almaz, kendi gölgelerinin
+kenarı yırtık görünmez. Dekorlar yere değmelidir; deneme havada duran bir süs bulursa hata verir.
 
 ## Görsel, müzik ve sesleri yeniden üretme
 
@@ -178,7 +184,8 @@ bu dosyayı değiştirip simge ve açılışı yeniden üretin.
 
 ## Kayıt ve gizlilik
 
-İlerleme `user://ilerleme.json`, ayarlar `user://options.cfg` dosyasındadır; ikisi de yalnızca cihazda durur.
+İlerleme `user://ilerleme.json`, ayarlar `user://options.cfg` dosyasındadır; ikisi de yalnızca cihazda durur
+(Android'in bulut yedeği de kapalıdır).
 Bozuk ya da eski kayıt oyunu durdurmaz, okunabilen kısmı kullanılır.
 
 Kaynak ve lisans notları: `assets/images/SOURCES.md`, `assets/audio/SOURCES.md`, `assets/voice/SOURCES.md`,

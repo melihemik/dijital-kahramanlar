@@ -308,6 +308,7 @@ func _build_dots() -> void:
 	var field := MultiMeshInstance3D.new()
 	field.multimesh = _dot_field
 	field.material_override = Assets.glowing("gloss", Color("#ffd93b"), 0.55)
+	field.lod_bias = Assets.DETAIL
 	field.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(field)
 	_dot_size.resize(_dot_spots.size())

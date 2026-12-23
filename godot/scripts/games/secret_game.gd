@@ -177,7 +177,7 @@ func _deal() -> void:
 		return
 	_phase = "fly"
 	_robot_bump = 1.0
-	_item = PictureCard.create(_info.id, _info.label, {"width": 2.5, "height": 2.75, "border": BORDERS[_index % BORDERS.size()], "letter": 0.42})
+	_item = PictureCard.create(_info.id, _info.label, {"width": 2.5, "height": 2.75, "border": BORDERS[_index % BORDERS.size()], "letter": 0.42, "back": "ask"})
 	world.add_child(_item)
 	var from := _robot.position + Vector3(0, 1.0, 0.7)
 	Sound.play_sfx("pop", 1.1)

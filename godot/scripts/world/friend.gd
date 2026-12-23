@@ -5,6 +5,8 @@ extends Node3D
 const EARS := ["Cat", "Bear", "Bunny", "Dog", "Frog", "Chick"]
 const WEARS := ["Glasses", "Bow", "Tie", "Scarf", "Beanie"]
 const BLEND_TIME := 0.2
+## Kurbağanın gözleri tepesindedir: fiyonk gözü kapatmasın diye gözün üstüne konur.
+const FROG_BOW := Vector3(0.08, 0.185, -0.12)
 
 ## ears, fur, shirt, wear ("" olabilir), wear_color
 var look := {}
@@ -33,7 +35,7 @@ func _build() -> void:
 	_rig = Assets.model("friend")
 	add_child(_rig)
 	_time = randf() * 6.0
-	for part: String in ["Shirt", "ArmL", "ArmR", "LegL", "LegR", "Head", "Eyes", "HandL", "HandR", "Face"]:
+	for part: String in ["Shirt", "ArmL", "ArmR", "LegL", "LegR", "Head", "Eyes", "HandL", "HandR", "Face", "Bow", "Tuft"]:
 		var node := _rig.find_child(part, true, false) as Node3D
 		_parts[part] = node
 		_rest[part] = node.position
@@ -57,6 +59,9 @@ func dress(features: Dictionary) -> void:
 		node.visible = wear == String(look.get("wear", ""))
 		_paint(wear, look.get("wear_color", Color.WHITE))
 	(_parts.Eyes as Node3D).visible = look.ears != "Frog"
+	(_parts.Bow as Node3D).position = _rest.Bow + (FROG_BOW if look.ears == "Frog" else Vector3.ZERO)
+	# Civcivin tepe tüyü bereye sığmaz.
+	(_parts.Tuft as Node3D).visible = String(look.get("wear", "")) != "Beanie"
 
 
 func _paint(part: String, color: Color) -> void:

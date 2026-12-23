@@ -386,7 +386,7 @@ def magic_cup():
     """Ters duran parlak bardak; taban çapı 1.24, yükseklik 1.55."""
     m = Model("magic_cup")
     prof = profile([(0.54, 0.05), (0.62, 0.05, 0.03), (0.60, 0.13, 0.03), (0.545, 0.16, 0.02), (0.415, 1.38, 0.02), (0.36, 1.53, 0.09), (0, 1.55)], 5, 0.12)
-    cup = lathe(prof, 40).grad("#0a93b8", "#54ecd9", lo=0.0, hi=1.55).mat("gloss")
+    cup = lathe(prof, 40).grad("#0a93b8", "#54ecd9", lo=0.0, hi=1.55).mat("shine")
     inner = lathe(profile([(0.54, 0.05), (0.375, 1.40, 0.06), (0, 1.42)], 4, 0.3), 32).flip().grad("#06324f", "#0f6f8f")
     rim = torus(0.595, 0.055, 44, 10).move(0, 0, 0.062).grad(GOLD_LO, GOLD_HI).mat("metal")
     band = torus(0.420, 0.030, 40, 8).move(0, 0, 1.385).grad(GOLD_LO, GOLD_HI).mat("metal")
@@ -435,7 +435,7 @@ def magic_table():
     skirt = Geo(v, f)
     skirt.c = np.array(c)
     hem = tube([v[rows * N + i] for i in range(0, N, 2)], 0.035, 6, 1, closed=True, smooth=False).grad(GOLD_LO, GOLD_HI)
-    m.node("Table", [top, felt, trim, skirt.mat("cloth"), hem])
+    m.node("Table", [top, felt, trim, skirt.mat("drape"), hem])
     return m
 
 
@@ -458,9 +458,9 @@ def curtain():
         cols.append(mix(mix("#8c0f33", "#ff4a62", k), "#5b0a2a", 0.30 * (1 - p[2] / 8.0)))
     g.c = np.array(cols)
     g.a = 1.0 - np.clip(1 - g.v[:, 2] / 8.0, 0, 1) ** 1.5 * 0.8
-    hem = tube([(6.0 * i / 60, 0.20 * (math.sin(6.0 * i / 60 * 5.2) + 0.35 * math.sin(6.0 * i / 60 * 9.7 + 1)), 0.12) for i in range(61)], 0.07, 6, 1, smooth=False).col("#ffc73a").mat("cloth")
+    hem = tube([(6.0 * i / 60, 0.20 * (math.sin(6.0 * i / 60 * 5.2) + 0.35 * math.sin(6.0 * i / 60 * 9.7 + 1)), 0.12) for i in range(61)], 0.07, 6, 1, smooth=False).col("#ffc73a").mat("drape")
     hem.a[:] = 0.2
-    m.node("Curtain", [g.mat("cloth"), hem])
+    m.node("Curtain", [g.mat("drape"), hem])
     return m
 
 
@@ -481,7 +481,7 @@ def valance():
 
         g = sheet(fn, 16, 14)
         g.c = np.array([mix("#9a1138", "#ff5a6c", np.clip(0.55 + 0.45 * math.sin(k * 16 + 0.6), 0, 1)) for k in [q[1] for q in g.uv]])
-        parts.append(g.mat("cloth"))
+        parts.append(g.mat("drape"))
         edge = [(x0 + w * u, -0.35 * math.sin(math.pi * u), -(0.55 + 1.05 * math.sin(math.pi * u))) for u in np.linspace(0, 1, 15)]
         parts.append(tube(edge, 0.06, 6, 1, smooth=False).col("#ffc73a"))
         parts.append(join([sphere(0.15, 12, 8), lathe([(0.05, -0.1), (0.13, -0.42), (0, -0.42)], 12)]).move(x0, -0.05, -0.62).col("#ffc73a"))
@@ -633,7 +633,7 @@ def room_window():
         g = sheet(fold, 42, 22, 0.03)
         if s < 0:
             g.flip()
-        cur.append(g.grad("#ff6f91", "#ffa2b8", lo=-1.5, hi=1.9).mat("cloth"))
+        cur.append(g.grad("#ff6f91", "#ffa2b8", lo=-1.5, hi=1.9).mat("drape"))
         cur.append(torus(0.24, 0.045, 22, 8, sz=1.0).scale(1.0, 0.62, 1.0).move(1.72 * s, -0.38, -0.21).col("#ffd23f"))
     m.node("Window", [sky, hill, sun] + cloud + [frame, sill, rod] + bars + balls + cur)
     return m

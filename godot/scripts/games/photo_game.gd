@@ -68,8 +68,7 @@ func _build_studio() -> void:
 		bar.size = Vector3(60, strip[1], strip[2])
 		Shapes.instance(world, bar, Assets.tinted("satin", Color("#ffd98a")), Vector3(0, strip[0], WALL_Z + 0.05))
 	# Fotoğrafların asıldığı ip
-	Shapes.rod(world, Vector3(-16, 6.89, -0.1), Vector3(0, 6.52, -0.1), 0.045, Assets.tinted("satin", Color("#fff1c9")))
-	Shapes.rod(world, Vector3(0, 6.52, -0.1), Vector3(16, 6.89, -0.1), 0.045, Assets.tinted("satin", Color("#fff1c9")))
+	_hang_rope(Vector3(0, 6.52, -0.1), 6.89, 0.045, Color("#fff1c9"))
 	# Dedektif panosu: küçük resimler ve kırmızı ipler
 	var pano := Vector3(-9.6, 4.6, WALL_Z + 0.12)
 	Shapes.instance(world, Shapes.slab(Shapes.rounded(4.6, 3.5, 0.2), 0.2, 0.06), Assets.tinted("satin", Color("#c47732")), pano)
@@ -108,10 +107,16 @@ func _build_studio() -> void:
 		world.add_child(small)
 		small.position = Vector3(x, 5.62 + 0.03 * absf(x) - 0.12, WALL_Z + 1.3)
 		Decor.bob(small, 0.03, 0.8 + 0.1 * i, 4.0)
-	Shapes.rod(world, Vector3(-16, 7.4, WALL_Z + 1.25), Vector3(0, 6.86, WALL_Z + 1.25), 0.03, Assets.tinted("satin", Color("#ffe9b0")))
-	Shapes.rod(world, Vector3(0, 6.86, WALL_Z + 1.25), Vector3(16, 7.4, WALL_Z + 1.25), 0.03, Assets.tinted("satin", Color("#ffe9b0")))
+	_hang_rope(Vector3(0, 6.86, WALL_Z + 1.25), 7.4, 0.03, Color("#ffe9b0"))
 	for i in 2:
 		_cards.append(_make_card(i))
+
+
+## Ortası sarkan ip. Gölgesi, gölge haritasının bir noktasından ince olduğundan kesik kesik çıkar; kapalıdır.
+func _hang_rope(middle: Vector3, end_height: float, radius: float, color: Color) -> void:
+	for side: float in [-1.0, 1.0]:
+		var half := Shapes.rod(world, Vector3(16.0 * side, end_height, middle.z), middle, radius, Assets.tinted("satin", color))
+		half.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Beyaz kenarlı büyük fotoğraf kâğıdı; ipe iki mandalla asılıdır.

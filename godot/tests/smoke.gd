@@ -12,6 +12,8 @@ const FPS := 30.0
 const SAVE := "user://deneme_ilerleme.json"
 ## Kameranın iki karede hızını en çok bu kadar değiştirmesine izin verilir (sahne birimi).
 const JOLT := 0.3
+## Havada durması doğal olanlar: uçanlar, zıplayanlar, duvara asılanlar, pencereden bakan komşular, zeminin kendisi.
+const AFLOAT := ["cloud_a", "cloud_b", "cloud_c", "bird", "butterfly", "fish", "hot_air_balloon", "rainbow", "island_m", "island_l", "island_sand", "room_window", "wall_shelf", "heart", "valance", "popup", "popup_bad", "match_board", "friend"]
 
 var main: Node
 var progress: Node
@@ -271,6 +273,24 @@ func _send_touch(finger: int, at: Vector2, down: bool) -> void:
 # Oyunlar
 # ---------------------------------------------------------------------------
 
+## Tuzak Kapanı'nda duran iki pencerenin ekranda birbirini en çok ne kadar örttüğü (0..1).
+func _covering(game: Node) -> float:
+	var cam := root.get_camera_3d()
+	var boxes: Array[Rect2] = []
+	for window: RefCounted in game.get("_windows"):
+		if bool(window.get("gone")) or window.get("key") == null or float(window.get("age")) < 0.6 or float(window.get("age")) > float(window.get("life")):
+			continue
+		var at: Vector3 = (window.get("node") as Node3D).global_position
+		var middle := cam.unproject_position(at)
+		var half := Vector2(1.42, 1.0) * (cam.unproject_position(at + cam.global_basis.x).x - middle.x)
+		boxes.append(Rect2(middle - half, half * 2.0))
+	var most := 0.0
+	for i in boxes.size():
+		for j in range(i + 1, boxes.size()):
+			most = maxf(most, boxes[i].intersection(boxes[j]).get_area() / minf(boxes[i].get_area(), boxes[j].get_area()))
+	return most
+
+
 ## Bir oyunu baştan sona oynar. sloppy: arada yanlış yapan oyuncu.
 func _play(game_id: String, level: int, sloppy: bool) -> void:
 	var label := "%s %d%s" % [game_id, level, " (sakar)" if sloppy else ""]
@@ -288,6 +308,8 @@ func _play(game_id: String, level: int, sloppy: bool) -> void:
 	if thumbed:
 		_send_touch(0, thumb, true)
 	await _wait(1.4)
+	if level == 1 and not sloppy:
+		_standing(game, label)
 	_press("OYNA", game, 1 if thumbed else 0)
 	if not await _until(func() -> bool: return int(game.get("state")) == 2, 8, label + " başlamadı"):
 		return
@@ -303,12 +325,17 @@ func _play(game_id: String, level: int, sloppy: bool) -> void:
 		await _finger(game, label)
 	var stars: int = progress.get("stars")
 	var frames := 0
+	var covered := 0.0
 	while int(game.get("state")) == 2 and frames < 240 * FPS:
 		bot.call("tremble")
 		bot.call("step", 1.0 / FPS)
 		await process_frame
 		frames += 1
+		if game_id == "trap":
+			covered = maxf(covered, _covering(game))
 	bot.call("let_go")
+	if game_id == "trap":
+		check(covered < 0.05, label + " pencereler birbirini örttü (%.2f)" % covered)
 	if thumbed:
 		_send_touch(0, thumb, false)
 	var seconds := frames / FPS
@@ -334,6 +361,36 @@ func _play(game_id: String, level: int, sloppy: bool) -> void:
 		if not sloppy:
 			check(_screen() != game and int(_screen().get("state")) == 0, label + " tekrar baştan kurulmadı")
 	_errors(label)
+
+
+## Yere konan her süsün altı bir yüzeye değmeli; değmeyen havada asılı görünür.
+func _standing(game: Node, label: String) -> void:
+	var parts := {}
+	for part: MeshInstance3D in game.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh != null and part.is_visible_in_tree():
+			parts[part] = part.global_transform * part.get_aabb()
+	for node: Node3D in game.find_children("*", "Node3D", true, false):
+		var model := node.scene_file_path.get_file().get_basename()
+		if model == "" or model in AFLOAT or model.begins_with("hat_"):
+			continue
+		var low := INF
+		for part: Node in parts:
+			if node.is_ancestor_of(part):
+				low = minf(low, (parts[part] as AABB).position.y)
+		if low == INF:
+			continue
+		# Dönen parçaların kutusu gerçeğinden büyüktür; o yüzden ayağın bulunduğu yerden de bakılır.
+		var from := Vector3(node.global_position.x, maxf(low, node.global_position.y) + 0.5, node.global_position.z)
+		var under := -INF
+		for part: MeshInstance3D in parts:
+			var box: AABB = parts[part]
+			if node.is_ancestor_of(part) or box.end.y < under or not box.grow(0.01).intersects_segment(from, from + Vector3.DOWN * 12.0):
+				continue
+			var back := part.global_transform.affine_inverse()
+			var hit := part.mesh.generate_triangle_mesh().intersect_segment(back * from, back * (from + Vector3.DOWN * 12.0))
+			if not hit.is_empty():
+				under = maxf(under, (part.global_transform * (hit.position as Vector3)).y)
+		check(low - under < 0.08, "%s: %s havada duruyor: %s" % [label, model, node.global_position.snapped(Vector3.ONE * 0.1)])
 
 
 ## El işareti: anlatıcı konuşurken beklenmez, sonra çıkar, ekranda bir yeri gösterir, dokununca kaybolur.

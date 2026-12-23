@@ -167,6 +167,8 @@ func _build_counter() -> void:
 	for layer: Array in [[Vector2(13.4, 2.3), 0.20, -0.10, Color("#a58cff")], [Vector2(13.0, 1.9), 1.2, -0.8, Color("#6f4fe0")]]:
 		var slab := Shapes.instance(world, Shapes.slab(Shapes.rounded(layer[0].x, layer[0].y, layer[0].y * 0.48), layer[1], 0.05), Assets.tinted("satin", layer[3]), Vector3(BED.x, COUNTER_Y + layer[2], COUNTER_Z))
 		slab.rotation.x = -PI * 0.5
+		# Üst tablanın gölgesi yalnızca tezgâhın dar ön yüzüne düşer ve orada dişli bir çizgi olurdu.
+		slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # ---------------------------------------------------------------------------

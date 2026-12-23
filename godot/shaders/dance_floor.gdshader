@@ -1,11 +1,15 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled;
-// Işıklı dans pisti: karolar vuruşla renk değiştirir, ortadan dalga yayılır.
+// Işıklı dans pisti: karolar vuruşla renk değiştirir, ortadan dalga yayılır, disko topunun benekleri gezer.
+
+#include "mirror.gdshaderinc"
 
 uniform float beat = 0.0;
 uniform float energy : hint_range(0.0, 1.0) = 0.5;
 uniform float tile = 1.6;
 uniform vec4 dark : source_color = vec4(0.16, 0.09, 0.42, 1.0);
+uniform vec3 ball = vec3(0.0, 7.1, -2.6);
+uniform float spin = 0.0;
 
 varying vec3 world;
 
@@ -38,5 +42,6 @@ void fragment() {
 	float inside = 1.0 - smoothstep(1.0 - px * 3.0, 1.0 + px * 3.0, round_tile);
 	vec3 face = mix(dark.rgb * 1.7, mix(c, vec3(1.0), 0.18), glow) * (1.0 - 0.18 * dot(f, f));
 	float far = smoothstep(9.0, 20.0, length(world.xz));
-	ALBEDO = mix(dark.rgb, face, inside * (1.0 - far));
+	vec3 specks = mirror_specks(world - ball, spin) * (1.0 - far);
+	ALBEDO = mix(dark.rgb, face, inside * (1.0 - far)) + specks * 0.30;
 }

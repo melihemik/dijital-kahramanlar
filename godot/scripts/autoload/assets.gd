@@ -5,15 +5,23 @@ extends Node
 
 const MODEL_DIR := "res://assets/models/"
 const PICTURE_DIRS: Array[String] = ["res://assets/images/ui/", "res://assets/images/cards/"]
-## Yüzü olan modeller. Çocuk onları yüzünden tanır: uzaktan bakınca öbürleri kadar sadeleştirilmezler.
-const FACES := [
+## Uzaktan bakınca öbürleri kadar sadeleştirilmeyen modeller: yüzler (çocuk onları yüzünden tanır), kabarık
+## ağaç tepeleri ve büyük gövdesinde küçük yuvarlak parçalar taşıyanlar (ampul, düğme); yoksa köşeli görünürler.
+const DETAILED := [
 	"hero_a", "hero_b", "friend", "teddy", "worm_head", "vault", "mail_robot", "crab", "car",
 	"virus_chase", "virus_patrol", "virus_ambush", "virus_corner",
 	"pal_tablet", "pal_phone", "pal_laptop", "pal_console", "pal_watch",
+	"stage_arch", "valance", "match_board", "balloon", "mushroom", "magic_cup", "power_shield", "tool_fan", "toy_rocket", "rainbow",
+	"tree_a", "tree_b", "tree_pink", "tree_apple",
+	"door_house", "room_window", "tent_a", "tent_b", "puzzle_frame", "clinic_bed", "claw", "magic_hat",
 ]
-const FACE_DETAIL := 3.0
+## Üçgeni bundan az olan modeller de ayrıntılı kalır: sadeleştirmek az kazandırır, çok bozar.
+const LIGHT := 4000
+const DETAIL := 3.0
 
 var _scenes := {}
+## Ayrıntılı kalacak modeller (ad kümesi).
+var _keen := {}
 var _pictures := {}
 var _materials := {}
 var _tinted := {}
@@ -29,9 +37,9 @@ func model(model_name: String) -> Node3D:
 		push_error("Model bulunamadı: " + model_name)
 		return Node3D.new()
 	var copy := scene.instantiate() as Node3D
-	if model_name in FACES or model_name.begins_with("hat_"):
+	if _keen.has(model_name):
 		for part in _mesh_nodes(copy):
-			part.lod_bias = FACE_DETAIL
+			part.lod_bias = DETAIL
 	return copy
 
 
@@ -55,8 +63,8 @@ func _scene(model_name: String) -> PackedScene:
 	if _scenes.has(model_name):
 		return _scenes[model_name]
 	var scene := _loaded(MODEL_DIR + model_name + ".glb") as PackedScene
-	if scene != null:
-		_dress(scene)
+	if scene != null and (_dress(scene) < LIGHT or model_name in DETAILED or model_name.begins_with("hat_")):
+		_keen[model_name] = true
 	_scenes[model_name] = scene
 	return scene
 
@@ -82,15 +90,19 @@ func _loaded(path: String) -> Resource:
 
 
 ## İçe aktarılan ağların yüzeylerine ortak malzemeleri takar (ağ kaynağı paylaşıldığı için bir kez yeterli).
-func _dress(scene: PackedScene) -> void:
+## Modelin üçgen sayısını verir.
+func _dress(scene: PackedScene) -> int:
 	var root := scene.instantiate()
+	var corners := 0
 	for node in _mesh_nodes(root):
 		var target := node.mesh
 		for surface in target.get_surface_count():
 			var current := target.surface_get_material(surface)
 			var kind := String(current.resource_name).trim_prefix("m_") if current else "satin"
 			target.surface_set_material(surface, material(kind))
+			corners += (target as ArrayMesh).surface_get_array_index_len(surface)
 	root.free()
+	return int(corners / 3.0)
 
 
 func _mesh_nodes(root: Node) -> Array[MeshInstance3D]:
@@ -197,10 +209,8 @@ func meshes_in(root: Node) -> Array[MeshInstance3D]:
 
 func _make_material(kind: String) -> Material:
 	match kind:
-		"cloth":
-			return _shader_material("res://shaders/cloth.gdshader")
-		"leaf":
-			return _shader_material("res://shaders/leaf.gdshader")
+		"cloth", "drape", "leaf":
+			return _shader_material("res://shaders/%s.gdshader" % kind)
 		"face":
 			return _shader_material("res://shaders/face_screen.gdshader")
 	var m := StandardMaterial3D.new()
@@ -220,7 +230,9 @@ func _make_material(kind: String) -> Material:
 			m.metallic_specular = 0.2
 			m.rim = 0.22
 			m.rim_tint = 0.8
-		"gloss":
+		"gloss", "shine":
+			# "shine" gölge almaz: dik ışığın altındaki dik duvarda kendi gölgesinin kenarı yırtık görünürdü.
+			m.disable_receive_shadows = kind == "shine"
 			m.roughness = 0.2
 			m.metallic_specular = 0.55
 			m.clearcoat_enabled = true

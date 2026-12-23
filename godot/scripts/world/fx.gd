@@ -6,7 +6,7 @@ static var _meshes := {}
 static var _materials := {}
 
 
-## Parçacıkların boyası; lit: ışık alan (kâğıt, top) ya da kendi renginde (yıldız, kıvılcım).
+## Parçacıkların boyası; lit: ışık alan (top) ya da kendi renginde (yıldız, kıvılcım).
 static func paint(lit: bool) -> StandardMaterial3D:
 	var key := "lit" if lit else "flat"
 	if not _materials.has(key):
@@ -20,7 +20,14 @@ static func paint(lit: bool) -> StandardMaterial3D:
 	return _materials[key]
 
 
-## Kalın yıldız ağı.
+## Takla atan konfeti kâğıdının boyası.
+static func paper() -> ShaderMaterial:
+	if not _materials.has("paper"):
+		_materials["paper"] = Decor.shader("paper")
+	return _materials["paper"]
+
+
+## Kalın yıldız ağı. Kolların bir yanı biraz koyudur; ışık almadan da kabarık görünür.
 static func star_mesh() -> ArrayMesh:
 	if not _meshes.has("star"):
 		var st := SurfaceTool.new()
@@ -33,6 +40,7 @@ static func star_mesh() -> ArrayMesh:
 		for i in 10:
 			var a := corners[i]
 			var b := corners[(i + 1) % 10]
+			st.set_color(Color.WHITE if i % 2 == 0 else Color(0.84, 0.80, 0.88))
 			for side: float in [1.0, -1.0]:
 				var tip := Vector3(0, 0, 0.34 * side)
 				var n := (a - tip).cross(b - tip).normalized()
@@ -57,9 +65,9 @@ static func _mesh(kind: String) -> Mesh:
 		match kind:
 			"paper":
 				var box := BoxMesh.new()
-				box.size = Vector3(1.0, 0.08, 0.62)
+				box.size = Vector3(1.0, 0.62, 0.06)
 				mesh = box
-				mesh.material = paint(true)
+				mesh.material = paper()
 			_:
 				var ball := SphereMesh.new()
 				ball.radius = 0.5
@@ -130,7 +138,6 @@ static func confetti(parent: Node, at: Vector3, amount: int = 60, power: float =
 	p.angle_max = 180.0
 	p.angular_velocity_min = -520.0
 	p.angular_velocity_max = 520.0
-	p.particle_flag_rotate_y = true
 	p.scale_amount_min = size * 0.6
 	p.scale_amount_max = size * 1.3
 	p.color_initial_ramp = _rainbow(colors)

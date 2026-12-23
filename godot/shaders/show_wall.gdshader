@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
-// Gösteri perdesi: ortadan dönen ışınlar, kademeli renk ve göz kırpan yıldızlar.
+// Gösteri perdesi: ortadan dönen ışınlar, kademeli renk ve göz kırpan yıldızlar. İstenirse disko topunun benekleri gezer.
+
+#include "mirror.gdshaderinc"
 
 uniform vec4 center_color : source_color = vec4(0.78, 0.36, 0.95, 1.0);
 uniform vec4 ray_a : source_color = vec4(0.40, 0.19, 0.78, 1.0);
@@ -12,6 +14,11 @@ uniform vec2 focus = vec2(0.0, -1.0);
 uniform float rays = 14.0;
 uniform float turn = 0.05;
 uniform float star_scale = 0.75;
+uniform float specks = 0.0;
+uniform vec3 ball = vec3(0.0, 7.1, -2.6);
+uniform float spin = 0.0;
+
+varying vec3 world;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5453);
@@ -21,6 +28,10 @@ float star(vec2 p, float r) {
 	p = abs(p);
 	float d = (sqrt(p.x) + sqrt(p.y));
 	return 1.0 - smoothstep(sqrt(r) * 0.92, sqrt(r) * 1.06, d);
+}
+
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -42,5 +53,8 @@ void fragment() {
 	float blink = 0.55 + 0.45 * sin(TIME * (1.2 + 2.2 * hash(id + 9.0)) + 20.0 * hash(id + 5.0));
 	float s = star(fract(g) - 0.5 - off, 0.05 + 0.13 * hash(id + 11.0));
 	c = mix(c, star_color.rgb, s * on * blink * smoothstep(1.5, 4.0, d));
+	if (specks > 0.0) {
+		c += mirror_specks(world - ball, spin) * specks;
+	}
 	ALBEDO = c;
 }

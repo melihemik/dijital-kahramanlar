@@ -33,6 +33,7 @@ var _at := 0
 var _best := 0
 var _pace := 0.8
 var _floor: ShaderMaterial
+var _wall: ShaderMaterial
 var _beat := 0.0
 var _energy := 0.4
 var _ball: Node3D
@@ -84,7 +85,8 @@ func _build_disco() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(44, 18)
 	wall.mesh = quad
-	wall.material_override = Decor.shader("show_wall", {"size": Vector2(44, 18), "focus": Vector2(0, -2.0), "turn": 0.4, "rays": 20.0, "center_color": Color("#ff6fc4"), "ray_a": Color("#5a2bd0"), "ray_b": Color("#4522b0")})
+	_wall = Decor.shader("show_wall", {"size": Vector2(44, 18), "focus": Vector2(0, -2.0), "turn": 0.4, "rays": 20.0, "center_color": Color("#ff6fc4"), "ray_a": Color("#5a2bd0"), "ray_b": Color("#4522b0"), "specks": 0.34})
+	wall.material_override = _wall
 	wall.position = Vector3(0, 8.0, -7.4)
 	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(wall)
@@ -114,17 +116,27 @@ func _build_disco() -> void:
 		pal.rotation.y = -0.05 * pal.position.x
 		pal.scale = Vector3.ONE * float(item[2])
 		_pals.append(pal)
-	# Disko topu
+	# Disko topu: aynaları döndükçe göz kırpar, benekleri duvarda ve pistte gezer.
 	_ball = Node3D.new()
 	world.add_child(_ball)
-	_ball.position = Vector3(0, 7.4, -2.6)
+	_ball.position = Vector3(0, 7.1, -2.6)
 	var globe := SphereMesh.new()
 	globe.radius = 0.95
 	globe.height = 1.9
-	globe.radial_segments = 14
-	globe.rings = 8
-	Shapes.instance(_ball, globe, Assets.tinted("metal", Color("#d9ccff")))
-	Shapes.rod(world, Vector3(0, 8.2, -2.6), Vector3(0, 13.0, -2.6), 0.05, Assets.tinted("satin", Color("#cfc3ff")))
+	globe.radial_segments = 48
+	globe.rings = 24
+	var lights := PackedColorArray()
+	for move: Dictionary in MOVES:
+		lights.append(move.color)
+	Shapes.instance(_ball, globe, Decor.shader("mirror_ball", {"lamps": lights}))
+	var cap := CylinderMesh.new()
+	cap.top_radius = 0.13
+	cap.bottom_radius = 0.24
+	cap.height = 0.20
+	Shapes.instance(_ball, cap, Assets.tinted("metal", Color("#ffd65c")), Vector3(0, 1.0, 0))
+	Shapes.rod(world, Vector3(0, 8.1, -2.6), Vector3(0, 13.0, -2.6), 0.05, Assets.tinted("satin", Color("#cfc3ff")))
+	for paint: ShaderMaterial in [_floor, _wall]:
+		paint.set_shader_parameter("ball", _ball.position)
 	for i in 4:
 		var lamp := Node3D.new()
 		lamp.position = Vector3([-6.5, -2.4, 2.4, 6.5][i], 8.6, -1.0)
@@ -373,7 +385,9 @@ func ambient(delta: float) -> void:
 	_beat = heard if heard > 0.0 else _beat + delta * TEMPO / 60.0
 	_floor.set_shader_parameter("beat", _beat)
 	_floor.set_shader_parameter("energy", _energy)
-	_ball.rotation.y += delta * 0.7
+	_ball.rotation.y += delta * 0.5
+	_floor.set_shader_parameter("spin", _ball.rotation.y)
+	_wall.set_shader_parameter("spin", _ball.rotation.y)
 	var bump := 1.0 - fposmod(_beat, 1.0)
 	for cone in _cones:
 		cone.position.z = 0.42 + 0.06 * bump * bump

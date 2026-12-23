@@ -17,9 +17,12 @@ def opts(**kw):
 # ---------------------------------------------------------------------------
 
 
-def _crown(balls, lo, hi, voxel=0.075, target=1700, bump=0.07, seed=1, z0=None, z1=None):
-    g = clay([sphere(r, 14, 10).move(x, y, z) for x, y, z, r in balls], voxel, 3, target=target)
-    g.noise(bump, 3.4, seed).noise(bump * 0.6, 7.5, seed + 4)
+def _crown(balls, lo, hi, voxel=0.055, target=5200, bump=0.07, seed=1, z0=None, z1=None):
+    # Önce kabartılır, sonra sadeleştirilir: üçgenler yuvarlak yerlere gider, tepe köşeli görünmez.
+    g = clay([sphere(r, 28, 20).move(x, y, z) for x, y, z, r in balls], voxel, 5)
+    g.noise(bump, 3.4, seed).noise(bump * 0.35, 6.5, seed + 4)
+    g = g.modify(("SMOOTH", {"iterations": 3, "factor": 0.5}))
+    g = g.modify(("DECIMATE", {"ratio": min(1.0, target / max(1, g.tris()))}))
     zs = g.v[:, 2]
     lo_z = zs.min() if z0 is None else z0
     hi_z = zs.max() if z1 is None else z1
@@ -60,7 +63,7 @@ def tree_a():
 @opts(bake=dict(ground=0.0))
 def tree_b():
     m = Model("tree_b")
-    crown = _crown([(0, 0, 1.55, 0.62), (0.05, 0.02, 2.15, 0.60), (-0.02, 0, 2.75, 0.50), (0, 0.02, 3.22, 0.34)], "#0f8f6d", "#7be27a", seed=5, target=1300)
+    crown = _crown([(0, 0, 1.55, 0.62), (0.05, 0.02, 2.15, 0.60), (-0.02, 0, 2.75, 0.50), (0, 0.02, 3.22, 0.34)], "#0f8f6d", "#7be27a", seed=5, target=4000)
     m.node("Tree", [_trunk(1.2, 0.15, 0.0), crown])
     return m
 
@@ -109,7 +112,7 @@ def pine():
 
 
 def _bush(balls, lo, hi, seed, extras=()):
-    g = _crown(balls, lo, hi, 0.055, 800, 0.05, seed, 0.0)
+    g = _crown(balls, lo, hi, 0.035, 2600, 0.05, seed, 0.0)
     g.v[:, 2] = np.maximum(g.v[:, 2], 0.0)
     return [g] + list(extras)
 

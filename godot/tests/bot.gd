@@ -158,11 +158,35 @@ func _worm(_delta: float) -> void:
 			near = far
 			best = item
 	if best != null:
-		var at := _on_screen(Vector3(best.at.x, 0.3, best.at.y))
+		var to: Vector2 = best.at
+		if not clumsy:
+			to = _around_screens(from, to)
+		var at := _on_screen(Vector3(to.x, 0.3, to.y))
 		if _down:
 			_drag(at)
 		else:
 			_press(at)
+
+
+## Solucanın yolundaki en yakın ekranın çevresinden dolaşan ara nokta; yol açıksa yiyeceğin kendisi.
+func _around_screens(from: Vector2, to: Vector2) -> Vector2:
+	var way := to
+	var near := 4.0
+	for other: Variant in game.get("_items"):
+		if other.good or from.distance_to(other.at) > near:
+			continue
+		var pass_by := Geometry2D.get_closest_point_to_segment(other.at, from, to)
+		if pass_by.distance_to(other.at) > 1.35:
+			continue
+		near = from.distance_to(other.at)
+		var aside: Vector2 = pass_by - other.at
+		if aside.length() < 0.05:
+			aside = (to - from).orthogonal()
+		way = other.at + aside.normalized() * 2.3
+		# Ekran çitin dibindeyse öteki yanından geçilir.
+		if absf(way.x) > WormGame.HALF.x or absf(way.y) > WormGame.HALF.y:
+			way = other.at - aside.normalized() * 2.3
+	return way
 
 
 func _bridge(_delta: float) -> void:

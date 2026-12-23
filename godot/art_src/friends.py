@@ -7,7 +7,7 @@ HZ = 1.30
 
 
 # Oyunda gizlenebilen parçalar öbürlerine gölge bırakmaz (kurbağanın alnında olmayan gözlerin lekesi kalmasın).
-WEAR = ("Eyes", "EarsCat", "EarsBear", "EarsBunny", "EarsDog", "EarsFrog", "EarsChick", "Glasses", "Bow", "Tie", "Scarf", "Beanie")
+WEAR = ("Eyes", "EarsCat", "EarsBear", "EarsBunny", "EarsDog", "EarsFrog", "EarsChick", "Tuft", "Glasses", "Bow", "Tie", "Scarf", "Beanie")
 
 
 @opts(bake=dict(ground=0.0, skip=WEAR))
@@ -43,18 +43,22 @@ def friend():
     pair("EarsFrog", lambda s: join([sphere(0.17, 22, 14).col(WHITE), sphere(0.115, 18, 12, 1, 0.5, 1).move(0, -0.115, 0.02).col("#fffef8").mat("gloss"), sphere(0.062, 14, 10, 1, 0.5, 1.2).move(-0.01 * s, -0.168, 0.025).col(INK).mat("gloss")]).move(0.25 * s, -0.06, HZ + 0.42))
     fluff = [_puffy(round_poly([(-0.055, 0), (0.055, 0), (0.03 + 0.05 * k, 0.24 - 0.05 * abs(k)), (-0.03 + 0.05 * k, 0.22 - 0.05 * abs(k))], 0.03), 0.07).rot(0, 24 * k, 0).move(0.03 * k, 0, HZ + 0.42).col("#ffcf4a") for k in (-1, 0, 1)]
     beak = [lathe([(0.115, 0), (0.075, 0.09), (0.0, 0.17)], 18).rot(90, 0, 0).scale(1.2, 1, 0.75).move(0, -0.475, HZ - 0.06).col("#ff9a2c").mat("gloss")]
-    m.node("EarsChick", fluff + beak, (0, 0, HZ + 0.40), "Head")
+    m.node("EarsChick", beak, (0, 0, HZ + 0.40), "Head")
+    m.node("Tuft", fluff, (0, 0, HZ + 0.42), "EarsChick")
 
     # -- aksesuarlar
     m.node("Glasses", [torus(0.135, 0.030, 28, 10).rot(90, 0, 0).move(0.185 * s, -0.505, HZ + 0.085).col(WHITE) for s in (1, -1)] + [tube([(-0.055, -0.515, HZ + 0.10), (0, -0.525, HZ + 0.115), (0.055, -0.515, HZ + 0.10)], 0.024, 8, 4).col(WHITE)] +
            [tube([(0.315 * s, -0.495, HZ + 0.10), (0.46 * s, -0.33, HZ + 0.11), (0.53 * s, -0.05, HZ + 0.10)], 0.020, 8, 5).col(WHITE) for s in (1, -1)], (0, -0.5, HZ + 0.085), "Head")
     bow = [_puffy(round_poly([(0, 0), (0.24 * s, 0.13), (0.24 * s, -0.13)], 0.04), 0.12) for s in (1, -1)] + [sphere(0.062, 14, 10)]
-    m.node("Bow", [join(bow).rot(0, -18, 0).move(0.18, -0.20, HZ + 0.40).col(WHITE)], (0.18, -0.2, HZ + 0.40), "Head")
+    # Fiyonk kafanın eğimini izler; ters yatarsa bir kanadı kafanın içinde kalır.
+    m.node("Bow", [join(bow).rot(0, 20, 0).move(0.19, -0.20, HZ + 0.445).col(WHITE)], (0.19, -0.2, HZ + 0.40), "Head")
     m.node("Tie", [join(bow).scale(0.85).move(0, -0.30, 0.86).col(WHITE)], (0, -0.3, 0.86), "Shirt")
     scarf = [torus(0.27, 0.085, 36, 12, sz=0.95).scale(1, 0.92, 1).move(0, 0, 0.875).col(WHITE), rbox(0.15, 0.075, 0.36, 0.035, 3).rot(-8, 8, 0).move(0.13, -0.315, 0.66).col(WHITE)]
     m.node("Scarf", scarf, (0, 0, 0.88), "Shirt")
-    beanie = [lathe(profile([(0.46, 0.0), (0.45, 0.14, 0.10), (0.24, 0.34, 0.14), (0, 0.38)], 6, 0.05), 34).scale(1, 0.90, 1), torus(0.455, 0.060, 36, 10).scale(1, 0.90, 1), sphere(0.095, 14, 10).move(0, 0, 0.42)]
-    m.node("Beanie", [join(beanie).rot(6, 0, 0).move(0, 0.03, HZ + 0.20).col(WHITE)], (0, 0, HZ + 0.25), "Head")
+    # Kalın kenar alnın önünde durur (içinde kalırsa kafa berenin arasından görünür) ve gözleri kapatmaz.
+    beanie = [lathe(profile([(0.455, 0.0), (0.41, 0.13, 0.10), (0.22, 0.27, 0.12), (0, 0.315)], 6, 0.05), 34).scale(1, 0.88, 1).col("#ddd6ea"),
+              torus(0.455, 0.070, 36, 12, sz=1.15).scale(1, 0.88, 1).col(WHITE), sphere(0.105, 16, 12).move(0, 0, 0.36).col(WHITE)]
+    m.node("Beanie", [join(beanie).rot(-7, 0, 0).move(0, 0.035, HZ + 0.262)], (0, 0, HZ + 0.25), "Head")
     return m
 
 

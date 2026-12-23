@@ -200,11 +200,11 @@ func start_play() -> void:
 	# Her turda bir kilit açılır.
 	var row := Toy.hbox(8)
 	for i in 5:
-		var lock := Toy.icon("lock", 74)
+		var lock := Toy.icon("lock", 68)
 		lock.modulate = Color(1, 1, 1, 0.45)
 		row.add_child(lock)
 		_locks.append(lock)
-	_lock_card = Toy.card(row, "purple", Vector2(26, -4), {"radius": 46.0, "depth": 9.0, "border": 5.0})
+	_lock_card = Toy.card(row, "purple", Vector2(28, 8), {"radius": 46.0, "depth": 9.0, "border": 5.0})
 	var area := Control.new()
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area.add_child(_lock_card)

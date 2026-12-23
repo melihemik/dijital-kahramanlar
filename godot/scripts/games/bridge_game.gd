@@ -9,7 +9,7 @@ const FIRST := -6.6
 const STONE := 1.55
 const STONE_TOP := 0.40
 const SUNK := -2.4
-const START := Vector3(0, 0.62, -1.9)
+const START := Vector3(0, 0.41, -1.9)
 const LETTERS := ["#ff5fa3", "#ffb21f", "#17b8a6"]
 
 class Step:
@@ -48,7 +48,7 @@ func build_world() -> void:
 	_build_lagoon()
 	hero = Hero.mine()
 	world.add_child(hero)
-	hero.position = Vector3(-1.95, 0.62, 1.1)
+	hero.position = Vector3(-1.95, 0.66, 1.1)
 	hero.rotation.y = 0.18
 	cam.place(Vector3(0.35, 2.9, 9.4), Vector3(0.35, 1.72, 0), 36)
 	cam.sway = 0.1
@@ -62,27 +62,30 @@ func _goal_z() -> float:
 func _build_lagoon() -> void:
 	var far := _goal_z()
 	Decor.sea(world, 0.0, {"center": Vector2(0.0, far * 0.5), "shore": 22.0, "far_edge": 70.0}, 340.0)
+	# Süslerin yüksekliği altlarındaki kumun yüksekliğidir; ada değişirse onlar da ölçülmeli
+	# (tests/smoke.gd havada kalanı bulur).
 	# Başlangıç kumsalı
-	Decor.put(world, "island_sand", Vector3.ZERO, 0, 1.06)
-	Decor.put(world, "palm_a", Vector3(-4.1, 0.42, 2.3), 30, 1.25)
-	Decor.put(world, "palm_b", Vector3(4.2, 0.40, 2.2), -20, 1.15)
-	Decor.put(world, "bush_a", Vector3(-3.6, 0.5, 0.6), 0, 0.9)
-	Decor.put(world, "toy_ball", Vector3(2.4, 0.6, 1.5), 20, 0.7)
-	Decor.put(world, "starfish", Vector3(1.6, 0.6, 2.2), 40, 1.0)
-	Decor.put(world, "shell", Vector3(-0.6, 0.6, 2.7), 10, 1.0)
-	_crabs.append(Decor.put(world, "crab", Vector3(0.6, 0.62, 2.1), 24, 0.85))
+	Decor.put(world, "island_sand", Vector3(0.2, 0, 0.9)).scale = Vector3(1.8, 1.15, 1.4)
+	Decor.put(world, "palm_a", Vector3(-4.0, 0.17, 2.0), 30, 1.25)
+	Decor.put(world, "palm_b", Vector3(4.3, 0.21, 1.9), -20, 1.15)
+	Decor.put(world, "bush_a", Vector3(-3.7, 0.29, 0.5), 0, 0.9)
+	Decor.put(world, "toy_ball", Vector3(2.4, 0.62, 1.5), 20, 0.7)
+	Decor.put(world, "starfish", Vector3(-2.7, 0.32, 2.9), 40, 1.0)
+	Decor.put(world, "shell", Vector3(-0.95, 0.59, 2.95), 10, 1.0)
+	_crabs.append(Decor.put(world, "crab", Vector3(0.1, 0.68, 2.2), 24, 0.85))
 	# Hazine adası
-	Decor.put(world, "island_sand", Vector3(0, 0, far), 140, 1.25)
+	Decor.put(world, "island_sand", Vector3(0, 0, far - 0.8), 180).scale = Vector3(1.9, 1.25, 1.5)
 	_chest = Decor.put(world, "chest", Vector3(0.9, 0.70, far + 0.6), -14, 1.75)
-	Decor.put(world, "flag_goal", Vector3(3.0, 0.66, far - 0.6), -8, 1.4)
-	Decor.put(world, "palm_a", Vector3(-3.1, 0.62, far - 1.2), 200, 1.55)
+	Decor.put(world, "flag_goal", Vector3(3.4, 0.55, far - 0.9), -8, 1.4)
+	Decor.put(world, "palm_a", Vector3(-3.3, 0.59, far - 1.3), 200, 1.55)
 	Decor.put(world, "palm_b", Vector3(1.6, 0.62, far - 2.8), 60, 1.5)
-	Decor.put(world, "bush_b", Vector3(-1.4, 0.66, far - 2.4), 0, 1.0)
-	Decor.put(world, "starfish", Vector3(-3.0, 0.6, far + 2.2), 10, 1.0)
-	_crabs.append(Decor.put(world, "crab", Vector3(3.2, 0.62, far + 1.9), -30, 0.95))
+	Decor.put(world, "bush_b", Vector3(-1.6, 0.68, far - 2.4), 0, 1.0)
+	Decor.put(world, "starfish", Vector3(-3.1, 0.27, far + 1.8), 10, 1.0)
+	_crabs.append(Decor.put(world, "crab", Vector3(3.4, 0.22, far + 1.7), -30, 0.95))
+	var sand := [0.61, 0.45, 0.42, 0.61, 0.70, 0.75, 0.76, 0.75, 0.70]
 	for i in 9:
 		var a := TAU * i / 9.0
-		Decor.put(world, "coin", Vector3(0.9 + cos(a) * 1.6, 0.74, far + 0.9 + sin(a) * 1.1), i * 47.0, 0.66).rotation.x = -PI * 0.5
+		Decor.put(world, "coin", Vector3(0.9 + cos(a) * 1.6, sand[i] + 0.05, far + 0.9 + sin(a) * 1.1), i * 47.0, 0.66).rotation.x = -PI * 0.5
 	_gold_light = OmniLight3D.new()
 	_gold_light.light_color = Color("#ffd25a")
 	_gold_light.light_energy = 0.0
@@ -370,7 +373,7 @@ func _reach_treasure() -> void:
 	if not playing():
 		return
 	var z := _goal_z()
-	var spot := Vector3(-1.1, 0.72, z + 2.0)
+	var spot := Vector3(-1.1, 0.49, z + 2.0)
 	Sound.play_sfx("hop")
 	cam.glide(Vector3(0.2, 3.9, z + 10.2), Vector3(0.2, 1.5, z), 1.3, 38)
 	hero.hop_to(spot, 1.9, 0.8, Vector3(spot.x - hero.position.x, 0, -4)).finished.connect(func() -> void:
